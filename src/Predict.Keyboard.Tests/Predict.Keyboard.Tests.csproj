@@ -20,6 +20,7 @@
     <Compile Include="..\Predict.Keyboard\HostApps.cs" Link="HostApps.cs" />
     <Compile Include="..\Predict.Keyboard\Native.cs" Link="Native.cs" />
     <Compile Include="..\Predict.Keyboard\ReadQueue.cs" Link="ReadQueue.cs" />
+    <Compile Include="..\Predict.Keyboard\GrammarPack.cs" Link="GrammarPack.cs" />
     <Compile Include="..\Predict.Keyboard\PictureStore.cs" Link="PictureStore.cs" />
     <Compile Include="..\Predict.Keyboard\TrayPromotion.cs" Link="TrayPromotion.cs" />
     <Compile Include="..\Predict.Keyboard\Strings.cs" Link="Strings.cs" />

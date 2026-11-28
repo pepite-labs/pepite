@@ -1,0 +1,41 @@
+UNE PETITE VERSION
+  - La 0.11.2 ajoute une seule chose à la 0.11.1 : les mots qui se
+    disent pareil. Rien d'autre ne change : les nouveautés de la
+    0.11.0 (écouter un mot avant de l'écrire, les sons « ch » et
+    « j », LibreOffice Writer, les mots collés, le « ne » oublié…)
+    et les corrections de la 0.11.1 (les Réglages qui défilent) sont
+    toutes là. Si tu passes directement de la 0.10.2 à la 0.11.2,
+    lis aussi les notes de la 0.11.0 :
+    https://github.com/pepite-labs/pepite/releases/tag/v0.11.0
+    et, pour les adultes, les pages des nouveautés :
+    https://pepite-labs.github.io/pepite/nouveautes/
+
+NOUVEAU DANS LA 0.11.2 : LES MOTS QUI SE DISENT PAREIL
+  - Tu tapes « sin » ? Juste après le premier mot de la barre, Pépite
+    propose les mots qui se disent pareil : « saint », « sein »,
+    « sain », en vert. « kar » fait aussi monter « quart » à côté
+    de « car », « san » ajoute « cent », et « le sau » donne « saut »,
+    « seau », « sot ».
+  - Tu tapes un vrai mot, comme « ver » ? Pépite garde aussi de la
+    place, quand il peut, pour les mots qui se disent comme lui
+    (« vers », « verre », « vert ») : souvent, ils y étaient déjà.
+    Ils sonnent pareil : regarde les images et les lettres pour
+    choisir.
+  - Le premier mot de la barre ne change pas. Il faut au moins
+    3 lettres ; les mots très rares n'en font pas partie, ni les
+    mots exclus.
+
+À TESTER (merci de noter ce qui ne va pas)
+  T1. Dans le Bloc-notes, tape « sin », puis « le sin », puis
+      « un ver » : « saint », « sein » et « sain » (ou « vers »,
+      « verre », « vert », « ver ») sont-ils dans la barre, avec leur
+      image ? « saint », « sein », « sain » sont-ils en vert ? Le
+      premier mot est-il le même qu'avant ?
+  T2. Tape « le so » (2 lettres) : la barre est-elle la même qu'en
+      0.11.1 ? Tape ensuite « le sau » : « saut », « seau », « sot »
+      apparaissent-ils juste après le premier mot ?
+  T3. Un mot proposé te semble-t-il déplacé pour un enfant ? Note-le.
+  T4. Installe la 0.11.2 par-dessus la 0.11.1 : l'installation
+      dit-elle « Pépite 0.11.1 est déjà installé : il sera mis à
+      jour en 0.11.2 » ? Après « Mettre à jour » puis « Terminer », les
+      réglages, les profils et les mots des élèves sont-ils gardés ?

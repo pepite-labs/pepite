@@ -22,7 +22,7 @@ public readonly record struct Suggestion(string Word, double Score, MatchKind Ki
 /// (<see cref="WLm"/>/<see cref="WPrefix"/>/<see cref="WEdit"/>/<see cref="Alpha"/>). Word list in RAM;
 /// n-gram tables queried on disk. Built only from Lexique 3.83 + open corpora.
 /// </summary>
-public sealed class PredictionEngine : IDisposable
+public sealed partial class PredictionEngine : IDisposable
 {
     private readonly struct Entry
     {
@@ -42,6 +42,12 @@ public sealed class PredictionEngine : IDisposable
     private readonly double[] _uni;            // per-entry unigram probability (rawFreq+1)/Z
     private readonly int[] _ao; private readonly string[] _aoKeys;   // sorted by OrthoLower (literal prefix)
     private readonly int[] _fIdx; private readonly string[] _fKeys;  // sorted phonetic keys -> entry index
+    /// <summary>0.11.2 (same-sound words): per entry, the position in <see cref="_fKeys"/> of its own Lexique key (the key of
+    /// its pronunciation, not of its letters), −1 when it has none of 2 symbols or more (<see cref="SameSoundGroup"/>).</summary>
+    private readonly int[] _lexPos;
+    /// <summary>0.11.2: the entry's pronunciation ends in a sounded /s/ (« sauce » /sos/, « sens » /sɑ̃s/): its key drops that
+    /// s as if it were a plural, so it shares the key of words that do not end in /s/ (« so » → seau, not sauce).</summary>
+    private readonly bool[] _endsS;
     private readonly Dictionary<string, List<int>> _strip;          // accent-stripped lower ortho -> entries
     /// <summary>OrthoLower → entry index (plan 11: it replaces the unigram map of 0.8.3; the forms are unique in
     /// lowercase, so <see cref="TryUni"/> gives the same values, and the personal pass, <see cref="PredictNext"/> and the
@@ -152,11 +158,11 @@ public sealed class PredictionEngine : IDisposable
 
     private static readonly Regex Tok = new("[a-zà-ÿœ]+", RegexOptions.Compiled);
 
-    private PredictionEngine(Entry[] entries, int[] phon, List<(string key, int idx)> folds, SqliteConnection con,
+    private PredictionEngine(Entry[] entries, int[] phon, bool[] endsS, List<(string key, int idx, bool lex)> folds, SqliteConnection con,
                              string? spellingPath, Func<List<BareCounts>> bareCounts, Func<GluedCounts> gluedCounts,
                              Dictionary<string, (string Phon, double Freq)> exprPhon)
     {
-        _e = entries; _phon = phon; _con = con;
+        _e = entries; _phon = phon; _endsS = endsS; _con = con;
         _noExcluded = new bool[entries.Length];
         _bare = new bool[entries.Length];
         for (int i = 0; i < entries.Length; i++) _bare[i] = Elision.IsBare(entries[i].Ortho);
@@ -188,6 +194,10 @@ public sealed class PredictionEngine : IDisposable
         folds.Sort((a, b) => string.CompareOrdinal(a.key, b.key));
         _fKeys = folds.Select(f => f.key).ToArray();
         _fIdx = folds.Select(f => f.idx).ToArray();
+        // 0.11.2 (same-sound words): where each entry's own Lexique key sits in _fKeys
+        _lexPos = new int[_e.Length];
+        Array.Fill(_lexPos, -1);
+        for (int p = 0; p < folds.Count; p++) if (folds[p].lex) _lexPos[folds[p].idx] = p;
 
         // 0.10.2: last, so that the counts read meanwhile on a second connection are there by now (see Load)
         var counts = bareCounts();
@@ -518,8 +528,9 @@ public sealed class PredictionEngine : IDisposable
         var con = new SqliteConnection($"Data Source={dbPath};Mode=ReadOnly");
         con.Open();
         var entries = new List<Entry>(140_000);
-        var folds = new List<(string, int)>(260_000);
+        var folds = new List<(string, int, bool)>(260_000);
         var phons = new List<int>(140_000);
+        var endsS = new List<bool>(140_000);
         // 0.11.0: the Lexique pronunciation of the expressions' tokens (their sound keys, BuildExpressions)
         var exprPhon = new Dictionary<string, (string Phon, double Freq)>(StringComparer.Ordinal);
         var exprTokens = GluedExpressions.AllTokens;
@@ -535,11 +546,13 @@ public sealed class PredictionEngine : IDisposable
                 var freq = r.IsDBNull(2) ? 0.0 : r.GetDouble(2);
                 entries.Add(new Entry(ortho, Math.Log10(freq + 1.0), Elision.TakesElision(ortho, phon)));
                 phons.Add(PhonHash(phon));
+                endsS.Add(phon.EndsWith('s'));   // 0.11.2: a sounded final /s/ (« sauce »), which the key drops as a plural s
                 if (exprTokens.Contains(ortho) && (!exprPhon.TryGetValue(ortho, out var ep) || freq > ep.Freq)) exprPhon[ortho] = (phon, freq);
                 var gk = PhoneticKey.Fold(ortho);
-                folds.Add((gk, idx));
                 var pk = PhoneticKey.FromLexiquePhon(phon);
-                if (pk.Length >= 2 && pk != gk) folds.Add((pk, idx));
+                // the third value: this key is the entry's Lexique key (0.11.2, the same-sound group)
+                folds.Add((gk, idx, pk == gk));
+                if (pk.Length >= 2 && pk != gk) folds.Add((pk, idx, true));
                 idx++;
             }
         }
@@ -565,7 +578,7 @@ public sealed class PredictionEngine : IDisposable
             catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
             { return ReadGluedCounts(con); }   // on the first connection (the thread of the query that needs them)
         }
-        return new PredictionEngine(entries.ToArray(), phons.ToArray(), folds, con, spellingPath, Counts, Glued, exprPhon);
+        return new PredictionEngine(entries.ToArray(), phons.ToArray(), endsS.ToArray(), folds, con, spellingPath, Counts, Glued, exprPhon);
     }
 
     /// <summary>FNV-1a of a pronunciation (0 for none; a collision only changes the colour of an added form).</summary>
@@ -782,10 +795,12 @@ public sealed class PredictionEngine : IDisposable
 
     /// <param name="cache">the one-entry cache to use (0.10.2: the split pass has its own, so that the query's context stays
     /// cached for the next keystroke).</param>
+    /// <param name="snapshot">0.11.2: the query's grammar snapshot (null = read it here).</param>
     private GTerm GrammarTerm(string? p1, string? p2, string? p3,
-                              ref (GrammarLexicon? G, string? P3, string? P2, string? P1, bool Par, bool Wide, Expect Ex) cache)
+                              ref (GrammarLexicon? G, string? P3, string? P2, string? P1, bool Par, bool Wide, Expect Ex) cache,
+                              GrammarLexicon? snapshot = null)
     {
-        var g = _grammar;
+        var g = snapshot ?? _grammar;
         if (!GrammarOn || g.IsEmpty || WNominal == 0 && WVerbal == 0 || p1 is null) return default;
         var c = cache;
         Expect ex;
@@ -1261,9 +1276,15 @@ public sealed class PredictionEngine : IDisposable
         var (c1, c2, c3) = PrevWords(context);
         var ctx = ContextMaps(c1, c2, c3);
         double eb = ElisionBonus(c1);
-        var gt = GrammarTerm(c1, c2, c3);   // plan 11: off (default) unless a rule applies to this context
+        var gq = _grammar;                  // one grammar snapshot for the query (the app may swap it meanwhile)
+        var gt = GrammarTerm(c1, c2, c3, ref _expect, gq);   // plan 11: off (default) unless a rule applies to this context
         var top = gt.On ? new TopSources(InjectSources) : null;
         var typedLower = typed.ToLowerInvariant();
+        // 0.11.2 (same-sound words): may the step run? Then the tolerant and injected words are noted, as protected tiles
+        var ssMode = SameSoundMode;
+        bool same = ssMode != SameSoundPlacement.Off && !prefixOnly && !(!sentenceStart && char.IsUpper(typed[0]))
+                    && typed.Length >= SameSoundFrom && ExactBar >= 2;
+        HashSet<string>? tolSet = null, injected = null;
         double T(int i) => gt.Of(i);
         // speed (10D-1 bench): with no bonus every term is <= 0, so it is added at the ranking only to the few best candidates
         // (« lazy », the same results as adding it in the passes); with a bonus it is added in the passes
@@ -1327,6 +1348,7 @@ public sealed class PredictionEngine : IDisposable
                     if (gt.On) { if (lazy) top!.Offer(i, sc + T(i)); else { sc += T(i); top!.Offer(i, sc); } }
                     Consider(best, _e[i].Ortho, sc, MatchKind.Phonetic);
                     if (WTolerant > WEdit) (tolWords ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
+                    if (same) (tolSet ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
                 }
 
         List<string>? edits = !prefixOnly && typed.Length >= 4 ? Edits1(PhoneticKey.StripLower(typed)).ToList() : null;
@@ -1351,7 +1373,7 @@ public sealed class PredictionEngine : IDisposable
         if (user) UserPass(u, best, typed, f, edits, ctx, eb, share, sentenceStart, lazy ? default : gt, x);
         var nm = _names;
         if (!nm.IsEmpty) NamesPass(nm, best, typed, eb, sentenceStart, k, x);
-        if (gt.On) Inject(best, typed, gt, top!, lazy, xe);
+        if (gt.On) Inject(best, typed, gt, top!, lazy, xe, same ? injected = new HashSet<string>(StringComparer.Ordinal) : null);
 
         bool capital = !sentenceStart && char.IsUpper(typed[0]);
         bool Name(string key) => key.Length > 0 && char.IsUpper(key[0]) && (user && (u.Contains(key) || u.IsFixTarget(key)) ||
@@ -1363,7 +1385,8 @@ public sealed class PredictionEngine : IDisposable
         bool exact = mode != ExactTypedMode.Off && exactMark != false
                      && (mode == ExactTypedMode.First || k >= ExactBar && ExactBar >= 2)
                      && ExactEligible(typed, sentenceStart, exactMark == true, x);
-        int n = exact && mode == ExactTypedMode.First ? Math.Max(k, ExactBar) : k;
+        // 0.11.2: the same-sound step ranks a whole bar whatever k, so that Predict(k) stays a prefix of Predict(n)
+        int n = exact && mode == ExactTypedMode.First || same ? Math.Max(k, ExactBar) : k;
         bool capped = capital && typed.Length < NamesCapUntil;
         Suggestion[] res;
         Func<string, double, double>? adj = null;
@@ -1383,6 +1406,25 @@ public sealed class PredictionEngine : IDisposable
             var ranked = best.Select(kv => new Suggestion(kv.Key, kv.Value.score, kv.Value.kind, Name(kv.Key)))
                        .OrderByDescending(s => s.Score).ThenBy(s => s.Word.Length);
             res = capped ? CapNames(ranked, n) : ranked.Take(n).ToArray();
+        }
+        // 0.11.2 (same-sound words, owner 2026-11-28): the words that sound exactly like the typed letters get tiles (slot 1
+        // never changes), placed in a bar of ExactBar tiles at least, then cut to k
+        if (same)
+        {
+            double SoundScore(int i)
+            {
+                double sc = Lm(ctx, _e[i].OrthoLower, _uni[i], UB(_e[i].OrthoLower)) + (_e[i].Elides ? eb : 0) + soundCap;
+                return gt.On && !lazy ? sc + T(i) : sc;   // lazy: adj adds the term, as for the ranked words
+            }
+            // the engine's own ✓ (not the caller's exactMark: letters the keyboard does not judge are still a word or not)
+            bool known = KnowsForMark(typed, sentenceStart);
+            // owner 2026-11-28: the tiles a group word may never push out of the bar
+            bool Protected(Suggestion s) =>
+                s.Kind == MatchKind.Prefix || s.Name || string.Equals(s.Word, typed, StringComparison.OrdinalIgnoreCase)
+                || tolSet is not null && tolSet.Contains(s.Word) || injected is not null && injected.Contains(s.Word)
+                || user && (u.Contains(s.Word) || u.IsFixTarget(s.Word));
+            res = PlaceSameSound(res, best, typedLower, f, n, known, ssMode, adj, Name, xe, SoundScore, gq, Protected, x);
+            if (!exact && res.Length > k) res = res[..k];
         }
         if (exact) res = PlaceExact(res, best, typed, k, sentenceStart, mode, adj, Name, u, nm);
         // 0.11.0 (review): never where the context expects a verb (« elle marie » is no « Marie-… »)
@@ -2253,7 +2295,9 @@ public sealed class PredictionEngine : IDisposable
     /// </summary>
     /// <param name="lazy">the candidates' scores do not hold their terms yet (they are added at the ranking): a form put here
     /// is stored without its own term, so that the ranking gives it the same score.</param>
-    private void Inject(Dictionary<string, (double, MatchKind)> best, string typed, GTerm gt, TopSources top, bool lazy, bool[] xe)
+    /// <param name="injected">0.11.2: collects the forms put or lifted here (protected from the same-sound words).</param>
+    private void Inject(Dictionary<string, (double, MatchKind)> best, string typed, GTerm gt, TopSources top, bool lazy, bool[] xe,
+                        HashSet<string>? injected = null)
     {
         var g = gt.G;
         // (1) first, so that a family member keeps the « sounds like » colour
@@ -2313,6 +2357,7 @@ public sealed class PredictionEngine : IDisposable
         void Put(int f, double score, MatchKind kind)
         {
             var w = _e[f].Ortho;
+            injected?.Add(w);
             if (lazy) score -= gt.Of(f);   // stored as the passes store it: the ranking adds the term
             if (!best.TryGetValue(w, out var there)) { best[w] = (score, kind); return; }
             var k2 = there.Item2 == MatchKind.Prefix ? MatchKind.Prefix : there.Item2 == MatchKind.Edit ? kind : there.Item2;

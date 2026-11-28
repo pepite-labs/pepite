@@ -14,6 +14,8 @@ using Predict.Core;
 //        0.11.0 (plan dys-sound-tolerance): --sound-pairs none|chj|chj,fv,kg,td,pb|all5 [--w-tolerant F] [--tolerant-from N]
 //        [--tolerant-check-from N] for --probe and --bench;
 //        --bench-sound [--grammar <g>] [--names <folder>] [--dys <dys-sound folder>]  speed with the pairs none / chj / all five
+//        0.11.2 (same-sound words): --same-sound off|inbar|afterfirst [--same-sound-from N] [--same-sound-first-from N]
+//        [--same-sound-floor F] [--same-sound-max N] for --probe and --bench
 //        0.11.0 (plan offensive-words): --exclusions <fr.txt>|none (any mode; default: the list next to the database;
 //        --grammar expands it as the app does); --mem-exclusions [--grammar <g>]  load time and memory of the list;
 //        the exhaustive probe is Predict.Eval --probe-exclusions
@@ -73,6 +75,20 @@ engine.TolerantFrom = int.Parse(OptAfter("--tolerant-from", engine.TolerantFrom.
 engine.TolerantCheckFrom = int.Parse(OptAfter("--tolerant-check-from", engine.TolerantCheckFrom.ToString()));
 if (args.Contains("--sound-pairs") || args.Contains("--w-tolerant") || args.Contains("--tolerant-from") || args.Contains("--tolerant-check-from"))
     Console.WriteLine(FormattableString.Invariant($"sound pairs: {SoundPairsInfo.Describe(engine.Tolerance)}, WTolerant {engine.WTolerant}, from {engine.TolerantFrom}, check from {engine.TolerantCheckFrom}, max swaps {engine.TolerantMaxSwaps}\n"));
+
+// 0.11.2 (same-sound words) for --probe and --bench (default: the engine's)
+if (OptAfter("--same-sound", "") is { Length: > 0 } ss)
+    engine.SameSoundMode = ss switch
+    {
+        "off" => SameSoundPlacement.Off, "inbar" => SameSoundPlacement.InBar, "afterfirst" => SameSoundPlacement.AfterFirst,
+        _ => throw new ArgumentException("--same-sound off|inbar|afterfirst: " + ss),
+    };
+engine.SameSoundFrom = int.Parse(OptAfter("--same-sound-from", engine.SameSoundFrom.ToString()));
+engine.SameSoundFirstFrom = int.Parse(OptAfter("--same-sound-first-from", engine.SameSoundFirstFrom.ToString()));
+engine.SameSoundFloor = double.Parse(OptAfter("--same-sound-floor", engine.SameSoundFloor.ToString(System.Globalization.CultureInfo.InvariantCulture)), System.Globalization.CultureInfo.InvariantCulture);
+engine.SameSoundMax = int.Parse(OptAfter("--same-sound-max", engine.SameSoundMax.ToString()));
+if (new[] { "--same-sound", "--same-sound-from", "--same-sound-first-from", "--same-sound-floor", "--same-sound-max" }.Any(args.Contains))
+    Console.WriteLine(FormattableString.Invariant($"same-sound words: {engine.SameSoundMode}, from {engine.SameSoundFrom}, first from {engine.SameSoundFirstFrom}, floor {engine.SameSoundFloor} per million, max {engine.SameSoundMax}\n"));
 
 // 0.11.0 (plan hyphen-names): the compounds after a typed hyphen and the compound name slot, for --probe and --bench
 if (args.Contains("--no-hyphen")) engine.HyphenCompounds = false;

@@ -99,6 +99,10 @@ using Predict.Core;
 //        0.11.0, sound confusions (any mode; plan dys-sound-tolerance):
 //        [--sound-pairs none|chj|chj,fv,kg,td,pb|all5] [--w-tolerant F] [--tolerant-from N] [--tolerant-check-from N]
 //                               PredictionEngine.Tolerance / WTolerant / TolerantFrom / TolerantCheckFrom
+//        0.11.2, same-sound words (any mode; « sin » → saint, sein, sain):
+//        [--same-sound off|inbar|afterfirst] [--same-sound-from N] [--same-sound-first-from N] [--same-sound-floor F]
+//        [--same-sound-max N]   PredictionEngine.SameSoundMode / SameSoundFrom / SameSoundFirstFrom / SameSoundFloor /
+//                               SameSoundMax (0 = ⌈ExactBar / 2⌉, at most 4); cases: Predict.Eval/cases-homophones.json
 //        Predict.Eval <db> dys-sound/dys-sound-cases.json [--split dev|test|all]   cases and spelling cases with an "id":
 //                               even = dev, odd = test (default all); spelling: per « dys-* » category with a target, ≈ recall,
 //                               the target among the candidates, first in the Check order, first with the words before
@@ -247,6 +251,19 @@ engine.TolerantFrom = Arg("--tolerant-from", engine.TolerantFrom);
 engine.TolerantCheckFrom = Arg("--tolerant-check-from", engine.TolerantCheckFrom);
 if (args.Contains("--sound-pairs") || args.Contains("--w-tolerant") || args.Contains("--tolerant-from") || args.Contains("--tolerant-check-from"))
     Console.WriteLine(FormattableString.Invariant($"sound pairs: {SoundPairsInfo.Describe(engine.Tolerance)}, WTolerant {engine.WTolerant}, from {engine.TolerantFrom}, check from {engine.TolerantCheckFrom}, max swaps {engine.TolerantMaxSwaps}"));
+// 0.11.2: same-sound words; the line is printed only when a flag is given, so the default run's output is as before
+if (ArgS("--same-sound") is { } sameSound) engine.SameSoundMode = ParseSameSound(sameSound);
+engine.SameSoundFrom = Arg("--same-sound-from", engine.SameSoundFrom);
+engine.SameSoundFirstFrom = Arg("--same-sound-first-from", engine.SameSoundFirstFrom);
+engine.SameSoundFloor = ArgD("--same-sound-floor", engine.SameSoundFloor);
+engine.SameSoundMax = Arg("--same-sound-max", engine.SameSoundMax);
+if (new[] { "--same-sound", "--same-sound-from", "--same-sound-first-from", "--same-sound-floor", "--same-sound-max" }.Any(args.Contains))
+    Console.WriteLine(FormattableString.Invariant($"same-sound words: {engine.SameSoundMode}, from {engine.SameSoundFrom}, first from {engine.SameSoundFirstFrom}, floor {engine.SameSoundFloor} per million, max {engine.SameSoundMax}"));
+static SameSoundPlacement ParseSameSound(string s) => s switch
+{
+    "off" => SameSoundPlacement.Off, "inbar" => SameSoundPlacement.InBar, "afterfirst" => SameSoundPlacement.AfterFirst,
+    _ => throw new ArgumentException("--same-sound off|inbar|afterfirst: " + s),
+};
 // 0.11.0 (plan hyphen-names): the compounds after a typed hyphen and the compound name slot; the line only with a flag
 if (args.Contains("--no-hyphen")) engine.HyphenCompounds = false;
 if (args.Contains("--no-compound-slot")) engine.CompoundNameSlot = false;

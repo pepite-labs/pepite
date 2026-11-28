@@ -543,6 +543,11 @@ def cmd_questions(a):
 
 LEMMAS_MARK = "#lemmas"
 NAMES_MARK = "#names"
+# 0.11.2 (same-sound words, owner 2026-11-28): the reviewed lemmas the same-sound group never offers — the « keep » rows of
+# these categories (sexual / obscene, vulgar, drugs): a pupil who types one still gets it, the bar never brings it for
+# letters that only sound like it
+SAME_SOUND_MARK = "#same-sound-never"
+SAME_SOUND_NEVER_CATS = "XVG"
 CATS_MARK = "#categories"
 
 
@@ -550,7 +555,7 @@ def _b64(w):
     return base64.b64encode(w.encode("utf-8")).decode("ascii") + "\n"
 
 
-def encode_lines(forms, lemmas=(), cats=None, names=()):
+def encode_lines(forms, lemmas=(), cats=None, names=(), same_sound=()):
     """Header, (when given) a ``#categories R 38 H 8 …`` line with the forms per category (the app's load log: counts
     only), one base64 form per line, then (when given) a ``#lemmas`` line and one base64 excluded lemma per line: the
     engine expands those lemmas with grammar.sqlite at load time (a grammar-only form is not in the file)."""
@@ -562,26 +567,31 @@ def encode_lines(forms, lemmas=(), cats=None, names=()):
         body += LEMMAS_MARK + "\n" + "".join(_b64(l) for l in lemmas)
     if names:
         body += NAMES_MARK + "\n" + "".join(_b64(n) for n in names)
+    if same_sound:
+        body += SAME_SOUND_MARK + "\n" + "".join(_b64(n) for n in same_sound)
     return body
 
 
 def decode_all(text):
-    """(forms, lemmas, names): the reader the engine mirrors (``ExcludedWords.FromFile``); other ``#`` lines are skipped."""
+    """(forms, lemmas, names, same_sound): the reader the engine mirrors (``ExcludedWords.FromFile``); other ``#`` lines
+    are skipped."""
     lines = text.splitlines()
     if not lines or lines[0] != HEADER:
         raise ValueError("not a Pépite exclusions file")
-    forms, lemmas, names = [], [], []
+    forms, lemmas, names, same_sound = [], [], [], []
     cur = forms
     for l in lines[1:]:
         if l == LEMMAS_MARK:
             cur = lemmas
         elif l == NAMES_MARK:
             cur = names
+        elif l == SAME_SOUND_MARK:
+            cur = same_sound
         elif l.startswith("#"):
             continue
         elif l.strip():
             cur.append(base64.b64decode(l, validate=True).decode("utf-8"))
-    return forms, lemmas, names
+    return forms, lemmas, names, same_sound
 
 
 def decode_sections(text):
@@ -610,7 +620,9 @@ def source_text(forms_rows, lemma_rows, forms_sha, reviewed, lock, pins=()):
         "its UTF-8 spelling; after the line « %s » come the excluded lemmas, encoded the same way, which Pépite" % LEMMAS_MARK,
         "expands with its grammar lexicon when it loads the list (a form is then excluded only when every lemma it has",
         "is excluded); after the line « %s » come the listed spellings a « Noms propres » pack name keeps when it" % NAMES_MARK,
-        "is written with its capital (owner decision; the lowercase word stays excluded),",
+        "is written with its capital (owner decision; the lowercase word stays excluded); after the line « %s »" % SAME_SOUND_MARK,
+        "come the reviewed, kept lemmas of the categories %s whose flagged sense is the main one, and their" % "/".join(SAME_SOUND_NEVER_CATS),
+        "inflections in the word list, which the same-sound words never offer (a pupil who types one still gets it),",
         "and the encoding only keeps the list out of sight of a child browsing the install folder: it",
         "is NOT a secret. The plain, reviewed list is src/Data.Build/exclusions/forms.tsv (forms) and lemmas.tsv",
         "(decisions with reasons, including the words kept) in Pépite's source repository.",
@@ -648,6 +660,32 @@ def source_text(forms_rows, lemma_rows, forms_sha, reviewed, lock, pins=()):
     return "\n".join(lines)
 
 
+# the kept rows whose offensive sense is the word's main one: the owner kept a proposed exclusion, or the review found the
+# first sense flagged (« innocent sense dominates » and « page-level label only » rows stay out)
+SAME_SOUND_MAIN_SENSE = re.compile(r"proposed [A-Z] exclude|first flagged")
+
+
+def same_sound_never(lemma_rows):
+    """The « same-sound: never » lemmas (sorted, unique): the « keep » rows of :data:`SAME_SOUND_NEVER_CATS` whose reason
+    says the flagged sense is the main one (:data:`SAME_SOUND_MAIN_SENSE`)."""
+    return sorted({r["lemma"] for r in lemma_rows if r["decision"] == "keep" and r["cat"] in SAME_SOUND_NEVER_CATS
+                   and SAME_SOUND_MAIN_SENSE.search(r.get("reason") or "")})
+
+
+def same_sound_forms(lemmas, db, grammar):
+    """The prediction-lexicon forms of the « same-sound: never » lemmas (Lexique's own lemma column and grammar.sqlite),
+    with the homograph guard: a form is kept only when every lemma it has in both sources is one of them. Written with
+    the lemmas, so that the engine's spelling check also covers the inflections of lemmas grammar.sqlite does not know."""
+    f2l, l2f, lex = lexicon_maps(db, grammar)
+    never = set(lemmas)
+    out = set()
+    for l in never:
+        for f in l2f.get(l, ()):
+            if f in lex and f not in never and all(x in never for x in f2l.get(f, ())):
+                out.add(f)
+    return sorted(out)
+
+
 def cmd_ship(a):
     forms_rows = read_tsv(a.forms)
     lemma_rows = read_tsv(a.lemmas)
@@ -674,8 +712,13 @@ def cmd_ship(a):
     # owner 2026-11-27: listed spellings that a « Noms propres » pack name, written with its capital, keeps (« name-ok »
     # rows, the form in the lemma column); the lowercase lexicon word stays excluded
     names = sorted({r["lemma"] for r in lemma_rows if r["decision"] == "name-ok"})
-    body = encode_lines(forms, lemmas, Counter(r["cat"] for r in forms_rows), names)
-    assert decode_all(body) == (forms, lemmas, names)
+    same_sound = same_sound_never(lemma_rows)
+    n_ss_lemmas = len(same_sound)
+    if a.db:
+        # their inflections in the prediction lexicon (the forms the same-sound group can offer)
+        same_sound = sorted(set(same_sound) | set(same_sound_forms(same_sound, a.db, a.grammar)))
+    body = encode_lines(forms, lemmas, Counter(r["cat"] for r in forms_rows), names, same_sound)
+    assert decode_all(body) == (forms, lemmas, names, same_sound)
     p = os.path.join(a.out_dir, "fr.txt")
     with open(p, "w", encoding="ascii", newline="\n") as f:
         f.write(body)
@@ -683,9 +726,8 @@ def cmd_ship(a):
     with open(s, "w", encoding="utf-8", newline="\n") as f:
         f.write(source_text(forms_rows, lemma_rows, sha256_file(a.forms), reviewed, lock,
                             [(os.path.basename(x), sha256_file(x)) for x in (a.db, a.grammar) if x]))
-    print("fr.txt: %d forms + %d lemmas + %d exempt pack names, %d bytes, sha256 %s" % (len(forms), len(lemmas), len(names),
-                                                                                       os.path.getsize(p),
-                                                                   sha256_file(p)))
+    print("fr.txt: %d forms + %d lemmas + %d exempt pack names + %d same-sound-never spellings (%d lemmas), %d bytes, sha256 %s"
+          % (len(forms), len(lemmas), len(names), len(same_sound), n_ss_lemmas, os.path.getsize(p), sha256_file(p)))
     print("SOURCE.txt: sha256 %s" % sha256_file(s))
     return 0
 

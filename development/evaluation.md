@@ -1517,6 +1517,47 @@ review then found the top-1 losses (« il va-[t] » → « va-tout », « qu'est
 at 0 and 1 letters, W −1.1 / −2.1 pt) are a name tile first where the plain word was right. The 0-letter hit@8 is
 unchanged because most heads have no name.
 
+## Same-sound words (0.11.2, owner 2026-11-28)
+
+Owner (URGENT): « un enfant qui tape "sin" ne voit pas saint, sein… ». Option **B2** (predict-core-design § 5l): slot 1
+never changes; letters that are no word get the exact-same-sound group right after the first tile, a typed word gets its
+homophones pulled into the bar. Method: HEAD `06a7222` (baseline binary) against the working tree, default flags and
+`--same-sound off`, each with `--grammar out\grammar.sqlite --names <pack 2026.2>`, one run at a time; light held-out
+lower case (E2, W, S-unseen `--max 2000`, E3 all, `<work>\corpus-work\corpus-light\heldout\`). New curated set
+`src/Predict.Eval/cases-homophones.json` (60 cases: `homo-nonword` 22, `homo-word` 28, `homo-guard` 10; invented, short
+child contexts).
+
+| Gate | HEAD | **AfterFirst (default)** | |
+|---|---|---|---|
+| `--same-sound off` = HEAD, byte for byte | — | every curated log and the probe identical (timing and the flag line aside); the four held-out dumps identical | met |
+| KSS lc E2 / E3 / W / S-unseen (Δ ≥ −0.05 pt) | 50.9 / 54.6 / 48.1 / 46.4 | **50.9 / 54.6 / 48.1 / 46.4, Δ 0.00, dumps byte-identical** | met |
+| `cases`, `cases-exact`, `cases-names`, `cases-personal`: no top-1 / hit@8 change | 0.77 / 0.96; 0.60 / 0.98; 0.65 / 0.93; 0.491 / 1.000 | identical top-1 and hit@8 (ranks inside the 8 move: « oto » 3 → 2, « maime » 2 → 4, five « mai » / « par » 8 → 6–7) | met |
+| `dys-sound` test: no top-1 / hit@8 change | 0.48 / 0.65 | **identical top-1 and hit@8** (protected tiles; the first version lost « gen » → genou, « cho » → chocolat, « dau » → dauphin) | met |
+| `homo-nonword` hit@8 ≥ 0.95 | 0.77 | **0.95** (« le po » → pot: 2 letters, by design); also-words 5/5 | met |
+| `homo-word` hit@8 ≥ 0.95 | 0.86 | **0.96** (« le cou » → coût: its bar is all literal completions, nothing to replace; 1.00 before the protection) | met |
+| `homo-guard` unchanged | 1.00 | **1.00** (« le cou » keeps couteau) | met |
+| held-out hit@8 at 2 letters (Δ ≥ −0.5 pt) | E2 .839, E3 .887, W .800, S .851 | identical (the step starts at 3 letters) | met |
+| held-out hit@8 at 3 letters (reported; flag < −1.5 pt) | E2 .875, E3 .949, W .857, S .894 | E2 .877 (+0.2), E3 .949 (0.0), W .857 (0.0), S .896 (+0.2) | reported, no loss |
+| excluded probe (849 787 queries) | 0 offered, 0 late drops | **0 offered, 0 late drops** | met |
+| `--bench` mean (3 interleaved runs) +≤ 0.02 ms | 0.164–0.179 ms | 0.169–0.176 ms (two series; within noise) | met |
+| `--bench-exact` warm p99 < 1 ms | 0.55–0.67 ms | 0.55–0.69 ms (the 10–17 ms maxima are pre-existing, Off included) | met |
+| load / working set | 833–846 ms (warm); 114–123 MB | 857–868 ms; 120–123 MB | ≈ +20 ms, +≤ 0.6 MB managed |
+
+The table is the final version (owner 2026-11-28: protected tiles, « same-sound: never » lemmas, no single letter; the
+step placed in a bar of `max(k, ExactBar)` words whatever `k`; one grammar snapshot per query); the first version (every
+filler of the bar's end replaceable) had `dys-sound` hit@8 −3 / +1, `homo-guard` 0.90 and held-out hit@8 at 3 letters
+−0.4 to −1.1 pt. `--same-sound-max 3` on that first version (information): homophone sets unchanged, held-out hit@8 at 3 letters +0.1 / +0.2 pt (E2 / W), the
+same four `dys-sound` changes: the default (⌈8 / 2⌉ = 4) stays. Probes of the final build (`Predict.Cli --probe`
+with `--grammar` and the names pack, `~` sounds like): « sin » → sinon, saint~, sein~, sain~, singe, sinistre, sincère,
+singes; « le sin » → singe, saint~, sein~, sain~, ceint~, syndicat~, sinistre, sinon; « un ver » → verre, véritable~,
+ver, vers, vert, verbe, verdict, verger; « le mais » → même~, mai~, meilleur~, maire~, maison, mais, mets~, maie~;
+« le cou » → unchanged (couteau kept); « le sau » → sol~, saut, seau~, sceau~, sot~…; « sos » → …, sauce~, seau~, saut~
+(letters ending in s / ce keep the words with a sounded final /s/).
+
+**Not done**: the optional ≈-list step (the strict group before the conflations in `Check`, « mere » → mère, mer, maire
+before meurt): for letters that are no word the group *is* the Lexique key, which merges é / è / eu (meurt) and u / ou
+(« bou » → bu), so it cannot separate them; a stricter test needs a letter-to-sound model of its own (owner decision).
+
 ## Performance / footprint (the resource budget)
 
 Measured (`Predict.Cli --bench`, .NET 6, 125 k words, 746 k bigrams, 1.1 M trigrams):

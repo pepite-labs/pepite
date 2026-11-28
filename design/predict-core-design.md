@@ -527,7 +527,8 @@ is accepted, ✓, inserted, echoed and read like any other (owner Q1).
 
 - **Data**: `exclusions\fr.txt` next to the database (`src/Data.Build/exclusions/build_exclusions.py ship`): a header, the
   forms per category, one base64 form per line (owner Q4: out of a child's sight, not a secret), then after `#lemmas` the
-  excluded lemmas. Only Lexique forms (CC BY-SA 4.0) are listed; the inflections French.lex alone knows are added at run
+  excluded lemmas (0.11.2: then, after `#same-sound-never`, the kept lemmas the same-sound group never offers, § 5l). Only
+  Lexique forms (CC BY-SA 4.0) are listed; the inflections French.lex alone knows are added at run
   time from the lemmas, so the file holds no MPL-2.0 content. Before the grammar is in, only the listed forms apply.
 - **Matching**: `IsExcluded` = the whole word, case ignored, then the part after each apostrophe (« l'… », « qu'… »: a
   joined candidate goes with its word). `ExcludedWords.Empty` gives the 0.10.2 results byte for byte (`--exclusions none`
@@ -633,6 +634,61 @@ letters after it were predicted alone — not a regression, a gap since the star
   changed (Predict.Eval prints it).
 - **Cost**: one more `Predict` call (no context: no n-gram rows, literal prefixes only) per update after a hyphen;
   `Predict.Cli --bench-hyphen` (evaluation.md § Noms à trait d'union).
+
+## 5l. Same-sound words (0.11.2, owner 2026-11-28)
+
+« Un enfant qui tape "sin" ne voit pas saint, sein… » The sound pass is a **prefix** search on the key (`sE` matches
+`sEZ` singe, `sEpl` simple…), and a word whose *whole* key is the typed key gets only its language-model score while the
+literal completions also get `WPrefix · gate`: « sin » showed sinon, singe, sinistre, and saint / sein / sain at best at
+the end. The same-sound step is a self-contained candidate source (`SameSoundSourceId` = `same-sound`, a kind of the
+planned 0.12 candidate sources), placed after the ranking and `CapNames`, before `PlaceExact`:
+
+```
+ typed (≥ SameSoundFrom = 3 letters, no capital inside a sentence, ExactBar ≥ 2)
+   group = typed is a lexicon word ≥ SameSoundFloor (1 / M) ?  the words with its own Lexique pronunciation   (pou → pouls; not pu)
+                                                           :  the words whose Lexique key = Fold(typed),
+                                                              pronunciation not ending in a sounded /s/          (so → seau, saut; not sauce)
+                                                              unless the letters end in s / ce                    (sos → sauce)
+           − excluded (D35), « same-sound: never » lemmas, < 1 / M, unlisted spellings, bare elision forms, single letters,
+             names (capital in the lexicon)
+           → one tile per lemma (a form gives way to a shorter one with the same lemmas: seins → sein), ≤ ⌈ExactBar / 2⌉ ≤ 4
+   a missing group word takes the place of the weakest ordinary filler of the bar (a sound-prefix or correction
+   candidate); a protected tile is never pushed out, so a group word with no such place is left out
+   typed letters are no word (✓ while typing), AfterFirst:  [top-1] [group by score] [the others]   (group from slot 1 only
+                                                                                                     when top-1 is in it)
+   typed letters are a word (ver), or InBar:                 the group words already in the bar stay; the admitted
+                                                             ones go at its end (the replaced fillers move just after)
+```
+
+- **Slot 1 never changes**, so the keystroke savings (top-1) never change. Whatever `k`, the step ranks and places a bar
+  of `max(k, ExactBar)` words, then keeps `k`: `Predict(k)` stays a prefix of `Predict(n)` (the group does not depend on
+  `k`; a `k ≥ ExactBar` condition alone broke it for `1 < k < ExactBar`, `ExactTypedTests`). The engine's own ✓ judges
+  « is a word » (`KnowsForMark`, not the caller's `exactMark`), and the query reads one grammar snapshot for both the
+  agreement term and the one-tile-per-lemma rule.
+- **Protected tiles (owner 2026-11-28)**: a literal completion (blue: « le mais » keeps maison, « le cou » couteau, « gen »
+  genou), the typed word, a word reached through a ticked sound pair (D33), an agreeing sibling the grammar put in
+  (`Inject`), a personal word or « Mes fautes » target, a name. So « le cou » shows no coût (its bar is all completions)
+  while « le sin » trades sound-prefix fillers (symbole, cinquième, simple) for saint, sein, sain.
+- **« Same-sound: never » (owner 2026-11-28)**: the group never brings a word that the D35 review kept but whose offensive
+  sense is the main one — the « keep » rows of the sexual / vulgar / drug categories whose reason says the owner kept a
+  proposed exclusion or the first sense is the flagged one (`build_exclusions.py`, `same_sound_never`). `ship` writes
+  those lemmas, and their word-list inflections under the homograph guard (Lexique's lemma column and grammar.sqlite:
+  38 of the 142 lemmas are unknown to grammar.sqlite), after `#same-sound-never` in `fr.txt`;
+  `ExcludedWords.SameSoundNever` skips an entry whose spelling is listed, or whose grammar lemmas all are listed lemmas
+  (ids resolved with the grammar forms in one `UpdateExcluded`: `GrammarPack.ExpandExclusions` in the app,
+  `WithGrammar` in Eval / Cli). Typed in full, or reached by the ordinary
+  passes, such a word is offered as before: only the group's boost is withheld.
+- **Scores and colours**: a group word already scored keeps its score; a missing one gets the sound pass's (LM + elision
+  + agreement term). Green (`Phonetic`), except a literal prefix, which stays blue (« verre » after « ver »).
+- **Near sounds**: the typed word's own pronunciation keeps é / è / eu and u / ou apart (« pou » ≠ « pu »); for letters
+  that are no word, the Lexique key is all there is, and it merges them (« bou » → bout, bu; « mere » → meurt), as the sound
+  pass does.
+- **Data**: no rebuild. At load, per entry, the position in `_fKeys` of its own Lexique key (`_lexPos`, which also guards the
+  pronunciation hash: a group word must sit on the typed word's key) and « ends in /s/ » (`_endsS`): ≈ +0.6 MB.
+- **Switches**: `SameSoundMode` = `AfterFirst` (owner, option B2) / `InBar` / `Off` (the 0.11 results, byte for byte),
+  `SameSoundFrom` = 3, `SameSoundFirstFrom` = 3, `SameSoundFloor` = 1 per million, `SameSoundMax` = 0 (= ⌈ExactBar / 2⌉,
+  at most 4); Predict.Eval / Cli `--same-sound off|inbar|afterfirst`, `--same-sound-from`, `--same-sound-first-from`,
+  `--same-sound-floor`, `--same-sound-max`. Measured in evaluation.md § Same-sound words.
 
 ## 6. Design choices and rejected alternatives
 

@@ -20,6 +20,9 @@ public sealed class ExcludedWords
     public const string LemmasMark = "#lemmas";
     public const string NamesMark = "#names";
     public const string CategoriesMark = "#categories";
+    /// <summary>0.11.2 (same-sound words, owner 2026-11-28): the reviewed lemmas the same-sound group never offers (kept
+    /// words of the vulgar, sexual and drug categories: typed in full they stay as they are).</summary>
+    public const string SameSoundMark = "#same-sound-never";
     /// <summary>The file looked for in a folder <c>exclusions</c> next to the database.</summary>
     public const string FileName = "fr.txt";
     public const string FolderName = "exclusions";
@@ -31,6 +34,10 @@ public sealed class ExcludedWords
     private readonly HashSet<string> _forms;     // the union: what IsExcluded reads
     private readonly HashSet<string> _namesOk;   // owner 2026-11-27: listed spellings a capitalised pack name keeps
     private readonly string[] _lemmas;
+    /// <summary>0.11.2: the « same-sound: never » lemmas (spellings) and their grammar.sqlite ids once
+    /// <see cref="WithGrammar"/> resolved them (sorted; empty before).</summary>
+    private readonly HashSet<string> _ssLemmas;
+    private readonly int[] _ssIds;
 
     /// <summary>Per engine entry: excluded (sized for the engine it was built for; empty for <see cref="Empty"/>). The
     /// lexicon passes read it before scoring, so an excluded entry costs one array read.</summary>
@@ -39,7 +46,8 @@ public sealed class ExcludedWords
     /// <summary>No word excluded (the results of 0.10.2).</summary>
     public static readonly ExcludedWords Empty = new(new HashSet<string>(Cmp), Array.Empty<string>(), Array.Empty<string>(),
                                                      new HashSet<string>(Cmp), Array.Empty<string>(), Array.Empty<bool>(), "",
-                                                     new Dictionary<char, int>());
+                                                     new Dictionary<char, int>(), new HashSet<string>(StringComparer.Ordinal),
+                                                     Array.Empty<int>());
 
     /// <summary>The excluded forms (case ignored): the listed ones, the grammar forms added at load, the extra ones.</summary>
     public int Count => _forms.Count;
@@ -60,11 +68,16 @@ public sealed class ExcludedWords
     public bool IsEmpty => _forms.Count == 0;
     /// <summary>The entries of the engine marked excluded (a check for the tests and the load log).</summary>
     public int EntryCount { get; }
+    /// <summary>0.11.2: the « same-sound: never » spellings of the file (the lemmas and their inflections in the word list),
+    /// and how many lemma ids grammar.sqlite resolved.</summary>
+    public int SameSoundNeverCount => _ssLemmas.Count;
+    public int SameSoundNeverResolved => _ssIds.Length;
 
     private ExcludedWords(HashSet<string> listed, string[] grammar, string[] extra, HashSet<string> namesOk, string[] lemmas,
-                          bool[] entry, string sha, IReadOnlyDictionary<char, int> cats)
+                          bool[] entry, string sha, IReadOnlyDictionary<char, int> cats, HashSet<string> ssLemmas, int[] ssIds)
     {
         _listed = listed; _grammar = grammar; _extra = extra; _namesOk = namesOk; _lemmas = lemmas;
+        _ssLemmas = ssLemmas; _ssIds = ssIds;
         Entry = entry; Sha256 = sha; Categories = cats;
         _forms = new HashSet<string>(listed, Cmp);
         int g = 0, x = 0;
@@ -134,9 +147,10 @@ public sealed class ExcludedWords
         var forms = new HashSet<string>(Cmp);
         var names = new HashSet<string>(Cmp);
         var lemmas = new List<string>();
+        var ss = new HashSet<string>(StringComparer.Ordinal);
         var cats = new Dictionary<char, int>();
         bool first = true;
-        int section = 0;   // 0 forms, 1 lemmas, 2 names
+        int section = 0;   // 0 forms, 1 lemmas, 2 names, 3 same-sound never
         int lineNo = 0;
         foreach (var raw in text.Split('\n'))
         {
@@ -151,6 +165,7 @@ public sealed class ExcludedWords
             if (line.Length == 0) continue;
             if (line == LemmasMark) { section = 1; continue; }
             if (line == NamesMark) { section = 2; continue; }
+            if (line == SameSoundMark) { section = 3; continue; }
             if (line.StartsWith(CategoriesMark, StringComparison.Ordinal))
             {
                 var parts = line[CategoriesMark.Length..].Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -165,11 +180,11 @@ public sealed class ExcludedWords
             try { w = Encoding.UTF8.GetString(Convert.FromBase64String(line)).Normalize(NormalizationForm.FormC); }
             catch (FormatException) { throw new InvalidDataException($"exclusions file: line {lineNo} is not base64"); }
             if (w.Length == 0) continue;
-            if (section == 1) lemmas.Add(w); else if (section == 2) names.Add(w); else forms.Add(w);
+            if (section == 1) lemmas.Add(w); else if (section == 2) names.Add(w); else if (section == 3) ss.Add(w); else forms.Add(w);
         }
         if (first) throw new InvalidDataException("not a Pépite exclusions file (empty)");
         return new ExcludedWords(forms, Array.Empty<string>(), Array.Empty<string>(), names, lemmas.ToArray(),
-                                 Mark(forms, engine), sha, cats);
+                                 Mark(forms, engine), sha, cats, ss, Array.Empty<int>());
     }
 
     /// <summary>
@@ -235,13 +250,13 @@ public sealed class ExcludedWords
     /// parts kept). Grammar forms are no lexicon forms, so the entry flags are shared.</summary>
     public ExcludedWords WithGrammarForms(IReadOnlyCollection<string> forms) =>
         forms.Count == 0 && _grammar.Length == 0 ? this
-        : new ExcludedWords(_listed, forms.ToArray(), _extra, _namesOk, _lemmas, Entry, Sha256, Categories);
+        : new ExcludedWords(_listed, forms.ToArray(), _extra, _namesOk, _lemmas, Entry, Sha256, Categories, _ssLemmas, _ssIds);
 
     /// <summary><see cref="ReadGrammarForms"/> then <see cref="WithGrammarForms"/> (Eval, Cli, tests); an unreadable file
     /// gives this snapshot back unchanged.</summary>
     public ExcludedWords WithGrammar(string grammarPath, PredictionEngine engine)
     {
-        try { return WithGrammarForms(ReadGrammarForms(grammarPath, engine)); }
+        try { return WithGrammarForms(ReadGrammarForms(grammarPath, engine)).WithSameSoundIds(ReadSameSoundIds(grammarPath)); }
         catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException) { return this; }
     }
 
@@ -258,7 +273,8 @@ public sealed class ExcludedWords
         }
         var marked = new HashSet<string>(_listed, Cmp);
         marked.UnionWith(extra);
-        return new ExcludedWords(_listed, _grammar, extra.ToArray(), _namesOk, _lemmas, Mark(marked, engine), Sha256, Categories);
+        return new ExcludedWords(_listed, _grammar, extra.ToArray(), _namesOk, _lemmas, Mark(marked, engine), Sha256, Categories,
+                                 _ssLemmas, _ssIds);
     }
 
     /// <summary>
@@ -337,6 +353,49 @@ public sealed class ExcludedWords
         return entry;
     }
 
+    /// <summary>0.11.2: this snapshot with the grammar.sqlite ids of its « same-sound: never » lemmas
+    /// (<see cref="ReadSameSoundIds"/>; the app applies both grammar parts in one <see cref="PredictionEngine.UpdateExcluded"/>).</summary>
+    public ExcludedWords WithSameSoundIds(int[] ids) =>
+        ids.Length == 0 && _ssIds.Length == 0 ? this
+        : new ExcludedWords(_listed, _grammar, _extra, _namesOk, _lemmas, Entry, Sha256, Categories, _ssLemmas, ids);
+
+    /// <summary>0.11.2: the grammar.sqlite ids of the « same-sound: never » lemmas (sorted; one small query).</summary>
+    public int[] ReadSameSoundIds(string grammarPath)
+    {
+        if (_ssLemmas.Count == 0 || !File.Exists(grammarPath)) return Array.Empty<int>();
+        var l = _ssLemmas.ToArray();
+        var ids = new List<int>(l.Length);
+        using var con = new SqliteConnection($"Data Source={grammarPath};Mode=ReadOnly;Pooling=False");
+        con.Open();
+        using var c = con.CreateCommand();
+        c.CommandText = $"SELECT id FROM lemma WHERE lemma IN ({string.Join(',', Enumerable.Range(0, l.Length).Select(k => "$l" + k))})";
+        for (int k = 0; k < l.Length; k++) c.Parameters.AddWithValue("$l" + k, l[k]);
+        using var r = c.ExecuteReader();
+        while (r.Read()) ids.Add(r.GetInt32(0));
+        ids.Sort();
+        return ids.ToArray();
+    }
+
+    /// <summary>
+    /// 0.11.2 (owner 2026-11-28): may the same-sound group offer the entry? Not when its spelling is a « same-sound:
+    /// never » lemma (the reviewed headword), nor when every lemma the grammar gives it is one (once <see cref="WithGrammar"/>
+    /// resolved them: a form shared with an innocent lemma stays). The pupil who types the word still gets it.
+    /// </summary>
+    internal bool SameSoundNever(int entry, string lower, GrammarLexicon g)
+    {
+        if (_ssLemmas.Count == 0) return false;
+        if (_ssLemmas.Contains(lower)) return true;   // the reviewed headword itself
+        var ls = _ssIds.Length == 0 ? ReadOnlySpan<int>.Empty : g.LemmasOf(entry);
+        if (ls.IsEmpty) return false;
+        foreach (var x in ls) if (Array.BinarySearch(_ssIds, x) < 0) return false;
+        return true;
+    }
+
+    /// <summary>Tests: the resolved « same-sound: never » lemma ids.</summary>
+    internal IReadOnlyList<int> SameSoundNeverIds => _ssIds;
+    /// <summary>Tests: the « same-sound: never » spellings (lemmas and their listed inflections), never logged.</summary>
+    internal IEnumerable<string> SameSoundNeverSpellings => _ssLemmas;
+
     /// <summary>The load log's line (counts and the SHA-256 only, never a word).</summary>
     public string Describe()
     {
@@ -345,6 +404,7 @@ public sealed class ExcludedWords
         return $"{ListedCount} forms, {LemmaCount} lemmas" + (GrammarCount > 0 ? $", +{GrammarCount} grammar forms" : "") +
                (ExtraCount > 0 ? $", +{ExtraCount} extra" : "") + $" ({EntryCount} lexicon entries)" +
                (NamesExemptCount > 0 ? $", {NamesExemptCount} pack names exempt" : "") +
+               (SameSoundNeverCount > 0 ? $", {SameSoundNeverCount} same-sound-never spellings ({SameSoundNeverResolved} lemma ids)" : "") +
                (cats.Length > 0 ? $", categories {cats}" : "") + $", sha256 {Sha256}";
     }
 }

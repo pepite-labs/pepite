@@ -257,6 +257,35 @@ class ShipTests(Fixture):
         self.assertEqual(B.decode_all(body)[2], ["zorblat"])
         self.assertNoWord(body)
 
+    def test_same_sound_never_section(self):
+        # 0.11.2: the kept X / V / G lemmas whose flagged sense is the main one go to « #same-sound-never »; an « innocent
+        # sense dominates » row, an I keep and the excluded rows do not
+        B.write_tsv(self.lemmas, B.LEMMA_HEAD, LEMMAS + [
+            {"id": "C0011", "lemma": "glupard", "cat": "V", "decision": "keep", "reason": "V: kept (1/1 senses flagged, first flagged)", "source": "w"},
+            {"id": "C0012", "lemma": "snorkule", "cat": "X", "decision": "keep", "reason": "owner: review (proposed X exclude)", "source": "w"},
+            {"id": "C0013", "lemma": "fumerole", "cat": "G", "decision": "keep", "reason": "owner: review (proposed G exclude)", "source": "w"},
+            {"id": "C0014", "lemma": "plustrin", "cat": "X", "decision": "keep", "reason": "X: innocent sense dominates (1/4 senses flagged)", "source": "w"}])
+        p, rows, txt = self.forms()
+        out = os.path.join(self.d, "out4")
+        rc, txt = run_quiet(B.main, ["ship", "--forms", p, "--lemmas", self.lemmas, "--out-dir", out, "--reviewed", "2026-11-28"])
+        self.assertEqual(rc, 0)
+        self.assertNoWord(txt)
+        with open(os.path.join(out, "fr.txt"), encoding="ascii") as f:
+            body = f.read()
+        self.assertEqual(B.decode_all(body)[3], ["fumerole", "glupard", "snorkule"])
+        self.assertNotIn("glupard", B.decode_all(body)[0])         # not excluded: typed in full it stays
+        self.assertNoWord(body)
+        # with the word list: the lemmas' inflections too, under the homograph guard (« glupe » is also another word)
+        db = os.path.join(self.d, "ss.sqlite")
+        make_db(db, LEXICON + [("glupard", "glupard", 1.0), ("glupards", "glupard", 1.0), ("glupe", "glupard", 1.0),
+                               ("glupe", "flane", 2.0)])
+        out5 = os.path.join(self.d, "out5")
+        rc, txt = run_quiet(B.main, ["ship", "--forms", p, "--lemmas", self.lemmas, "--out-dir", out5, "--reviewed", "2026-11-28",
+                                     "--db", db, "--grammar", self.gr, "--other-inputs"])
+        self.assertEqual(rc, 0)
+        with open(os.path.join(out5, "fr.txt"), encoding="ascii") as f:
+            self.assertEqual(B.decode_all(f.read())[3], ["fumerole", "glupard", "glupards", "snorkule"])
+
     def test_decode_rejects_other_files(self):
         with self.assertRaises(ValueError):
             B.decode_lines("plain\nlist\n")

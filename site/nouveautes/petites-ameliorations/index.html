@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Les petites améliorations de Pépite 0.11 : les Réglages qui défilent sur tous les écrans (0.11.1), mots collés, le « ne » oublié, Saint-Nicolas, mots jamais proposés, mise à jour plus simple, et des corrections.">
+<meta name="description" content="Les petites améliorations de Pépite 0.11 : les mots qui se prononcent pareil (0.11.2), les Réglages qui défilent sur tous les écrans (0.11.1), mots collés, le « ne » oublié, Saint-Nicolas, mots jamais proposés, mise à jour plus simple, et des corrections.">
 <title>Pépite — petites améliorations de la 0.11</title>
 <link rel="stylesheet" href="{LATEST}/aide/style.css">
 <link rel="stylesheet" href="../nouveautes.css">
@@ -13,10 +13,11 @@
 </head>
 <body>
 <!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), en ligne avec la version 0.11.0,
-     complétée pour la 0.11.1. LATEST entre accolades = le dossier de la dernière version de l'aide. Les images sont de
+     complétée pour la 0.11.1 et la 0.11.2. LATEST entre accolades = le dossier de la dernière version de l'aide. Les images sont de
      vraies captures de Pépite 0.11.0 (installation publiée), sans données d'élève ; dans la capture de l'installation,
      le nom du compte Windows est flouté. La capture des Réglages (reglages-defilement.png) vient de la correction 0.11.1,
-     dans la machine de test, sur un écran 1366 × 768. Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans les captures (Sergio Palao, ARASAAC,
+     dans la machine de test, sur un écran 1366 × 768. La partie 0.11.2 (les mots qui se prononcent pareil) n'a pas
+     de capture. Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans les captures (Sergio Palao, ARASAAC,
      Gouvernement d'Aragon, CC BY-NC-SA 4.0) ; le dessin de saint Nicolas est un dessin original de Pépite (CC0 1.0).
      Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
 <!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
@@ -32,6 +33,7 @@
 </header>
 <nav class="menu" aria-label="Parties de la page">
   <ul>
+      <li><a href="#v0-11-2">Version 0.11.2</a></li>
       <li><a href="#v0-11-1">Version 0.11.1</a></li>
       <li><a href="#v0-11-0">Version 0.11.0</a></li>
       <li><a href="#mots-colles">Mots collés</a></li>
@@ -46,8 +48,17 @@
 </nav>
 <main id="contenu">
 <h1>Les petites améliorations de la 0.11</h1>
-<p class="chapeau">À côté des grandes nouveautés, Pépite 0.11.0 apporte une série d'améliorations plus discrètes, mais utiles tous les jours en classe. Chacune en quelques lignes, avec un exemple. La version 0.11.1 corrige ensuite deux défauts de la 0.11.0.</p>
-<p class="petit">Page publiée le <time datetime="2026-11-28">28 novembre 2026</time>, complétée le même jour pour la version 0.11.1. Pépite 0.11 est une version de test (bêta)&#8239;: dites-nous ce qui ne va pas.</p>
+<p class="chapeau">À côté des grandes nouveautés, Pépite 0.11.0 apporte une série d'améliorations plus discrètes, mais utiles tous les jours en classe. Chacune en quelques lignes, avec un exemple. La version 0.11.1 corrige ensuite deux défauts de la 0.11.0, et la 0.11.2 ajoute les mots qui se prononcent pareil.</p>
+<p class="petit">Page publiée le <time datetime="2026-11-28">28 novembre 2026</time>, complétée le même jour pour les versions 0.11.1 et 0.11.2. Pépite 0.11 est une version de test (bêta)&#8239;: dites-nous ce qui ne va pas.</p>
+
+<h2 id="v0-11-2">Version 0.11.2 (28 novembre 2026)</h2>
+<p>Une petite version&#8239;: elle ajoute une seule amélioration à la 0.11.1. Rien d'autre ne change.</p>
+
+<h3 id="meme-son">Les mots qui se prononcent pareil</h3>
+<p>Un élève qui écrit comme il entend tape <q>sin</q>. Plusieurs mots se prononcent exactement ainsi&#8239;: <b>saint</b>, <b>sein</b>, <b>sain</b>. Jusqu'ici, Pépite ne les proposait pas toujours. Maintenant, ils sont dans la barre, <b>juste après le premier mot</b>, en vert (la couleur des mots qui se disent pareil). De même, <q>kar</q> fait aussi monter <b>quart</b> à côté de <b>car</b>, et <q>san</q> ajoute <b>cent</b> à <b>sans</b> et <b>sang</b>.</p>
+<p>Si l'élève tape un vrai mot (<q>un ver</q> alors qu'il pense à un verre), Pépite garde aussi de la place, quand il le peut, pour les mots qui se prononcent pareil&#8239;; souvent, ils y étaient déjà. Le premier mot de la barre, lui, ne change pas.</p>
+<p>Ces mots, les écouter ne suffit pas&#8239;: ils sonnent pareil. Les images et le sens aident à choisir (un clic sur un mot le fait entendre avant de l'écrire, voir <a href="../ecouter-avant-d-inserer/index.html">Écouter un mot avant de l'insérer</a>). C'est aussi une bonne occasion d'en parler avec l'élève&#8239;: «&#8239;Lequel va dans ta phrase, et pourquoi&#8239;?&#8239;»</p>
+<p>Il faut au moins trois lettres. Les mots très rares n'en font pas partie, ni les mots exclus (voir <a href="#jamais">Des mots jamais proposés</a>). Dans l'aide&#8239;: <a href="{LATEST}/aide/comment-ca-marche.html#meme-son">les mots qui se disent pareil</a>.</p>
 
 <h2 id="v0-11-1">Version 0.11.1 (28 novembre 2026)</h2>
 <p>Une version de correction&#8239;: rien d'autre ne change, toutes les nouveautés de la 0.11.0 sont là.</p>

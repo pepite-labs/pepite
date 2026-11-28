@@ -1,0 +1,360 @@
+[
+  {
+    "category": "homo-nonword",
+    "typed": "sin",
+    "intended": "saint",
+    "also": "sein"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "le",
+    "typed": "sin",
+    "intended": "sein",
+    "also": "saint"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "un",
+    "typed": "sin",
+    "intended": "saint"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "il est",
+    "typed": "sin",
+    "intended": "sain"
+  },
+  {
+    "category": "homo-nonword",
+    "typed": "kar",
+    "intended": "car",
+    "also": "quart"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "un",
+    "typed": "kar",
+    "intended": "quart"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "ma",
+    "typed": "mere",
+    "intended": "mère"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "le",
+    "typed": "mere",
+    "intended": "maire"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "un",
+    "typed": "vere",
+    "intended": "verre",
+    "also": "vert"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "il est",
+    "typed": "vere",
+    "intended": "vert"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "le",
+    "typed": "ceau",
+    "intended": "seau"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "un",
+    "typed": "sau",
+    "intended": "saut"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "du",
+    "typed": "san",
+    "intended": "sang"
+  },
+  {
+    "category": "homo-nonword",
+    "typed": "san",
+    "intended": "sans",
+    "also": "sang"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "le",
+    "typed": "tems",
+    "intended": "temps"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "un",
+    "typed": "kou",
+    "intended": "coup"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "le",
+    "typed": "kou",
+    "intended": "cou"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "le",
+    "typed": "ven",
+    "intended": "vent"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "la",
+    "typed": "fain",
+    "intended": "faim"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "il est",
+    "typed": "lai",
+    "intended": "laid"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "la",
+    "typed": "pau",
+    "intended": "peau"
+  },
+  {
+    "category": "homo-nonword",
+    "context": "le",
+    "typed": "po",
+    "intended": "pot"
+  },
+  {
+    "category": "homo-word",
+    "context": "un",
+    "typed": "ver",
+    "intended": "verre"
+  },
+  {
+    "category": "homo-word",
+    "context": "il est",
+    "typed": "ver",
+    "intended": "vert"
+  },
+  {
+    "category": "homo-word",
+    "typed": "ver",
+    "intended": "vers"
+  },
+  {
+    "category": "homo-word",
+    "context": "un",
+    "typed": "cou",
+    "intended": "coup"
+  },
+  {
+    "category": "homo-word",
+    "context": "le",
+    "typed": "cou",
+    "intended": "coût"
+  },
+  {
+    "category": "homo-word",
+    "context": "une",
+    "typed": "foi",
+    "intended": "fois"
+  },
+  {
+    "category": "homo-word",
+    "context": "le",
+    "typed": "foi",
+    "intended": "foie"
+  },
+  {
+    "category": "homo-word",
+    "context": "j'ai",
+    "typed": "fin",
+    "intended": "faim"
+  },
+  {
+    "category": "homo-word",
+    "context": "la",
+    "typed": "faim",
+    "intended": "fin"
+  },
+  {
+    "category": "homo-word",
+    "context": "du",
+    "typed": "pin",
+    "intended": "pain"
+  },
+  {
+    "category": "homo-word",
+    "context": "un",
+    "typed": "pain",
+    "intended": "pin"
+  },
+  {
+    "category": "homo-word",
+    "context": "il est",
+    "typed": "lait",
+    "intended": "laid"
+  },
+  {
+    "category": "homo-word",
+    "context": "la",
+    "typed": "sel",
+    "intended": "selle"
+  },
+  {
+    "category": "homo-word",
+    "typed": "sel",
+    "intended": "celle"
+  },
+  {
+    "category": "homo-word",
+    "context": "il",
+    "typed": "mai",
+    "intended": "met"
+  },
+  {
+    "category": "homo-word",
+    "typed": "mai",
+    "intended": "mais"
+  },
+  {
+    "category": "homo-word",
+    "context": "le",
+    "typed": "tan",
+    "intended": "temps"
+  },
+  {
+    "category": "homo-word",
+    "context": "ma",
+    "typed": "mer",
+    "intended": "mère"
+  },
+  {
+    "category": "homo-word",
+    "context": "le",
+    "typed": "mer",
+    "intended": "maire"
+  },
+  {
+    "category": "homo-word",
+    "context": "du",
+    "typed": "cent",
+    "intended": "sang"
+  },
+  {
+    "category": "homo-word",
+    "context": "un",
+    "typed": "sot",
+    "intended": "seau"
+  },
+  {
+    "category": "homo-word",
+    "context": "le",
+    "typed": "sein",
+    "intended": "saint"
+  },
+  {
+    "category": "homo-word",
+    "context": "la",
+    "typed": "voie",
+    "intended": "voix"
+  },
+  {
+    "category": "homo-word",
+    "context": "le",
+    "typed": "conte",
+    "intended": "compte"
+  },
+  {
+    "category": "homo-word",
+    "context": "il",
+    "typed": "cour",
+    "intended": "court"
+  },
+  {
+    "category": "homo-word",
+    "context": "le",
+    "typed": "vin",
+    "intended": "vingt"
+  },
+  {
+    "category": "homo-word",
+    "context": "une",
+    "typed": "fois",
+    "intended": "foi"
+  },
+  {
+    "category": "homo-word",
+    "context": "le",
+    "typed": "coup",
+    "intended": "cou"
+  },
+  {
+    "category": "homo-guard",
+    "context": "le",
+    "typed": "sin",
+    "intended": "singe"
+  },
+  {
+    "category": "homo-guard",
+    "typed": "sin",
+    "intended": "sinon"
+  },
+  {
+    "category": "homo-guard",
+    "context": "il est",
+    "typed": "sin",
+    "intended": "sincère"
+  },
+  {
+    "category": "homo-guard",
+    "context": "la",
+    "typed": "mai",
+    "intended": "maison"
+  },
+  {
+    "category": "homo-guard",
+    "context": "je",
+    "typed": "par",
+    "intended": "parle"
+  },
+  {
+    "category": "homo-guard",
+    "context": "le",
+    "typed": "so",
+    "intended": "soleil"
+  },
+  {
+    "category": "homo-guard",
+    "context": "le",
+    "typed": "cou",
+    "intended": "couteau"
+  },
+  {
+    "category": "homo-guard",
+    "context": "la",
+    "typed": "fin",
+    "intended": "finale"
+  },
+  {
+    "category": "homo-guard",
+    "context": "le",
+    "typed": "ver",
+    "intended": "verbe"
+  },
+  {
+    "category": "homo-guard",
+    "context": "un",
+    "typed": "pin",
+    "intended": "pinceau"
+  }
+]

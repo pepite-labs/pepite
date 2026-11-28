@@ -257,16 +257,19 @@ public class GrammarPredictionTests
         return (e, GrammarLexicon.Load(Path.Combine(Out, "grammar.sqlite"), e));
     });
 
-    /// <summary>The engine with the grammar and its default weights (the engine is not thread-safe: one test at a time).</summary>
+    /// <summary>The engine with the grammar and its default weights (the engine is not thread-safe: one test at a time).
+    /// 0.11.2: the same-sound step off — these tests pin the agreement term on the ranking it acts on (the same-sound words
+    /// also read the grammar, for one tile per lemma: SameSoundTests).</summary>
     private static T With<T>(Func<PredictionEngine, T> f, bool grammar = true)
     {
         lock (Gate)
         {
             var (e, g) = Data.Value;
-            var keep = (e.WNominal, e.WVerbal, e.WNounSubj, e.InjectGap, e.GrammarOn);
+            var keep = (e.WNominal, e.WVerbal, e.WNounSubj, e.InjectGap, e.GrammarOn, e.SameSoundMode);
             e.Grammar = grammar ? g : GrammarLexicon.Empty;
+            e.SameSoundMode = SameSoundPlacement.Off;
             try { return f(e); }
-            finally { (e.WNominal, e.WVerbal, e.WNounSubj, e.InjectGap, e.GrammarOn) = keep; e.Grammar = GrammarLexicon.Empty; }
+            finally { (e.WNominal, e.WVerbal, e.WNounSubj, e.InjectGap, e.GrammarOn, e.SameSoundMode) = keep; e.Grammar = GrammarLexicon.Empty; }
         }
     }
 
@@ -417,6 +420,8 @@ public class GrammarPredictionTests
         {
             var (e, g) = Data.Value;
             string Q() => string.Join(",", e.Predict("mang", new[] { "ils" }, 8).Select(x => x.Word));
+            var keepSame = e.SameSoundMode;
+            e.SameSoundMode = SameSoundPlacement.Off;   // 0.11.2: as With (on, the group hides the one difference here)
             e.Grammar = GrammarLexicon.Empty;
             var off = Q();
             e.Grammar = g;
@@ -429,7 +434,7 @@ public class GrammarPredictionTests
             {
                 for (int k = 0; k < 300; k++) { var r = Q(); Assert.True(r == on || r == off, r); }
             }
-            finally { stop.Set(); swapper.Join(); e.Grammar = GrammarLexicon.Empty; }
+            finally { stop.Set(); swapper.Join(); e.Grammar = GrammarLexicon.Empty; e.SameSoundMode = keepSame; }
         }
     }
 

@@ -22,28 +22,31 @@ public class ExactTypedTests
         return e;
     });
 
-    /// <summary>The engine in one mode (the engine is not thread-safe: one test at a time; every setting restored).</summary>
+    /// <summary>The engine in one mode (the engine is not thread-safe: one test at a time; every setting restored). 0.11.2:
+    /// the same-sound step off unless <paramref name="sameSound"/> (these tests pin the exact typed word rule on the ranking
+    /// it acts on; « mai », « ver » have same-sound words: SameSoundTests).</summary>
     private static T With<T>(ExactTypedMode mode, Func<PredictionEngine, T> f, int bar = 8, NamesLexicon? names = null,
-                             UserLexicon? user = null)
+                             UserLexicon? user = null, bool sameSound = false)
     {
         lock (Gate)
         {
             var e = Data.Value;
-            var keep = (e.ExactTyped, e.ExactBar, e.ExactMargin, e.Names, e.User);
+            var keep = (e.ExactTyped, e.ExactBar, e.ExactMargin, e.Names, e.User, e.SameSoundMode);
             try
             {
                 e.ExactTyped = mode; e.ExactBar = bar; e.ExactMargin = double.PositiveInfinity;
+                if (!sameSound) e.SameSoundMode = SameSoundPlacement.Off;
                 if (names is not null) e.Names = names;
                 if (user is not null) e.User = user;
                 return f(e);
             }
-            finally { (e.ExactTyped, e.ExactBar, e.ExactMargin, e.Names, e.User) = keep; }
+            finally { (e.ExactTyped, e.ExactBar, e.ExactMargin, e.Names, e.User, e.SameSoundMode) = keep; }
         }
     }
 
     private static string[] Words(ExactTypedMode mode, string ctx, string typed, int k = 8, bool start = false, bool? mark = null, int bar = 8,
-                                  NamesLexicon? names = null) =>
-        With(mode, e => e.Predict(typed, Ctx(ctx), k, start, mark).Select(s => s.Word).ToArray(), bar, names);
+                                  NamesLexicon? names = null, bool sameSound = false) =>
+        With(mode, e => e.Predict(typed, Ctx(ctx), k, start, mark).Select(s => s.Word).ToArray(), bar, names, sameSound: sameSound);
 
     private static NameRecord R(string nom, double rang, int niveau = 1) => new(nom, Array.Empty<string>(), "test", rang, niveau, null, null, null, null);
 
@@ -157,15 +160,17 @@ public class ExactTypedTests
     [RealGrammarFact]
     public void Fewer_words_are_always_the_first_ones_of_more_words()
     {
+        // 0.11.2: with and without the same-sound words (they are placed in a whole bar whatever k)
+        foreach (var same in new[] { false, true })
         foreach (var pack in new[] { false, true })
             foreach (var m in new[] { ExactTypedMode.Off, ExactTypedMode.Present, ExactTypedMode.First })
                 foreach (var (c, t, s) in pack ? Probes.Concat(NameProbes) : Probes)
                 {
                     var names = pack ? SmallPack.Value : null;
-                    var all = Words(m, c, t, k: 11, start: s, names: names);
+                    var all = Words(m, c, t, k: 11, start: s, names: names, sameSound: same);
                     for (int k = 1; k <= 11; k++)
-                        Assert.True(all.Take(k).SequenceEqual(Words(m, c, t, k: k, start: s, names: names)),
-                                    $"{m} pack={pack} [{c}] {t} k={k}: {string.Join(", ", all)}");
+                        Assert.True(all.Take(k).SequenceEqual(Words(m, c, t, k: k, start: s, names: names, sameSound: same)),
+                                    $"{m} same={same} pack={pack} [{c}] {t} k={k}: {string.Join(", ", all)}");
                 }
     }
 

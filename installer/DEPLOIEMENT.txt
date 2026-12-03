@@ -6,7 +6,10 @@
 Pépite est un programme de prédiction de mots pour élèves, logiciel
 libre (GPL-3.0-or-later). Un seul fichier d'installation :
 Pepite-<version>-installation.exe (Inno Setup, pas de MSI).
-Windows 11 64 bits (x64) seulement.
+Windows 11 64 bits seulement : x64, et depuis la 0.11.3 aussi
+Windows 11 sur processeur ARM (Arm64), où la version x64 tourne en
+émulation (pas encore de version Arm64 native ; pas encore testé
+sur un PC ARM).
 
 
 1. AUCUN FLUX RÉSEAU
@@ -111,7 +114,7 @@ Windows 11 64 bits (x64) seulement.
     1   l'installation n'a pas démarré (dont : Pépite déjà installé
         dans l'autre mode ; une version plus récente de Pépite est
         déjà installée — désinstallez-la d'abord pour revenir en
-        arrière, voir § 4 ; Windows 10 ; processeur non x64)
+        arrière, voir § 4 ; Windows 10)
     2   Pépite est installé, mais le fichier /CONFIG a été refusé
         (JSON non valable ou schéma inconnu, installation sans
         /ALLUSERS, ou dossier %PROGRAMDATA%\Pepite-Prediction déjà

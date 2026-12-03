@@ -46,7 +46,7 @@
 
 <h2 id="configuration">Configuration recommandée (provisoire)</h2>
 <ul>
-  <li>Windows 11, 64 bits, processeur Intel ou AMD (pas les PC à processeur ARM). Windows 10 n'est pas pris en charge.</li>
+  <li>Windows 11, 64 bits, processeur Intel ou AMD. Depuis la version 0.11.3, Pépite s'installe aussi sur les PC Windows 11 à processeur ARM, en émulation (pas encore essayé sur un vrai PC ARM)&#8239;: il peut y être un peu plus lent, surtout la voix naturelle. Windows 10 n'est pas pris en charge.</li>
   <li>Mémoire : 8 Go conseillés. En dessous de 4 Go, l'installation affiche un avertissement.</li>
   <li>Un disque SSD est conseillé.</li>
   <li>Environ 460 Mo sur le disque avec les images et une voix naturelle.</li>
@@ -78,7 +78,7 @@
 <p>Les versions actuelles de Pépite ne sont pas encore signées numériquement : Windows ne connaît pas encore leur auteur.</p>
 <ul>
   <li><b>SmartScreen</b> affiche <q>Windows a protégé votre ordinateur</q> : cliquez sur <b>Informations complémentaires</b>, puis sur <b>Exécuter quand même</b>.</li>
-  <li><b>Smart App Control</b> peut bloquer le fichier sans proposer « Exécuter quand même ». Pépite ne peut alors pas être installé sur cet ordinateur : attendez la version signée.</li>
+  <li>Le <b>Contrôle intelligent des applications</b> (<i>Smart App Control</i>, un autre réglage que SmartScreen) peut bloquer le fichier sans proposer « Exécuter quand même ». Voyez son état dans <b>Sécurité Windows</b> › <b>Contrôle des applications et du navigateur</b> › <b>Paramètres du Contrôle intelligent des applications</b>. « Évaluation » ou « Désactivé » : Pépite s'installe (s'il passe ensuite à « Activé », voir ci-après). « Activé » : attendez la version signée, ou désactivez-le pour essayer la version de test ; s'il est réactivé ensuite, Pépite est de nouveau bloqué jusqu'à la version signée. Sur un Windows 11 à jour, il peut être réactivé ; sur un Windows 11 qui n'a pas les mises à jour de 2026, le réglage ne peut plus être réactivé sans réinstaller Windows.</li>
 </ul>
 <p>Cette section restera ici tant que l'installation n'est pas signée.</p>
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Les petites améliorations de Pépite 0.11 : les mots qui se prononcent pareil (0.11.2), les Réglages qui défilent sur tous les écrans (0.11.1), mots collés, le « ne » oublié, Saint-Nicolas, mots jamais proposés, mise à jour plus simple, et des corrections.">
+<meta name="description" content="Les petites améliorations de Pépite 0.11 : l'installation sur les PC à processeur ARM (0.11.3), les mots qui se prononcent pareil (0.11.2), les Réglages qui défilent sur tous les écrans (0.11.1), mots collés, le « ne » oublié, Saint-Nicolas, mots jamais proposés, mise à jour plus simple, et des corrections.">
 <title>Pépite — petites améliorations de la 0.11</title>
 <link rel="stylesheet" href="{LATEST}/aide/style.css">
 <link rel="stylesheet" href="../nouveautes.css">
@@ -13,11 +13,11 @@
 </head>
 <body>
 <!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), en ligne avec la version 0.11.0,
-     complétée pour la 0.11.1 et la 0.11.2. LATEST entre accolades = le dossier de la dernière version de l'aide. Les images sont de
+     complétée pour la 0.11.1, la 0.11.2 et la 0.11.3. LATEST entre accolades = le dossier de la dernière version de l'aide. Les images sont de
      vraies captures de Pépite 0.11.0 (installation publiée), sans données d'élève ; dans la capture de l'installation,
      le nom du compte Windows est flouté. La capture des Réglages (reglages-defilement.png) vient de la correction 0.11.1,
-     dans la machine de test, sur un écran 1366 × 768. La partie 0.11.2 (les mots qui se prononcent pareil) n'a pas
-     de capture. Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans les captures (Sergio Palao, ARASAAC,
+     dans la machine de test, sur un écran 1366 × 768. Les parties 0.11.2 (les mots qui se prononcent pareil) et 0.11.3
+     (PC à processeur ARM) n'ont pas de capture. Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans les captures (Sergio Palao, ARASAAC,
      Gouvernement d'Aragon, CC BY-NC-SA 4.0) ; le dessin de saint Nicolas est un dessin original de Pépite (CC0 1.0).
      Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
 <!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
@@ -33,6 +33,7 @@
 </header>
 <nav class="menu" aria-label="Parties de la page">
   <ul>
+      <li><a href="#v0-11-3">Version 0.11.3</a></li>
       <li><a href="#v0-11-2">Version 0.11.2</a></li>
       <li><a href="#v0-11-1">Version 0.11.1</a></li>
       <li><a href="#v0-11-0">Version 0.11.0</a></li>
@@ -48,8 +49,19 @@
 </nav>
 <main id="contenu">
 <h1>Les petites améliorations de la 0.11</h1>
-<p class="chapeau">À côté des grandes nouveautés, Pépite 0.11.0 apporte une série d'améliorations plus discrètes, mais utiles tous les jours en classe. Chacune en quelques lignes, avec un exemple. La version 0.11.1 corrige ensuite deux défauts de la 0.11.0, et la 0.11.2 ajoute les mots qui se prononcent pareil.</p>
-<p class="petit">Page publiée le <time datetime="2026-11-28">28 novembre 2026</time>, complétée le même jour pour la version 0.11.1, puis le <time datetime="2026-11-29">29 novembre 2026</time> pour la version 0.11.2. Pépite 0.11 est une version de test (bêta)&#8239;: dites-nous ce qui ne va pas.</p>
+<p class="chapeau">À côté des grandes nouveautés, Pépite 0.11.0 apporte une série d'améliorations plus discrètes, mais utiles tous les jours en classe. Chacune en quelques lignes, avec un exemple. La version 0.11.1 corrige ensuite deux défauts de la 0.11.0, la 0.11.2 ajoute les mots qui se prononcent pareil, et la 0.11.3 permet d'installer Pépite sur les PC à processeur ARM.</p>
+<p class="petit">Page publiée le <time datetime="2026-11-28">28 novembre 2026</time>, complétée le même jour pour la version 0.11.1, le <time datetime="2026-11-29">29 novembre 2026</time> pour la version 0.11.2, puis le <time datetime="2026-12-03">3 décembre 2026</time> pour la version 0.11.3. Pépite 0.11 est une version de test (bêta)&#8239;: dites-nous ce qui ne va pas.</p>
+
+<h2 id="v0-11-3">Version 0.11.3 (3 décembre 2026)</h2>
+<p>Une version de correction&#8239;: rien d'autre ne change, toutes les nouveautés de la 0.11.0, de la 0.11.1 et de la 0.11.2 sont là. C'est toujours une version de test (bêta).</p>
+
+<h3 id="arm">Pépite s'installe sur les PC à processeur ARM</h3>
+<p>Certains ordinateurs portables récents sous Windows 11 ont un processeur ARM (par exemple Snapdragon), au lieu d'un processeur Intel ou AMD. Jusqu'à la 0.11.2, l'installation de Pépite s'arrêtait tout de suite sur ces ordinateurs, avec un message d'erreur.</p>
+<p>Maintenant, Pépite s'y installe. Il y fonctionne en émulation&#8239;: Windows 11 fait tourner la version de Pépite prévue pour les processeurs Intel et AMD. Pépite peut donc y être un peu plus lent, surtout la voix naturelle au premier mot lu.</p>
+<p>À savoir&#8239;: <b>nous n'avons pas encore pu l'essayer sur un vrai PC à processeur ARM.</b> Si vous en avez un, vos essais nous aident beaucoup&#8239;: dites-nous si l'installation va jusqu'au bout, si la barre de mots apparaît et si la voix lit les mots (voir <a href="../../beta/index.html#contact">Contact</a> sur la page des testeurs). Windows 10 reste non pris en charge.</p>
+
+<h3 id="controle-intelligent">Si Windows bloque l'installation sans proposer «&#8239;Exécuter quand même&#8239;»</h3>
+<p>Ce n'est pas nouveau dans Pépite, mais c'est maintenant expliqué. Sur certains ordinateurs, un réglage de Windows 11 appelé «&#8239;Contrôle intelligent des applications&#8239;» ne laisse démarrer que les programmes signés. Les versions de test de Pépite ne sont pas encore signées&#8239;: elles sont alors bloquées. Une version signée est en préparation. Comment voir ce réglage, et que faire&#8239;: <a href="../../beta/index.html#controle-intelligent">le «&#8239;Contrôle intelligent des applications&#8239;»</a> sur la page des testeurs.</p>
 
 <h2 id="v0-11-2">Version 0.11.2 (29 novembre 2026)</h2>
 <p>Une petite version&#8239;: elle ajoute une seule amélioration à la 0.11.1. Rien d'autre ne change.</p>

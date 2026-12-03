@@ -1,7 +1,7 @@
 ﻿; Pépite — installer script (plan 12, D6, D11, D13, D27 amended, D28). Inno Setup 7.1.1 (innosetup.lock.json).
 ; GPL-3.0-or-later like the rest of Pépite: an installation script is part of the Corresponding Source (GPL-3 § 1).
 ; Built by build_installer.ps1, which passes the defines below; do not compile it by hand without them:
-;   /DVersion=0.11.2 /DStageDir=<stage> /DOutDir=<release> /DTouchDate=YYYY-MM-DD /DTouchTime=HH:MM:SS
+;   /DVersion=0.11.3 /DStageDir=<stage> /DOutDir=<release> /DTouchDate=YYYY-MM-DD /DTouchTime=HH:MM:SS
 ;   [/DPrivate]  (private test build: « -test » suffix, keeps any "public": false voice pack, D28)
 ;   [/DSIGN]     (code signing, prepared, off: Q4 — SignPath later)
 ; No network: no download of any kind; the URLs below are only shown as text.
@@ -57,10 +57,14 @@ DefaultDirName={autopf}\Pepite-Prediction
 DisableProgramGroupPage=yes
 UsePreviousAppDir=yes
 UsePreviousPrivileges=yes
-; x64 only (ARM64 refused with the French message below), Windows 11 only (owner Q7)
+; the x64 build, Windows 11 only (owner Q7). x64compatible (owner 2026-12-03, 0.11.3): x64 Windows and also Windows 11
+; on Arm64, which runs x64 programs under emulation (Inno Setup 7.1.1 help, « Architecture Identifiers »; x64os, the
+; earlier value, refused Arm64 PCs). Arm64 Windows 10 has no x64 emulation: Windows itself refuses to start this x64
+; setup before Inno Setup runs (no MinVersion message there). No native Arm64 build yet (development/TODO.md
+; « ARM64 natif »).
 SetupArchitecture=x64
-ArchitecturesAllowed=x64os
-ArchitecturesInstallIn64BitMode=x64os
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.22000
 ; French only (D14)
 ShowLanguageDialog=no
@@ -98,9 +102,13 @@ SignedUninstaller=yes
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Messages]
-; T14: the refusal on Windows 10 (MinVersion) and on a non-x64 PC, in plain French
+; T14: the refusal on Windows 10 (MinVersion) and on a PC whose architecture ArchitecturesAllowed refuses, in plain
+; French. Since Inno Setup 6.3.0 an architecture refusal shows WindowsVersionNotSupported, no longer
+; OnlyOnTheseArchitectures (whatsnew.htm 6.3.0): until 0.11.2 Arm64 PCs therefore got French.isl's generic « Ce
+; programme n'est pas prévu pour fonctionner avec la version de Windows… », never our text. With x64compatible and a
+; 64-bit setup the message should no longer be reachable (a 64-bit setup does not start on 32-bit Windows at all).
 WinVersionTooLowError=Pépite fonctionne seulement sous Windows 11. Cette version de Windows n'est pas prise en charge : l'installation va s'arrêter.
-OnlyOnTheseArchitectures=Pépite s'installe seulement sur un Windows 11 64 bits pour processeur Intel ou AMD (x64). Les ordinateurs à processeur ARM ne sont pas encore pris en charge.
+WindowsVersionNotSupported=Pépite s'installe seulement sur un Windows 11 64 bits (processeur Intel, AMD ou ARM). Cet ordinateur n'est pas pris en charge : l'installation va s'arrêter.
 PrivilegesRequiredOverrideText1=%1 peut être installé pour tous les utilisateurs de cet ordinateur (il faut un compte administrateur ; conseillé dans une école), ou seulement pour vous.
 PrivilegesRequiredOverrideText2=%1 peut être installé seulement pour vous, ou pour tous les utilisateurs de cet ordinateur (il faut un compte administrateur ; conseillé dans une école).
 ; the default speaks of « icônes créées sur le Bureau », wrong when that task is left unticked (the default): the Start

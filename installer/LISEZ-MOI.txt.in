@@ -24,9 +24,13 @@ PRÉVERSION NON SIGNÉE : À LIRE AVANT D'INSTALLER
 
 CONFIGURATION RECOMMANDÉE (provisoire, pas encore mesurée)
 --------------------------------------------------------------------
-  - Windows 11, 64 bits (processeur Intel ou AMD ; pas les PC à
-    processeur ARM). Testé sous Windows 11. Windows 10 n'est pas
-    pris en charge : l'installation s'arrête avec un message.
+  - Windows 11, 64 bits, processeur Intel ou AMD. Testé sous
+    Windows 11. Depuis la 0.11.3, Pépite s'installe aussi sur les PC
+    Windows 11 à processeur ARM, en émulation (pas encore essayé sur
+    un vrai PC ARM) : il peut y être un peu plus lent, surtout la
+    voix naturelle. Windows 10 n'est pas pris en charge : sur un PC
+    Intel ou AMD, l'installation s'arrête avec un message ; sur un
+    PC ARM, elle ne démarre pas.
   - Mémoire : 8 Go conseillés. Avec moins de 4 Go, l'installation
     affiche un avertissement (elle reste possible).
   - Un disque SSD est conseillé (le dictionnaire est lu sur le
@@ -53,9 +57,18 @@ INSTALLER
      cliquez sur « Informations complémentaires », puis sur
      « Exécuter quand même ». (Cette version de test n'est pas encore
      signée : Windows ne connaît pas encore son auteur.) Si Windows
-     bloque le fichier sans proposer « Exécuter quand même » (« Smart
-     App Control »), cette version ne peut pas être installée sur cet
-     ordinateur : attendez la version signée.
+     bloque le fichier sans proposer « Exécuter quand même », c'est
+     le « Contrôle intelligent des applications », un autre réglage
+     que SmartScreen (Sécurité Windows -> Contrôle des applications
+     et du navigateur -> Paramètres du Contrôle intelligent des
+     applications). « Évaluation » ou « Désactivé » : Pépite
+     s'installe (s'il passe ensuite à « Activé », voir la suite).
+     « Activé » : attendez la version signée, ou désactivez-le pour
+     essayer cette version ; s'il est réactivé ensuite, Pépite est de
+     nouveau bloqué jusqu'à la version signée. Sur un Windows 11 à
+     jour, il peut être réactivé ; sur un Windows 11 qui n'a pas les
+     mises à jour de 2026, le réglage ne peut plus être réactivé sans
+     réinstaller Windows.
   4. Choisissez :
        - « Installer seulement pour moi » : pour ce compte Windows,
          sans mot de passe administrateur (dossier

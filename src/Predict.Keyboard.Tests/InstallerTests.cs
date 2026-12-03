@@ -325,6 +325,28 @@ public class InstallInfoTests
         Assert.Contains("menu Démarrer", finished);
     }
 
+    /// <summary>0.11.3 (owner 2026-12-03): the x64 build installs on Windows 11 Arm64 too, under x64 emulation —
+    /// <c>x64compatible</c>, never <c>x64os</c> (which refused Arm64 PCs); Windows 11 only stays; no architecture test in
+    /// [Code] may refuse Arm64 again. Inno Setup ≥ 6.3.0 shows <c>WindowsVersionNotSupported</c> on an architecture
+    /// refusal (<c>OnlyOnTheseArchitectures</c> is unused), so our French text must sit in that message.</summary>
+    [Fact]
+    public void Installs_On_Arm64_Windows_11_Under_Emulation()
+    {
+        var lines = File.ReadAllLines(RepoFile("installer", "pepite.iss"));
+        string Directive(string name) => lines.Single(l => l.StartsWith(name + "=", StringComparison.Ordinal))[(name.Length + 1)..].Trim();
+        Assert.Equal("x64", Directive("SetupArchitecture"));
+        Assert.Equal("x64compatible", Directive("ArchitecturesAllowed"));
+        Assert.Equal("x64compatible", Directive("ArchitecturesInstallIn64BitMode"));
+        Assert.Equal("10.0.22000", Directive("MinVersion"));
+        Assert.DoesNotContain(lines, l => !l.TrimStart().StartsWith(';') && l.Contains("x64os", StringComparison.OrdinalIgnoreCase));
+        var iss = string.Join("\n", lines);
+        var code = iss[iss.IndexOf("\n[Code]\n", StringComparison.Ordinal)..];
+        foreach (var refusal in new[] { "IsArm64", "IsX64OS", "ProcessorArchitecture", "paArm64" })
+            Assert.DoesNotContain(refusal, code);
+        Assert.Contains("ARM", Directive("WindowsVersionNotSupported"));
+        Assert.DoesNotContain(lines, l => l.StartsWith("OnlyOnTheseArchitectures=", StringComparison.Ordinal));
+    }
+
     /// <summary>High DPI: the three check lists get a wider, scaled gap left of their boxes (else a top-level box is
     /// drawn half outside the list, Inno Setup 7.1.1).</summary>
     [Fact]

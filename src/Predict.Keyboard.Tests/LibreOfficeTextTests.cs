@@ -463,6 +463,26 @@ public class LibreOfficeTextTests
         Assert.True(_lo.IsOff(Fg));
     }
 
+    /// <summary>0.11.3: on Windows 11 Arm64 Pépite (x64) runs under emulation; if Windows' IA2 proxy cannot be loaded
+    /// into an x64 process, every LibreOffice fails the same way: off everywhere at once (keys only), never a failing COM
+    /// call per key.</summary>
+    [Theory]
+    [InlineData(unchecked((int)0x80040154))]   // REGDB_E_CLASSNOTREG
+    [InlineData(unchecked((int)0x800401F9))]   // CO_E_ERRORINDLL
+    [InlineData(unchecked((int)0x8007007E))]   // ERROR_MOD_NOT_FOUND
+    [InlineData(unchecked((int)0x800700C1))]   // ERROR_BAD_EXE_FORMAT
+    public void Proxy_Not_Loadable_Switches_Off_Globally(int hr)
+    {
+        Assert.Equal(LibreOfficeText.HrClass.Global, LibreOfficeText.Classify(hr));
+        _b.EventHr = hr;
+        Focus();
+        _lo.Read(Fg);
+        Assert.Contains(_log, l => l.StartsWith("ia2: off (proxy not registered or not loadable", StringComparison.Ordinal));
+        _b.EventHr = 0;
+        Assert.Equal("skip", _lo.Read(Fg).Source);
+        Assert.True(_lo.IsOff(Fg));
+    }
+
     [Fact]
     public void Server_Died_Forgets_The_Pid()
     {

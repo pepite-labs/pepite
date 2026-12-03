@@ -104,6 +104,10 @@ internal static class Ia2
     public const int E_NOINTERFACE = unchecked((int)0x80004002), E_FAIL = unchecked((int)0x80004005);
     public const int E_NOTIMPL = unchecked((int)0x80004001);
     public const int REGDB_E_IIDNOTREG = unchecked((int)0x80040155);
+    // the proxy DLL is registered but cannot be loaded into our process: Windows 11 on Arm64 runs Pépite (x64) under
+    // emulation, where only Arm64X system DLLs load into x64 processes (0.11.3; unverified on hardware)
+    public const int REGDB_E_CLASSNOTREG = unchecked((int)0x80040154), CO_E_ERRORINDLL = unchecked((int)0x800401F9);
+    public const int HR_ERROR_MOD_NOT_FOUND = unchecked((int)0x8007007E), HR_ERROR_BAD_EXE_FORMAT = unchecked((int)0x800700C1);
     public const int RPC_E_CALL_REJECTED = unchecked((int)0x80010001), RPC_E_DISCONNECTED = unchecked((int)0x80010108);
     public const int CO_E_OBJNOTCONNECTED = unchecked((int)0x800401FD);
     public const int RPC_E_SERVER_DIED = unchecked((int)0x80010007), RPC_E_SERVER_DIED_DNE = unchecked((int)0x80010012);

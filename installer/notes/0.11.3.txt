@@ -1,0 +1,50 @@
+UNE VERSION DE CORRECTION
+  - La 0.11.3 corrige un seul défaut de la 0.11.2. Rien d'autre ne
+    change : les mots qui se disent pareil (0.11.2), les nouveautés
+    de la 0.11.0 (écouter un mot avant de l'écrire, les sons « ch »
+    et « j », LibreOffice Writer, les mots collés, le « ne »
+    oublié…) et les corrections de la 0.11.1 sont toutes là. Si tu
+    passes directement de la 0.10.2 à la 0.11.3, lis aussi les notes
+    de la 0.11.0 :
+    https://github.com/pepite-labs/pepite/releases/tag/v0.11.0
+    et, pour les adultes, les pages des nouveautés :
+    https://pepite-labs.github.io/pepite/nouveautes/
+
+CORRIGÉ DANS LA 0.11.3
+  - Pépite s'installe maintenant sur les PC Windows 11 à processeur
+    ARM (par exemple Snapdragon). Jusqu'à la 0.11.2, l'installation
+    s'arrêtait tout de suite avec un message d'erreur sur ces
+    ordinateurs. Pépite devrait y fonctionner en émulation :
+    Windows 11 fait tourner sa version pour processeur Intel ou AMD
+    (x64). Il peut y être un peu plus lent, surtout la voix naturelle
+    au premier mot dit. Ce n'est pas encore essayé sur un tel PC :
+    tes essais nous aident. Windows 10 reste non pris en charge.
+
+BON À SAVOIR
+  - Si Windows bloque l'installation sans proposer « Exécuter quand
+    même », c'est le « Contrôle intelligent des applications » (cette
+    version n'est pas encore signée) : la page des testeurs et le
+    fichier LISEZ-MOI expliquent quoi faire.
+
+À TESTER (merci de noter ce qui ne va pas)
+  Tu as un PC Windows 11 à processeur ARM ? Fais T1 à T4, puis
+  écris-nous ce que tu as vu, même si tout marche : ce sera le
+  premier essai de Pépite sur un tel PC.
+  T1. Sur un PC Windows 11 à processeur ARM : l'installation va-t-
+      elle jusqu'au bout, sans message d'erreur ? Pépite démarre-
+      t-il, avec son icône près de l'horloge ?
+  T2. Sur ce PC, dans le Bloc-notes puis dans Word : la barre
+      apparaît-elle près du texte quand tu tapes « la mai » ? Les
+      touches F1 à F8 et le clic écrivent-ils le mot ? La barre
+      suit-elle le texte sans retard gênant ?
+  T3. Sur ce PC : la voix lit-elle les mots (Siwis, Pierre) ? Combien
+      de temps avant le premier mot dit après le démarrage, puis
+      pour les suivants ? Si la voix naturelle ne marche pas, Pépite
+      parle-t-il avec la voix de Windows ?
+  T4. Sur ce PC, dans LibreOffice Writer : la barre propose-t-elle
+      des mots ? Pépite reste-t-il réactif (pas de blocage) ?
+  T5. Installe la 0.11.3 par-dessus la 0.11.2 (sur un PC Intel ou
+      AMD) : l'installation dit-elle « Pépite 0.11.2 est déjà
+      installé : il sera mis à jour en 0.11.3 » ? Après « Mettre à
+      jour » puis « Terminer », les réglages, les profils et les mots
+      des élèves sont-ils gardés ?

@@ -1098,8 +1098,9 @@ internal sealed class LibreOfficeText : IDisposable
     }
 
     /// <summary>What a failed COM call means. Structural (no IAccessibleText / IAccessible2) counts toward the breaker;
-    /// the proxy not registered switches IA2 off everywhere; the server gone forgets the pid; anything else (busy,
-    /// defunct object, E_FAIL) only drops the cache. Always <c>Unavailable</c>.</summary>
+    /// the proxy not registered, or not loadable into our process (x64 under emulation on Arm64), switches IA2 off
+    /// everywhere; the server gone forgets the pid; anything else (busy, defunct object, E_FAIL) only drops the cache.
+    /// Always <c>Unavailable</c>.</summary>
     private ReadResult Fault(int hr, uint pid, Entry? e)
     {
         if (e is not null) Drop(e);
@@ -1116,7 +1117,7 @@ internal sealed class LibreOfficeText : IDisposable
                         _live = IntPtr.Zero;
                         _probe = default;
                         _caret = default;
-                        log = $"ia2: off (proxy not registered, 0x{hr:X8})";
+                        log = $"ia2: off (proxy not registered or not loadable, 0x{hr:X8})";
                     }
                     free = DetachLocked();
                     break;
@@ -1151,6 +1152,8 @@ internal sealed class LibreOfficeText : IDisposable
     {
         >= 0 => HrClass.Ok,
         Ia2.REGDB_E_IIDNOTREG => HrClass.Global,
+        // the proxy cannot be loaded (x64 Pépite under emulation on Arm64, 0.11.3): the same for every LibreOffice
+        Ia2.REGDB_E_CLASSNOTREG or Ia2.CO_E_ERRORINDLL or Ia2.HR_ERROR_MOD_NOT_FOUND or Ia2.HR_ERROR_BAD_EXE_FORMAT => HrClass.Global,
         Ia2.E_NOINTERFACE => HrClass.Structural,
         Ia2.RPC_E_SERVER_DIED or Ia2.RPC_E_SERVER_DIED_DNE or Ia2.RPC_S_SERVER_UNAVAILABLE => HrClass.ServerGone,
         _ => HrClass.Normal,   // RPC_E_CALL_REJECTED, CO_E_OBJNOTCONNECTED, RPC_E_DISCONNECTED, E_FAIL, …

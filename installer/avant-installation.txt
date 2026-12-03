@@ -11,7 +11,7 @@ Windows, avec une image au-dessus des mots et une voix qui peut les lire.
 
 Configuration recommandée (provisoire)
   - Windows 11, 64 bits (processeur Intel ou AMD ; processeur ARM en émulation,
-    pas encore testé).
+    essayé avec succès).
   - Mémoire : 8 Go conseillés (un avertissement s'affiche sous 4 Go).
   - Un disque SSD est conseillé.
   - Place sur le disque : environ 460 Mo (400 Mo sans la voix naturelle).

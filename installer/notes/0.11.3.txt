@@ -14,11 +14,11 @@ CORRIGÉ DANS LA 0.11.3
   - Pépite s'installe maintenant sur les PC Windows 11 à processeur
     ARM (par exemple Snapdragon). Jusqu'à la 0.11.2, l'installation
     s'arrêtait tout de suite avec un message d'erreur sur ces
-    ordinateurs. Pépite devrait y fonctionner en émulation :
+    ordinateurs. Pépite y fonctionne en émulation :
     Windows 11 fait tourner sa version pour processeur Intel ou AMD
     (x64). Il peut y être un peu plus lent, surtout la voix naturelle
-    au premier mot dit. Ce n'est pas encore essayé sur un tel PC :
-    tes essais nous aident. Windows 10 reste non pris en charge.
+    au premier mot dit. C'est essayé avec succès sur un PC Windows 11
+    ARM. Windows 10 reste non pris en charge.
 
 BON À SAVOIR
   - Si Windows bloque l'installation sans proposer « Exécuter quand

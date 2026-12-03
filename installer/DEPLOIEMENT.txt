@@ -8,8 +8,8 @@ libre (GPL-3.0-or-later). Un seul fichier d'installation :
 Pepite-<version>-installation.exe (Inno Setup, pas de MSI).
 Windows 11 64 bits seulement : x64, et depuis la 0.11.3 aussi
 Windows 11 sur processeur ARM (Arm64), où la version x64 tourne en
-émulation (pas encore de version Arm64 native ; pas encore testé
-sur un PC ARM).
+émulation (pas encore de version Arm64 native ; essayé avec succès
+sur un PC Windows 11 ARM).
 
 
 1. AUCUN FLUX RÉSEAU

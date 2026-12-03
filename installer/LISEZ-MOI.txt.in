@@ -26,8 +26,8 @@ CONFIGURATION RECOMMANDÉE (provisoire, pas encore mesurée)
 --------------------------------------------------------------------
   - Windows 11, 64 bits, processeur Intel ou AMD. Testé sous
     Windows 11. Depuis la 0.11.3, Pépite s'installe aussi sur les PC
-    Windows 11 à processeur ARM, en émulation (pas encore essayé sur
-    un vrai PC ARM) : il peut y être un peu plus lent, surtout la
+    Windows 11 à processeur ARM, en émulation (essayé avec succès sur
+    un PC ARM) : il peut y être un peu plus lent, surtout la
     voix naturelle. Windows 10 n'est pas pris en charge : sur un PC
     Intel ou AMD, l'installation s'arrête avec un message ; sur un
     PC ARM, elle ne démarre pas.

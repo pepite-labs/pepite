@@ -7,12 +7,14 @@ import shutil
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from contextlib import redirect_stderr, redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import build_help_site as bs  # noqa: E402
 import help_lint  # noqa: E402
+from test_build_versions_page import write_releases  # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 AIDE = os.path.join(REPO, "aide")
@@ -99,18 +101,59 @@ class BuildHelpSiteTest(unittest.TestCase):
 
     def test_pages_beta_copied_rendered_and_checked(self):
         out = os.path.join(self.tmp, "site")
+        old = self.source_tree("old", "0.9.3")
+        rel = write_releases(os.path.join(self.tmp, "rel"))
         rc, text = self.run_main("--out", out, "--fonts", self.fonts, "--latest", self.minor,
-                                 "--version", "%s=%s" % (self.minor, REPO), "--pages", os.path.join(REPO, "site"))
+                                 "--version", "0.9=" + old, "--version", "%s=%s" % (self.minor, REPO),
+                                 "--pages", os.path.join(REPO, "site"), "--releases", rel)
         self.assertEqual(rc, 0, text)
+        versions = self.read(out, "versions", "index.html")                 # generated, checked, in the sitemap
+        self.assertIn("Toutes les versions de Pépite", versions)
+        self.assertTrue(os.path.isfile(os.path.join(out, "versions", "versions.css")))
+        self.assertEqual(bs.check_page(out, "versions/index.html"), [])
+        self.assertIn("<loc>%sversions/</loc>" % bs.SITE_URL, self.read(out, "sitemap.xml"))
+        for minor in ("0.9", self.minor):                                   # every online help page, old minors too
+            for f in ("index.html", "vie-privee.html"):
+                page = self.read(out, minor, "aide", f)
+                self.assertEqual(page.count(bs.versions_footer(minor)), 1, (minor, f))
+                self.assertLess(page.index("autres-versions"), page.index("</footer>"))
+            self.assertNotIn("autres-versions", self.read(out, minor, "aide", "aller", "reglages-voix.html"))
+        with open(os.path.join(AIDE, "index.html"), encoding="utf-8") as h:
+            self.assertNotIn("autres-versions", h.read())                    # the installed help is unchanged
         page = self.read(out, "beta", "index.html")
         self.assertNotIn("{LATEST}", page)
         self.assertIn('href="../%s/aide/style.css"' % self.minor, page)       # the help's look, fonts and logo
         self.assertIn('href="../%s/DEPLOIEMENT.txt"' % self.minor, page)
-        self.assertIn("url=%s/aide/index.html" % self.minor, self.read(out, "index.html"))   # the root is unchanged
         self.assertIsNone(help_lint.EMAIL.search(page))                     # the address is never written out
         for f in os.listdir(os.path.join(REPO, "site", "beta", "img")):
             self.assertTrue(os.path.isfile(os.path.join(out, "beta", "img", f)), f)
         self.assertEqual(bs.check_page(out, "beta/index.html"), [])
+        home = self.read(out, "index.html")                                 # site/index.html replaces the redirect
+        self.assertNotIn("http-equiv=\"refresh\"", home)
+        self.assertNotIn("{LATEST}", home)
+        self.assertIn('href="%s/aide/index.html"' % self.minor, home)
+        self.assertIn('<link rel="canonical" href="%s">' % bs.SITE_URL, home)
+        self.assertEqual(bs.check_page(out, "index.html"), [])
+        for bad in ('<link rel="stylesheet" href="%s">' % bs.SITE_URL,             # canonical only, own address only
+                    '<link rel="canonical" href="%sbeta/">' % bs.SITE_URL):
+            with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as h:
+                h.write(home.replace('<link rel="canonical" href="%s">' % bs.SITE_URL, bad))
+            self.assertTrue([p for p in bs.check_page(out, "index.html") if "neither relative" in p], bad)
+        with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as h:
+            h.write(home)
+        ns = {"s": bs.SITEMAP_NS}                                           # sitemap.xml: valid, absolute, existing
+        locs = [e.text for e in ET.parse(os.path.join(out, "sitemap.xml")).getroot().findall("s:url/s:loc", ns)]
+        self.assertEqual(locs[0], bs.SITE_URL)
+        self.assertIn(bs.SITE_URL + "beta/", locs)
+        self.assertIn(bs.SITE_URL + "nouveautes/", locs)
+        self.assertIn(bs.SITE_URL + "%s/aide/" % self.minor, locs)
+        self.assertIn(bs.SITE_URL + "%s/aide/vie-privee.html" % self.minor, locs)
+        self.assertFalse([u for u in locs if "/aller/" in u])               # not the redirect stubs
+        self.assertEqual(len(locs), len(set(locs)))
+        for u in locs:
+            rel = u[len(bs.SITE_URL):]
+            rel = rel + "index.html" if rel == "" or rel.endswith("/") else rel
+            self.assertTrue(os.path.isfile(os.path.join(out, *rel.split("/"))), u)
 
     def test_pages_problems(self):
         pages = os.path.join(self.tmp, "pages")
@@ -134,6 +177,9 @@ class BuildHelpSiteTest(unittest.TestCase):
         self.assertIn("img/absente.png not found in the site", text)
         self.assertIn("neither relative nor to the project on GitHub", text)
         self.assertIn("e-mail address written out", text)
+        self.assertIn("url=%s/aide/index.html" % self.minor, self.read(out, "index.html"))   # no home page: redirect
+        self.assertNotIn(bs.SITE_URL + "\n", self.read(out, "sitemap.xml"))
+        self.assertIn("<loc>%sp/</loc>" % bs.SITE_URL, self.read(out, "sitemap.xml"))
         os.makedirs(os.path.join(pages, self.minor))                       # never over a version folder
         with open(os.path.join(pages, self.minor, "x.html"), "w", encoding="utf-8") as h:
             h.write(good)
@@ -141,6 +187,13 @@ class BuildHelpSiteTest(unittest.TestCase):
                                  "--version", "%s=%s" % (self.minor, REPO), "--pages", pages, "--replace")
         self.assertEqual(rc, 1)
         self.assertIn("would replace a file of the help site", text)
+        shutil.rmtree(os.path.join(pages, self.minor))                    # nor over the generated sitemap.xml
+        with open(os.path.join(pages, "sitemap.xml"), "w", encoding="utf-8") as h:
+            h.write("<urlset/>")
+        rc, text = self.run_main("--out", out, "--fonts", self.fonts, "--latest", self.minor,
+                                 "--version", "%s=%s" % (self.minor, REPO), "--pages", pages, "--replace")
+        self.assertEqual(rc, 1)
+        self.assertIn("sitemap.xml would replace a file of the help site", text)
 
     def test_refusals(self):
         out = os.path.join(self.tmp, "site")

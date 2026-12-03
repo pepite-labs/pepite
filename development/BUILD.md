@@ -616,7 +616,8 @@ always finds it written.
 ## 2c. Online help on GitHub Pages (plan 13, A10)
 
 `.github/workflows/pages.yml` publishes <https://pepite-labs.github.io/pepite/>: one folder per **minor** version
-(`0.10/aide/…`; a patch release replaces its minor's folder), `/` redirects to the latest. Triggers: « Run workflow » on
+(`0.10/aide/…`; a patch release replaces its minor's folder); `/` is the home page presenting Pépite (`site/index.html`,
+since 2026-12-03; before, `/` redirected to the latest help). Triggers: « Run workflow » on
 `main` (input `minor`, default `0.11`, must be the csproj's minor: the site can go live right after the first public
 push) and every `v<x.y.z>` tag; environment `github-pages` (owner approval). The other minor folders are rebuilt from the
 latest published release tag of each minor (a Pages deployment replaces the whole site).
@@ -636,8 +637,8 @@ is plain text until the release (owner rule, 2026-11-27: a link to a page that e
 the file exists, not the anchor of another page: check the `#…` of each `{LATEST}/aide/…` link by hand.
 
 ```
-python -I installer\build_help_site.py --out <site> --fonts <out>\fonts --latest 0.11 --version 0.11=<source tree> --pages site
-python -I -m unittest discover -s installer\tests -p test_build_help_site.py
+python -I installer\build_help_site.py --out <site> --fonts <out>\fonts --latest 0.11 --version 0.11=<source tree> --pages site --releases <releases folder>
+python -I -m unittest discover -s installer\tests -p "test_build_*.py"
 ```
 
 The site holds the same files as `aide\` laid out as in an installed copy (`<minor>\aide\…`, fonts in `aide\fonts\`,
@@ -647,8 +648,17 @@ fonctionne sans Internet. » on every page (style rule appended to `style.css`),
 (GitHub Pages logs the visits; no audience measurement, no cookie). The CSP and the no-external-link rule stay;
 `help_lint --stage` runs on every version folder and fails the build.
 
-`--pages site` (the workflow passes it when `site\` exists) adds the site's own pages: `site\beta\` becomes
-`/beta/`, the testers page of the current test release. `{LATEST}` in a page is replaced by the relative path to the
+`--pages site` (the workflow passes it when `site\` exists) adds the site's own pages: `site\index.html` becomes the
+home page `/` (it takes the place of the redirect to the latest help, which the build writes only when `--pages` has
+no `index.html`), `site\beta\` becomes `/beta/`, the testers page of the current test release, and
+`site\nouveautes\` becomes `/nouveautes/`. The build also writes `/sitemap.xml` for search engines: the absolute
+address of every page of `site\` (`x/index.html` as `x/`) and of the latest minor's help pages (`<x.y>/aide/*.html`,
+not the `aller/` stubs). The home page carries a `<link rel="canonical">` to `https://pepite-labs.github.io/pepite/`
+(the only absolute non-GitHub link `check_page` accepts, on a `<link>`) and Open Graph tags; no analytics. It has no
+version number (the testers page has it): update it when the bêta / stable status changes. `robots.txt` cannot live
+under `/pepite/` (crawlers read it only at the host root): it is in `site-org-root\`, the content of the separate
+organisation-site repository `pepite-labs/pepite-labs.github.io` that sends `https://pepite-labs.github.io/` to
+`/pepite/` (`site-org-root\README.md`: how to publish it). `{LATEST}` in a page is replaced by the relative path to the
 latest minor folder, so the page reuses the help's `style.css`, fonts, logo and `prefs.js`. `check_page` keeps the
 help's shell and CSP and also requires links that resolve in the site (absolute links only to
 `github.com/pepite-labs/pepite`) and no e-mail address written out. Update the page by hand for each test release
@@ -657,7 +667,30 @@ has built the tag: the version commit leaves a marked comment « À REMPLIR APR�
 release's `SHA256SUMS.txt`; after the draft is checked (plan 13 A8) and published, a small commit on `main` puts the
 hash in, then a new « Run workflow » of `pages.yml` (`help: release`) publishes it. The Pages run of the tag itself
 shows the interim sentence and a download link that works only once the release is published: approve its
-`github-pages` deployment after publishing (or reject it before dispatching the run that puts the hash in).
+`github-pages` deployment after publishing (or reject it before dispatching the run that puts the hash in). Since
+2026-12-03 a tag run whose release is not published yet (still a draft) fails at once with that advice: `/versions/`
+lists only published releases.
+
+**`/versions/` — « Toutes les versions » (owner 2026-12-03), generated, never edited by hand.** The workflow fetches,
+read-only with `gh`, each published app release `v<x.y.z>` of the tag list (`gh release view <tag> --json
+tagName,publishedAt,isDraft,isPrerelease,url,assets` and its `SHA256SUMS.txt`) into a folder passed as
+`--releases`; `installer\build_versions_page.py` (tested with a fixture, no network:
+`installer\tests\test_build_versions_page.py`) turns it into one table, newest first: version (the newest marked
+« dernière version », « version de test » for a GitHub pre-release), publication date (the **UTC** date of
+`publishedAt`: a release published late in the evening in Belgium may show the next day), installer download and release page, the installer's
+SHA-256 (from `SHA256SUMS.txt`, cross-checked with the asset `digest` when GitHub gives one), the link to its section
+of `nouveautes/index.html` when an `id="v0-11-3"`-style anchor exists, and the link to its minor's online help. A
+missing installer asset or hash line fails the build; so does an API failure (no « tags only » fallback: the tag list
+already needs the same API, and a page without hashes is worse than no update); the workflow also checks that it
+fetched one release per tag. On small screens the table becomes one card per version (CSS only); its ARIA roles keep
+it a table for screen readers. The same option adds, on **every page
+of every minor's online help** (old minors built from their tags included), a footer line « Aide de la version <x.y> ·
+Autres versions » to `../../versions/index.html` — after `help_lint` has checked that help as installed, since the
+installed help may not link outside its folder; `aide\` itself is not changed. The home page, `/beta/` (next to the
+download) and the sitemap link `/versions/`. Locally, fetch the same files with the two `gh` commands into a folder
+outside the repository and pass `--releases <folder>` (without it, the links to `versions/` are reported broken).
+So the home page and `/beta/` need **at least one published app release**: before the first one, `pages.yml` passes no
+`--releases` and the build fails on those links.
 
 **Release step — « Nouveautés » pages (every release, owner 2026-11-28).** At release prep, next to the version
 commit, add to `site/nouveautes/` one page per important new feature **and** one « Petites améliorations » page for

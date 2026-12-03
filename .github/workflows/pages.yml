@@ -1,7 +1,10 @@
 # The online help of Pépite on GitHub Pages (plan 13, A10): https://pepite-labs.github.io/pepite/
-# One folder per minor version (<x.y>/aide/...), "/" redirects to the latest one. The help pages are those of aide/,
+# One folder per minor version (<x.y>/aide/...). The help pages are those of aide/,
 # with a banner « Aide en ligne de Pépite <x.y> » and a privacy line (installer/build_help_site.py); help_lint runs on
-# the built site. site/ adds the site's own pages (/beta/: the testers page; /nouveautes/: what is new, per feature), checked too. Independent of the installer build, so it can go live right after the first public push.
+# the built site. site/ adds the site's own pages (/: the home page presenting Pépite, site/index.html; /beta/: the
+# testers page; /nouveautes/: what is new, per feature), checked too, and /sitemap.xml is generated. (Without
+# site/index.html, "/" would redirect to the latest help.) /versions/ lists every published app release (date,
+# download, SHA-256, Nouveautés, help), generated from the releases; every online help page gets a footer line to it. Independent of the installer build, so it can go live right after the first public push.
 #   workflow_dispatch (branch main): "minor" must be the csproj's minor version. Its help folder comes from the latest
 #   release tag of that minor (input help = release, the default: the online help stays the released one while main
 #   moves on; the site/ pages still come from main), or from main itself (help = main, or no release of that minor yet);
@@ -73,6 +76,11 @@ jobs:
             --only "$fonts"
           gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 200 --json tagName --jq '.[].tagName' \
             | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V > "$RUNNER_TEMP/tags.txt"
+          # A tag run needs its release published: versions/ and the home page list only published releases.
+          if [ "$GITHUB_REF_TYPE" = tag ] && ! grep -qxF "$GITHUB_REF_NAME" "$RUNNER_TEMP/tags.txt"; then
+            echo "::error::release $GITHUB_REF_NAME is not published (still a draft?): publish it, then run this workflow (Run workflow, help: release)"
+            exit 1
+          fi
           args=()
           minors=()
           # The current minor's help comes from the checkout on a tag, with help = main, or before its first release;
@@ -92,7 +100,22 @@ jobs:
             minors+=("$minor")
           done
           latest=$(printf '%s\n' "${minors[@]}" | sort -V | tail -n 1)
-          if [ -d site ]; then args+=(--pages "$GITHUB_WORKSPACE/site"); fi   # the site's own pages (beta/: testers)
+          if [ -d site ]; then args+=(--pages "$GITHUB_WORKSPACE/site"); fi   # the site's own pages (home, beta/, nouveautes/)
+          # versions/ (« Toutes les versions », installer/build_versions_page.py): each published app release's metadata
+          # and SHA256SUMS.txt, read-only. No fallback: if the API fails, the step fails (set -e) rather than publish a
+          # page without hashes; the tag list above already needs the same API.
+          mkdir -p "$RUNNER_TEMP/releases"
+          while read -r tag; do                          # gh reads no stdin: it must not eat the tag list (< /dev/null)
+            gh release view "$tag" --repo "$GITHUB_REPOSITORY" \
+              --json tagName,publishedAt,isDraft,isPrerelease,url,assets > "$RUNNER_TEMP/releases/$tag.json" < /dev/null
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt \
+              --output "$RUNNER_TEMP/releases/$tag.SHA256SUMS.txt" < /dev/null
+          done < "$RUNNER_TEMP/tags.txt"
+          fetched=$(find "$RUNNER_TEMP/releases" -name 'v*.json' | wc -l)
+          if [ "$fetched" -ne "$(wc -l < "$RUNNER_TEMP/tags.txt")" ]; then
+            echo "::error::fetched $fetched release(s) for $(wc -l < "$RUNNER_TEMP/tags.txt") tag(s)"; exit 1
+          fi
+          if [ -s "$RUNNER_TEMP/tags.txt" ]; then args+=(--releases "$RUNNER_TEMP/releases"); fi
           python -I installer/build_help_site.py --out "$RUNNER_TEMP/site" --fonts "$RUNNER_TEMP/data-out/fonts" \
             --latest "$latest" "${args[@]}"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

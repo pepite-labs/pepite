@@ -21,8 +21,8 @@ mots personnels restent sur l'ordinateur. Les champs de mot de passe ne sont jam
 - Windows 11, 64 bits (x64).
 - Télécharger la dernière version : [**Releases** de ce dépôt](https://github.com/pepite-labs/pepite/releases) (programme d'installation, `LISEZ-MOI.txt`, empreintes
   SHA-256).
-- Aide en ligne : <https://pepite-labs.github.io/pepite/> (la même aide est installée avec Pépite et fonctionne sans
-  Internet).
+- Site de Pépite : <https://pepite-labs.github.io/pepite/> (présentation, version de test, nouveautés et aide en ligne ;
+  la même aide est installée avec Pépite et fonctionne sans Internet).
 - Installation pour vous seul, ou pour tous les utilisateurs de l'ordinateur (écoles : installation silencieuse et fichier
   de configuration de l'établissement, voir `installer/DEPLOIEMENT.txt`).
 

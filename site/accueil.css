@@ -1,0 +1,14 @@
+/* Page d'accueil de Pépite — complète la feuille de style de l'aide (chargée avant celle-ci) ; aucune ressource
+   distante. Licence : CC BY-SA 4.0 (comme l'aide). */
+.telecharger { border: 0.2rem solid var(--biscuit-clair); }
+.telecharger h2 { margin-top: 0.2em; }
+.bouton {
+  display: inline-block; padding: 0.75rem 1.6rem; border-radius: 2rem; background: var(--pepite); color: #fff;
+  font-family: var(--texte-titre); font-weight: 600; font-size: 1.2em; text-decoration: none;
+}
+.bouton:hover { background: #6B3F27; color: #fff; }
+.petit { font-size: 0.9em; color: var(--encre-douce); }
+ul.liens li { margin-bottom: 0.6em; }
+figure.capture { margin: 1rem 0 1.5rem; }
+figure.capture img { display: block; max-width: 100%; height: auto; box-shadow: 0 0.15rem 0.4rem rgba(74, 44, 29, 0.18); border: 1px solid #EAD9C2; }
+figure.capture figcaption { font-size: 0.85em; color: var(--encre-douce); margin-top: 0.4em; }

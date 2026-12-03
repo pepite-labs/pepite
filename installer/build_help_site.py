@@ -2,7 +2,7 @@
 """Build the online copy of the embedded help for GitHub Pages (plan 13, A10). Stdlib only; run with ``python -I``.
 
     python -I installer/build_help_site.py --out <site> --fonts <fonts dir> --latest 0.10 \\
-        --version 0.10=<source dir> [--version 0.11=<source dir> ...] [--pages <dir>] [--replace]
+        --version 0.10=<source dir> [--version 0.11=<source dir> ...] [--pages <dir>] [--releases <dir>] [--replace]
 
 Each ``<source dir>`` is a source tree of the repository (the checkout, or ``git archive`` of a release tag): its
 ``aide/`` (the help pages) and the files the help links as ``../<file>`` — ``THIRD-PARTY-NOTICES.txt``, ``COPYING``,
@@ -15,7 +15,12 @@ data release (``fonts-<month>.zip``).
 The site mirrors the installed app folder, one folder per **minor** version (a patch release replaces its minor's
 folder), so the help files stay the same and ``help_lint --stage`` checks them as in an installed copy:
 
-    <site>/index.html                 redirect to <latest>/aide/index.html
+    <site>/index.html                 redirect to <latest>/aide/index.html, or with --pages the site's own home page
+                                      (the repository's site/index.html: the presentation of Pépite)
+    <site>/sitemap.xml                with --pages: the pages of --pages (and versions/) and the help pages of <latest>
+    <site>/versions/...               with --releases <dir>: « Toutes les versions », generated from the published
+                                      releases (installer/build_versions_page.py), and on every page of every minor's
+                                      help a footer line « Aide de la version <x.y> · Autres versions » linking to it
     <site>/<minor>/index.html         redirect to aide/index.html
     <site>/<minor>/aide/...           the help, its fonts in aide/fonts/ (as the csproj copies them)
     <site>/<minor>/THIRD-PARTY-NOTICES.txt, COPYING, DEPLOIEMENT.txt, LISEZ-MOI.txt
@@ -23,13 +28,19 @@ folder), so the help files stay the same and ``help_lint --stage`` checks them a
     <site>/nouveautes/...             (same: the announcement pages, one folder per feature)
 
 ``--pages`` adds pages that are not part of the help, such as the testers page ``site/beta/index.html``: every file of
-``<dir>`` is copied to the same place under ``<site>`` (never over the root redirect or a minor folder), and
+``<dir>`` is copied to the same place under ``<site>`` (never over a minor folder or ``sitemap.xml``; a
+``<dir>/index.html`` takes the place of the root redirect: the site's home page), and
 ``{LATEST}`` in a page becomes the relative path from that page to the ``<latest>`` folder, so a page reuses the help's
 style sheet, fonts, logo and display check boxes. :func:`check_page` checks them: the help's document shell and CSP,
 its forbidden markup and banned wording, no e-mail address or drive path written out, relative links that resolve in
 the site, absolute links only to the project on GitHub (:data:`SITE_LINKS`), files of at most ``help_lint.MAX_IMAGE``
-bytes. Unlike the help they may link the project on GitHub, and the « tu / vous » rule is not applied (a poster's alt
-text quotes its « tu »).
+bytes. Unlike the help they may link the project on GitHub, a ``<link rel="canonical">`` may name the page's own public
+address (:func:`page_url`), and the « tu / vous » rule is not applied (a poster's alt text quotes its « tu »).
+``sitemap.xml`` lists, for search engines, the absolute address (:data:`SITE_URL`) of every page of ``--pages``
+(``x/index.html`` as ``x/``) and of the ``<latest>/aide/*.html`` pages (not the ``aller/`` redirect stubs).
+``--releases`` adds ``versions/`` (checked like a page of ``--pages``) and the versions footer of the online help: it
+is added after ``help_lint`` has checked the help as installed (its ``../../versions/`` link leaves the help folder,
+which the installed help may not do), so the installed help never links a page that exists only online.
 
 The only transform of the pages: a banner on every page (« Aide en ligne de Pépite <minor> — l'aide installée avec
 Pépite fonctionne sans Internet. »), a paragraph on the privacy page (GitHub Pages logs the visits; no audience
@@ -47,6 +58,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build_versions_page  # noqa: E402
 import help_lint  # noqa: E402
 
 COPIED = (("THIRD-PARTY-NOTICES.txt", "THIRD-PARTY-NOTICES.txt"), ("COPYING", "COPYING"),
@@ -80,10 +92,20 @@ REDIRECT = """<!doctype html>
 
 PAGES_TEXT = (".html", ".css", ".js")
 SITE_LINKS = "https://github.com/pepite-labs/pepite"   # the project page and what is under it (not « pepite-x »)
+SITE_URL = "https://pepite-labs.github.io/pepite/"     # where pages.yml publishes the site (canonical, sitemap.xml)
+SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
+
+
+CANONICAL = re.compile(r'<link\s+rel="canonical"\s+href="([^"]*)"\s*/?>')
 
 
 class SiteError(Exception):
     pass
+
+
+def page_url(rel):
+    """The public address of the site page ``rel`` (POSIX, relative to the site root): ``x/index.html`` -> ``x/``."""
+    return SITE_URL + (rel[:-len("index.html")] if rel == "index.html" or rel.endswith("/index.html") else rel)
 
 
 def banner(minor):
@@ -197,8 +219,11 @@ def check_page(out, rel):
     if "{LATEST}" in page.raw:
         problems.append("%s: {LATEST} left" % rel)
     base = posixpath.dirname(rel)
+    canonical = set(CANONICAL.findall(page.raw))
     for value, tag in page.links:
         if tag == "a" and (value == SITE_LINKS or value.startswith(SITE_LINKS + "/")):
+            continue
+        if tag == "link" and value == page_url(rel) and value in canonical:   # rel="canonical": its own address
             continue
         if help_lint.SCHEME.match(value) or value.startswith(("/", "\\")):
             problems.append("%s: link « %s » is neither relative nor to the project on GitHub" % (rel, value[:60]))
@@ -215,7 +240,8 @@ def check_page(out, rel):
 
 
 def copy_pages(pages, out, latest, reserved):
-    """Copy the extra pages of the folder ``pages`` into the site ``out``; returns their problems."""
+    """Copy the extra pages of the folder ``pages`` into the site ``out``; returns the copy's problems and the HTML
+    pages (checked by :func:`build` once the whole site is there)."""
     problems, html = [], []
     for d, dirs, fs in os.walk(pages):
         dirs[:] = sorted(x for x in dirs if x != "__pycache__")
@@ -244,12 +270,53 @@ def copy_pages(pages, out, latest, reserved):
                 h.write(text)
     if not html:
         raise SiteError("--pages %s: no .html page" % pages)
-    for rel in html:
-        problems += check_page(out, rel)
-    return problems
+    return problems, html
 
 
-def build(out, fonts, versions, latest, pages=None):
+def sitemap(out, pages_html, latest):
+    """The text of ``sitemap.xml``: the pages of ``--pages`` and the help pages of the ``latest`` minor."""
+    aide = ["%s/aide/%s" % (latest, f) for f in os.listdir(os.path.join(out, latest, "aide")) if f.endswith(".html")]
+    rels = sorted(pages_html, key=page_url) + sorted(aide, key=page_url)   # the home first, a folder before its pages
+    root = ET.Element("urlset", xmlns=SITEMAP_NS)
+    for rel in rels:
+        ET.SubElement(ET.SubElement(root, "url"), "loc").text = page_url(rel)
+    ET.indent(root)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode") + "\n"
+
+
+def versions_footer(minor):
+    return ('<p class="autres-versions">Aide de la version %s · <a href="../../versions/index.html">Autres versions</a>'
+            '</p>' % minor)
+
+
+def add_versions(out, releases, latest, minors):
+    """versions/ from the releases folder, and the footer line on every help page; returns the page written."""
+    try:
+        found = build_versions_page.load(releases)
+    except build_versions_page.VersionsError as e:
+        raise SiteError("--releases: %s" % e)
+    news = os.path.join(out, "nouveautes", "index.html")
+    ids = set(help_lint.parse(news).ids) if os.path.isfile(news) else set()
+    os.makedirs(os.path.join(out, "versions"))
+    with open(os.path.join(out, "versions", "index.html"), "w", encoding="utf-8", newline="\n") as h:
+        h.write(build_versions_page.render(found, latest, ids, set(minors)))
+    with open(os.path.join(out, "versions", "versions.css"), "w", encoding="utf-8", newline="\n") as h:
+        h.write(build_versions_page.CSS)
+    for minor in sorted(minors):
+        aide = os.path.join(out, minor, "aide")
+        for f in sorted(os.listdir(aide)):
+            if f.endswith(".html"):
+                p = os.path.join(aide, f)
+                with open(p, encoding="utf-8") as h:
+                    page = h.read()
+                if page.count("</footer>") != 1:
+                    raise SiteError("%s/aide/%s: no single </footer> for the versions line" % (minor, f))
+                with open(p, "w", encoding="utf-8", newline="\n") as h:
+                    h.write(page.replace("</footer>", "  " + versions_footer(minor) + "\n</footer>", 1))
+    return ["versions/index.html"]
+
+
+def build(out, fonts, versions, latest, pages=None, releases=None):
     if latest not in versions:
         raise SiteError("--latest %s is not one of the --version minors" % latest)
     os.makedirs(out)
@@ -258,11 +325,23 @@ def build(out, fonts, versions, latest, pages=None):
         dest = os.path.join(out, minor)
         os.makedirs(dest)
         problems += build_version(src, fonts, dest, minor)
-    with open(os.path.join(out, "index.html"), "w", encoding="utf-8", newline="\n") as h:
-        h.write(REDIRECT.format(csp=help_lint.CSP, target="%s/aide/index.html" % latest, minor=latest))
+    home = bool(pages) and os.path.isfile(os.path.join(pages, "index.html"))   # site/index.html: the home page
+    if not home:
+        with open(os.path.join(out, "index.html"), "w", encoding="utf-8", newline="\n") as h:
+            h.write(REDIRECT.format(csp=help_lint.CSP, target="%s/aide/index.html" % latest, minor=latest))
     open(os.path.join(out, ".nojekyll"), "w").close()   # serve the files as they are
+    html = []
     if pages:
-        problems += ["pages: %s" % p for p in copy_pages(pages, out, latest, set(versions) | {"index.html", ".nojekyll"})]
+        reserved = set(versions) | {".nojekyll", "sitemap.xml", "versions"} | (set() if home else {"index.html"})
+        extra, html = copy_pages(pages, out, latest, reserved)
+        problems += ["pages: %s" % p for p in extra]
+    if releases:
+        html = html + add_versions(out, releases, latest, versions)
+    for rel in html:                                    # every link resolves in the whole site, versions/ included
+        problems += ["pages: %s" % p for p in check_page(out, rel)]
+    if pages:
+        with open(os.path.join(out, "sitemap.xml"), "w", encoding="utf-8", newline="\n") as h:
+            h.write(sitemap(out, html, latest))
     return problems
 
 
@@ -270,9 +349,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", required=True)
     ap.add_argument("--fonts", required=True)
-    ap.add_argument("--latest", required=True, help="the minor version / redirects to (x.y)")
+    ap.add_argument("--latest", required=True, help="the latest minor version (x.y): / and the pages link its help")
     ap.add_argument("--version", action="append", default=[], help="<x.y>=<source dir> (repeatable)")
     ap.add_argument("--pages", help="a folder of extra site pages (the repository's site/), copied to the site root")
+    ap.add_argument("--releases", help="a folder of the published releases (<tag>.json, <tag>.SHA256SUMS.txt): versions/")
     ap.add_argument("--replace", action="store_true")
     a = ap.parse_args(argv)
     versions = {}
@@ -282,8 +362,10 @@ def main(argv=None):
             print("bad --version %r (expected x.y=<dir>, once per minor)" % v, file=sys.stderr)
             return 2
         versions[minor] = src
-    if not versions or not os.path.isdir(a.fonts) or (a.pages is not None and not os.path.isdir(a.pages)):
-        print("give at least one --version and an existing --fonts folder (and --pages folder)", file=sys.stderr)
+    if (not versions or not os.path.isdir(a.fonts) or (a.pages is not None and not os.path.isdir(a.pages))
+            or (a.releases is not None and not os.path.isdir(a.releases))):
+        print("give at least one --version and an existing --fonts folder (and --pages, --releases folders)",
+              file=sys.stderr)
         return 2
     if os.path.exists(a.out):
         if not a.replace:
@@ -291,7 +373,7 @@ def main(argv=None):
             return 2
         shutil.rmtree(a.out)
     try:
-        problems = build(a.out, a.fonts, versions, a.latest, a.pages)
+        problems = build(a.out, a.fonts, versions, a.latest, a.pages, a.releases)
     except (SiteError, OSError, ET.ParseError, UnicodeDecodeError) as e:
         print("PROBLEM  %s" % e, file=sys.stderr)
         return 1

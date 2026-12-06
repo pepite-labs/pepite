@@ -1,0 +1,20 @@
+{
+  "_comment": "plan certum-signing: what sign_local.ps1 signs and with which certificate. The certificate is named only by its SHA-1 thumbprint (its subject is never written in the repository or in a release asset).",
+  "thumbprint": "3c833db6adb8f5e69a1798d9f02c19740be30c58",
+  "validTo": "2027-12-06",
+  "timestamp": ["http://time.certum.pl", "http://timestamp.digicert.com"],
+  "sign": [
+    "Pepite.exe",
+    "Pepite.dll",
+    "Predict.Core.dll",
+    "libespeak-ng.dll",
+    "NAudio.Core.dll",
+    "NAudio.Wasapi.dll",
+    "SQLitePCLRaw.core.dll",
+    "SQLitePCLRaw.batteries_v2.dll",
+    "SQLitePCLRaw.provider.e_sqlite3.dll",
+    "e_sqlite3.dll"
+  ],
+  "monthlyLimit": 5000,
+  "signtool": "Windows Kits\\10\\bin\\<newest>\\x64\\signtool.exe"
+}

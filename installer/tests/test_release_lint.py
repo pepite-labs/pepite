@@ -1,11 +1,13 @@
 """Unit tests of release_lint.py (plan 12; stdlib only): python -I -m unittest discover -s installer/tests -p test_release_lint.py
 The forbidden words used here are made up: the real list lives outside the repository."""
+import io
 import json
 import os
 import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import release_lint as rl  # noqa: E402
@@ -238,6 +240,91 @@ class ReleaseLintTest(unittest.TestCase):
                 rl.read_forbidden(path)
         finally:
             os.remove(path)
+
+
+THUMB = "3c833db6adb8f5e69a1798d9f02c19740be30c58"   # any 40 hex digits; the tests never need the real certificate
+OTHER = "f00aedf9dd1672435f0de4f10e6b90a9a3834508"
+
+
+def sig_line(status, signer, tsa, version, path):
+    return "  ".join((status, signer, tsa, version, path))
+
+
+class SignaturesLintTest(unittest.TestCase):
+    """Signed mode (plan certum-signing): release_lint.py --signatures <file> --expect-thumbprint <sha1>."""
+
+    GOOD = [
+        sig_line("Valid", "Microsoft", "Microsoft Time-Stamp Service", "10.0.15", "coreclr.dll"),
+        sig_line("Valid", THUMB, "Certum Timestamp 2022", "0.11.4", "Pepite.exe"),
+        sig_line("Valid", THUMB.upper(), "DigiCert SHA256 RSA4096 Timestamp Responder 2025 1", "2.1.13", "e_sqlite3.dll"),
+        sig_line("Valid", "Microsoft", "-", "10.0.26100.1 (WinBuild.160101.0800)", "sub dir\\ucrtbase.dll"),
+        sig_line("Valid", THUMB, "Certum Timestamp 2022", "0.11.4", "Pepite-0.11.4-installation.exe"),
+    ]
+
+    def lint(self, lines):
+        return rl.check_signatures("\n".join(lines) + "\n", THUMB)
+
+    def test_clean_signed_release(self):
+        self.assertEqual(self.lint(self.GOOD), [])
+
+    def test_only_microsoft_lines_is_not_a_signed_release(self):
+        p = self.lint([self.GOOD[0], self.GOOD[3]])
+        self.assertEqual(len(p), 1)
+        self.assertIn("not a signed release", p[0])
+
+    def test_required_files(self):
+        text = "\n".join(self.GOOD) + "\n"
+        self.assertEqual(rl.check_signatures(text, THUMB, ["Pepite.exe", "Pepite-0.11.4-installation.exe"]), [])
+        p = rl.check_signatures(text, THUMB, ["Pepite.exe", "Pepite.dll", "coreclr.dll"])
+        self.assertEqual(len(p), 2)
+        self.assertTrue(p[0].startswith("Pepite.dll: required"))
+        self.assertTrue(p[1].startswith("coreclr.dll: required"))   # Microsoft-signed is not ours
+
+    def test_not_signed_fails(self):
+        p = self.lint(self.GOOD + [sig_line("NotSigned", "-", "-", "1.0.0", "NAudio.Core.dll")])
+        self.assertEqual(len(p), 1)
+        self.assertIn("NAudio.Core.dll: NotSigned", p[0])
+
+    def test_invalid_fails(self):
+        p = self.lint([sig_line("Invalid", THUMB, "Certum Timestamp 2022", "0.11.4", "Pepite.dll")])
+        self.assertIn("Pepite.dll: Invalid", p[0])
+
+    def test_other_signer_fails(self):
+        p = self.lint([sig_line("Valid", OTHER, "Certum Timestamp 2022", "0.11.4", "Pepite.dll")])
+        self.assertIn("signed by " + OTHER, p[0])
+
+    def test_our_signature_needs_a_timestamp(self):
+        p = self.lint([sig_line("Valid", THUMB, "-", "0.11.4", "Pepite.dll")])
+        self.assertIn("no timestamp", p[0])
+
+    def test_subject_name_in_signer_field_fails(self):
+        # the old format printed the signer's subject: never accepted (it must not be published)
+        p = self.lint(["Valid  Some Person  Pepite.dll"])
+        self.assertIn("5 fields", p[0])
+        p = self.lint([sig_line("Valid", "Some Person", "Certum Timestamp 2022", "0.11.4", "Pepite.dll")])
+        self.assertIn("neither a thumbprint nor Microsoft", p[0])
+
+    def test_empty_file_fails(self):
+        self.assertEqual(rl.check_signatures("\n\n", THUMB), ["signatures.txt lists no file"])
+
+    def test_cli(self):
+        d = tempfile.mkdtemp(prefix="lint-sig-")
+        try:
+            path = os.path.join(d, "signatures.txt")
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write("\n".join(self.GOOD) + "\n")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(rl.main(["--signatures", path, "--expect-thumbprint", THUMB]), 0)
+                self.assertEqual(rl.main(["--signatures", path, "--expect-thumbprint", OTHER]), 1)
+                self.assertEqual(rl.main(["--signatures", path, "--expect-thumbprint", THUMB, "--require", "Pepite.exe"]), 0)
+                self.assertEqual(rl.main(["--signatures", path, "--expect-thumbprint", THUMB, "--require", "Pepite.dll"]), 1)
+            with redirect_stderr(io.StringIO()):
+                self.assertEqual(rl.main(["--signatures", path]), 2)
+                self.assertEqual(rl.main(["--signatures", path, "--expect-thumbprint", "abc"]), 2)
+                self.assertEqual(rl.main(["--signatures", path, "--expect-thumbprint", THUMB, "--stage", d]), 2)
+                self.assertEqual(rl.main(["--signatures", os.path.join(d, "none.txt"), "--expect-thumbprint", THUMB]), 2)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
 
 
 if __name__ == "__main__":

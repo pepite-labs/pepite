@@ -277,15 +277,61 @@ sur un PC Windows 11 ARM).
   passez /CONFIG="settings.json".
 
 
-7. APPLOCKER, SMARTSCREEN, ANTIVIRUS
+7. SIGNATURE, APPLOCKER, APP CONTROL, SMARTSCREEN, ANTIVIRUS
 --------------------------------------------------------------------
-  - AppLocker / WDAC : les règles par défaut autorisent
-    C:\Program Files\ mais pas %LOCALAPPDATA%\Programs : installez
-    avec /ALLUSERS. Les versions de test ne sont pas signées : une
-    règle « éditeur » est impossible, utilisez une règle de chemin
-    (C:\Program Files\Pepite-Prediction\*) ou de hachage.
-  - SmartScreen / Smart App Control : la version de test non signée
-    peut être bloquée au premier lancement de l'installation. Un
+  - Signature : depuis la version 0.11.4, le programme
+    d'installation, le programme de désinstallation (unins000.exe)
+    et les programmes de Pépite qui ne sont pas déjà signés par
+    Microsoft (Pepite.exe, Pepite.dll, Predict.Core.dll,
+    libespeak-ng.dll, NAudio.Core.dll, NAudio.Wasapi.dll,
+    SQLitePCLRaw.*.dll, e_sqlite3.dll) portent une signature
+    Authenticode SHA-256 horodatée. Certificat : Certum « Open
+    Source », au nom du développeur de Pépite (son nom est indiqué
+    sur la page des testeurs, partie Contact), valable jusqu'au
+    6 décembre 2027, empreinte SHA-1 :
+      3C833DB6ADB8F5E69A1798D9F02C19740BE30C58
+    Les autres fichiers (.NET, ONNX Runtime, Visual C++) sont
+    signés par Microsoft. Les versions jusqu'à la 0.11.3 ne sont pas
+    signées. Vérifier un fichier (PowerShell) :
+      $s = Get-AuthenticodeSignature "C:\Program Files\Pepite-Prediction\Pepite.exe"
+      $s.Status; $s.SignerCertificate.Thumbprint
+    Attendu : Valid, puis l'empreinte ci-dessus (à chaque
+    renouvellement annuel du certificat, la nouvelle empreinte est
+    publiée ici et sur la page des testeurs). L'état de chaque
+    fichier est publié avec la version (signatures.txt).
+    Dans Paramètres -> Applications, l'éditeur affiché est « Les
+    auteurs de Pépite » (le nom donné par l'installation) : ce n'est
+    pas le nom du certificat, c'est normal.
+  - App Control for Business (WDAC) : recommandé, une règle de
+    signataire (Publisher, ou FilePublisher pour ajouter un nom de
+    fichier et une version minimale), créée à partir de Pepite.exe :
+    elle retient le nom du certificat (au nom du développeur de
+    Pépite) et l'autorité intermédiaire de Certum. Elle reste en
+    principe valable au renouvellement annuel du certificat (même
+    nom, même autorité) ; à vérifier à chaque renouvellement.
+  - AppLocker : une règle « Éditeur » ne contient pas le nom du
+    développeur. Pour ce type de certificat, AppLocker retient le
+    champ Organisation, « Open Source Developer », commun à tous les
+    certificats Certum Open Source : une règle sur cet éditeur
+    autoriserait aussi les programmes d'autres développeurs. Elle
+    n'est donc pas plus sûre. Pour le voir :
+      Get-AppLockerFileInformation -Path "C:\Program Files\Pepite-Prediction\Pepite.exe" | Select-Object -ExpandProperty Publisher
+    Recommandé : installer avec /ALLUSERS et une règle de chemin
+    C:\Program Files\Pepite-Prediction\* (dossier modifiable par les
+    seuls administrateurs ; les règles par défaut autorisent déjà
+    C:\Program Files\, pas %LOCALAPPDATA%\Programs), ou des règles
+    de hachage (à refaire à chaque version). Si les règles des DLL
+    sont activées : la même règle de chemin dans la collection
+    « DLL » (les DLL NAudio, SQLitePCLRaw, e_sqlite3 et
+    libespeak-ng ne portent pas le nom de produit « Pépite »).
+  - Smart App Control (Contrôle intelligent des applications) :
+    Pépite signé s'installe et fonctionne avec ce réglage activé.
+    Les versions non signées (jusqu'à la 0.11.3) sont bloquées
+    quand il est activé.
+  - SmartScreen : le certificat est récent ; au premier lancement
+    d'un fichier téléchargé, SmartScreen peut encore avertir.
+    L'éditeur affiché doit être le nom du développeur de Pépite ;
+    « Éditeur inconnu » : ne pas exécuter le fichier. Un
     déploiement par Intune / SCCM / script n'est pas concerné par
     SmartScreen (pas de fichier « venant d'Internet »).
   - Pépite surveille le clavier (pour proposer les mots) et insère

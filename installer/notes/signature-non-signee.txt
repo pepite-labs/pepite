@@ -1,0 +1,11 @@
+PRÉVERSION NON SIGNÉE : À LIRE AVANT D'INSTALLER
+--------------------------------------------------------------------
+  Cette version est une version de test (préversion), pour essai,
+  pas encore pour les élèves.
+  Elle n'est pas encore signée : Windows ne connaît pas encore son
+  auteur. À l'installation, Windows peut donc afficher « Windows a
+  protégé votre ordinateur » (SmartScreen). Ce message ne veut pas
+  dire qu'un virus a été trouvé : Windows prévient ainsi pour tout
+  programme récent qu'il ne connaît pas encore. Vérifiez d'abord le
+  fichier (INSTALLER, étape 1), puis cliquez sur « Informations
+  complémentaires » et « Exécuter quand même ».

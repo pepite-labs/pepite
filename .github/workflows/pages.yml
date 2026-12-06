@@ -5,7 +5,8 @@
 # testers page; /nouveautes/: what is new, per feature), checked too, and /sitemap.xml is generated. (Without
 # site/index.html, "/" would redirect to the latest help.) /versions/ lists every published app release (date,
 # download, SHA-256, Nouveautés, help), generated from the releases; every online help page gets a footer line to it. Independent of the installer build, so it can go live right after the first public push.
-#   workflow_dispatch (branch main): "minor" must be the csproj's minor version. Its help folder comes from the latest
+#   workflow_dispatch (branch main): "minor" must be the minor of the Version in src/Directory.Build.props.
+#   Its help folder comes from the latest
 #   release tag of that minor (input help = release, the default: the online help stays the released one while main
 #   moves on; the site/ pages still come from main), or from main itself (help = main, or no release of that minor yet);
 #   a v<x.y.z> tag: builds that tag's minor folder.
@@ -20,7 +21,7 @@ on:
   workflow_dispatch:
     inputs:
       minor:
-        description: 'Minor version folder built from this branch (x.y, the csproj Version)'
+        description: 'Minor version folder built from this branch (x.y, the Version of src/Directory.Build.props)'
         type: string
         default: '0.11'
       help:
@@ -62,14 +63,15 @@ jobs:
           HELP_INPUT: ${{ inputs.help }}
         run: |
           set -euo pipefail
-          version=$(grep -oE '<Version>[0-9]+\.[0-9]+\.[0-9]+</Version>' src/Predict.Keyboard/Predict.Keyboard.csproj \
-            | head -n 1 | sed -E 's#</?Version>##g')
+          version=$(grep -oE '<Version>[0-9]+\.[0-9]+\.[0-9]+</Version>' src/Directory.Build.props \
+            | head -n 1 | sed -E 's#</?Version>##g' || true)
+          [ -n "$version" ] || { echo "::error::no x.y.z <Version> in src/Directory.Build.props"; exit 1; }
           current=${version%.*}
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$MINOR_INPUT" != "$current" ]; then
-            echo "::error::input minor $MINOR_INPUT is not the csproj minor $current of $GITHUB_REF_NAME"; exit 1
+            echo "::error::input minor $MINOR_INPUT is not the Directory.Build.props minor $current of $GITHUB_REF_NAME"; exit 1
           fi
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match the csproj Version $version"; exit 1
+            echo "::error::tag $GITHUB_REF_NAME does not match the Directory.Build.props Version $version"; exit 1
           fi
           fonts=$(jq -r '.assets[].name | select(startswith("fonts-"))' src/Data.Build/data-release.lock.json)
           python -I src/Data.Build/fetch_data_release.py --cache "$RUNNER_TEMP/data-cache" --out "$RUNNER_TEMP/data-out" \

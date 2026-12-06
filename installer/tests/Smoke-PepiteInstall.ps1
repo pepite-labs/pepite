@@ -8,7 +8,8 @@
   -Release: the folder of the build (the "installer" artifact): Pepite-<ver>-installation.exe, files.sha256,
   exemple-etablissement.json. Checks, one line each ("SMOKE PASS|FAIL <check> <detail>"), exit code 1 when one fails:
     1. silent per-user install (/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER) exits 0;
-    2. the installed files are exactly files.sha256 (same SHA-256; only Inno's unins000.* added);
+    2. the installed files are exactly files.sha256 (same SHA-256; only Inno's unins000.* added); files-signed.sha256
+       instead when the folder has one (a signed package of build_installer.ps1 -Sign);
     3. Pepite.exe --check-config exemple-etablissement.json -> 0, a broken JSON file -> 2;
     4. the HKCU uninstall key {999AA879-43C2-4C22-9785-691AA95A3455}_is1 exists;
     5. silent uninstall: the install folder and the uninstall key are gone;
@@ -43,9 +44,10 @@ $code = Run $exe @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUS
 Report 'install' ($code -eq 0 -and (Test-Path (Join-Path $app 'Pepite.exe'))) "exit $code, $app"
 if ($code -ne 0) { exit 1 }
 
-# 2. installed files = files.sha256
+# 2. installed files = files.sha256 (files-signed.sha256 when present: a signed package, plan certum-signing)
 $expected = @{}
-foreach ($line in Get-Content (Join-Path $Release 'files.sha256')) {
+$listName = if (Test-Path (Join-Path $Release 'files-signed.sha256')) { 'files-signed.sha256' } else { 'files.sha256' }
+foreach ($line in Get-Content (Join-Path $Release $listName)) {
   if ($line -match '^([0-9a-f]{64})  (.+)$') { $expected[$Matches[2]] = $Matches[1] }
 }
 $root = (Resolve-Path $app).Path.TrimEnd('\') + '\'
@@ -55,7 +57,7 @@ $missing = @($expected.Keys | Where-Object { -not $found.ContainsKey($_) })
 $extra = @($found.Keys | Where-Object { -not $expected.ContainsKey($_) -and $_ -notmatch '^unins\d{3}\.(exe|dat|msg)$' })
 $differ = @($expected.Keys | Where-Object { $found.ContainsKey($_) -and (Get-FileHash $found[$_] -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected[$_] })
 Report 'files' ($expected.Count -gt 0 -and -not $missing -and -not $extra -and -not $differ) `
-  "$($expected.Count) expected, missing $($missing.Count), extra $($extra.Count), different $($differ.Count) $((@($missing) + @($extra) + @($differ) | Select-Object -First 5) -join ' ; ')"
+  "${listName}: $($expected.Count) expected, missing $($missing.Count), extra $($extra.Count), different $($differ.Count) $((@($missing) + @($extra) + @($differ) | Select-Object -First 5) -join ' ; ')"
 
 # 3. --check-config: the example -> 0, broken JSON -> 2
 $pepite = Join-Path $app 'Pepite.exe'

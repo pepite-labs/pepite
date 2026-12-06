@@ -347,17 +347,19 @@ function T7 {
 
 # T15 upgrade from the previous release (0.10.2: from 0.10.1 = .NET 6 to .NET 10), silent, per-user, all components:
 # the installed tree is exactly files.sha256 of the new build (in -Setup), no file of the old version left behind.
+# A signed package (plan certum-signing) installs the signed files: files-signed.sha256 when -Setup has one.
 # $OldSetup: the previous public installer (kept OUT of -Setup, so InstPublic still picks the new one).
 function T15([Parameter(Mandatory)][string]$OldSetup) {
   $r1 = RunWatched $OldSetup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/LOG=`"$OUT12\T15-old-setup.log`"")
   $r2 = RunWatched (InstPublic) @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/LOG=`"$OUT12\T15-setup.log`"")
   PepQuit "$PU\Pepite.exe"
-  $bad = @(TreeCheck $PU (Join-Path $SETUP 'files.sha256'))
+  $listName = if (Test-Path (Join-Path $SETUP 'files-signed.sha256')) { 'files-signed.sha256' } else { 'files.sha256' }
+  $bad = @(TreeCheck $PU (Join-Path $SETUP $listName))
   $extra = @($bad | Where-Object { $_ -like 'extra *' })
   @(
     Verd 'T15a old then new install: exit 0, 0' ($r1.Exit -eq 0 -and $r2.Exit -eq 0) "exit $($r1.Exit), $($r2.Exit)"
     Verd 'T15b no file of the old version left (extra)' ($extra.Count -eq 0) "$($extra.Count): $(($extra | Select-Object -First 8) -join ' ; ')"
-    Verd 'T15c installed files = files.sha256' ($bad.Count -eq 0) "$($bad.Count): $(($bad | Select-Object -First 8) -join ' ; ')"
+    Verd "T15c installed files = $listName" ($bad.Count -eq 0) "$($bad.Count): $(($bad | Select-Object -First 8) -join ' ; ')"
   )
 }
 

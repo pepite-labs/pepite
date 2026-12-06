@@ -7,8 +7,8 @@
 Each ``<source dir>`` is a source tree of the repository (the checkout, or ``git archive`` of a release tag): its
 ``aide/`` (the help pages) and the files the help links as ``../<file>`` — ``THIRD-PARTY-NOTICES.txt``, ``COPYING``,
 ``installer/DEPLOIEMENT.txt`` and ``LISEZ-MOI.txt``, rendered here from ``installer/LISEZ-MOI.txt.in`` as
-``build_installer.ps1`` renders it for a public build (version = the csproj ``Version``, notes =
-``installer/notes/<version>.txt``, the pierre credit when ``voices.json`` says pierre is public). So the site needs no
+``build_installer.ps1`` renders it for a public build (version = the ``Version`` of ``src/Directory.Build.props``,
+notes = ``installer/notes/<version>.txt``, the pierre credit when ``voices.json`` says pierre is public). So the site needs no
 published release (plan 13: it may go live right after the first public push). ``--fonts`` is the fonts folder of the
 data release (``fonts-<month>.zip``).
 
@@ -41,6 +41,11 @@ address (:func:`page_url`), and the « tu / vous » rule is not applied (a poste
 ``--releases`` adds ``versions/`` (checked like a page of ``--pages``) and the versions footer of the online help: it
 is added after ``help_lint`` has checked the help as installed (its ``../../versions/`` link leaves the help folder,
 which the installed help may not do), so the installed help never links a page that exists only online.
+With both ``--pages`` and ``--releases``, :func:`release_guard` refuses pages written for a release that is not
+published yet (the testers page's installer version, the ``<!-- signed-wording -->`` marker against
+``installer/notes/signed-releases.txt``, Nouveautés sections newer than the latest release): a Pages run of
+``main`` fails, on purpose, while ``main`` holds texts for a release that is not published yet (e.g. the signed wording
+written for 0.11.4 before its publication); the tag's own run passes once the release is published.
 
 The only transform of the pages: a banner on every page (« Aide en ligne de Pépite <minor> — l'aide installée avec
 Pépite fonctionne sans Internet. »), a paragraph on the privacy page (GitHub Pages logs the visits; no audience
@@ -125,13 +130,31 @@ def transform_page(html, minor, privacy=False):
     return html
 
 
+# where a source tree keeps its <Version>: src/Directory.Build.props since 0.11.4 (plan certum-signing), the keyboard
+# csproj before (the tags of older minors, which the site still builds)
+VERSION_FILES = (("src", "Directory.Build.props"), ("src", "Predict.Keyboard", "Predict.Keyboard.csproj"))
+
+
 def app_version(src):
-    """The ``<Version>`` of src/Predict.Keyboard/Predict.Keyboard.csproj in a source tree."""
-    root = ET.parse(os.path.join(src, "src", "Predict.Keyboard", "Predict.Keyboard.csproj")).getroot()
-    for v in root.iter("Version"):
-        if v.text and re.match(r"^\d+\.\d+\.\d+$", v.text.strip()):
-            return v.text.strip()
-    raise SiteError("%s: no x.y.z Version in Predict.Keyboard.csproj" % src)
+    """The x.y.z ``<Version>`` of a source tree: the first of VERSION_FILES that exists and has one."""
+    for rel in VERSION_FILES:
+        path = os.path.join(src, *rel)
+        if not os.path.isfile(path):
+            continue
+        for v in ET.parse(path).getroot().iter("Version"):
+            if v.text and re.match(r"^\d+\.\d+\.\d+$", v.text.strip()):
+                return v.text.strip()
+    raise SiteError("%s: no x.y.z Version in %s" % (src, " or ".join("/".join(r) for r in VERSION_FILES)))
+
+
+def signed_release(src, version):
+    """True when ``installer/notes/signed-releases.txt`` of the tree lists ``version`` (a release built with
+    ``-SignedRelease`` and signed on the maintainer's PC); unknown = unsigned, the wording of every earlier release."""
+    path = os.path.join(src, "installer", "notes", "signed-releases.txt")
+    if not os.path.isfile(path):
+        return False
+    with open(path, encoding="utf-8-sig") as f:
+        return version in {line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")}
 
 
 def lisez_moi(src):
@@ -145,7 +168,17 @@ def lisez_moi(src):
         pierre = json.load(f)["voices"].get("pierre", {}).get("public", False)
     t = read("installer", "LISEZ-MOI.txt.in")
     if "{ATTESTATION}" in t:                                 # 0.10.2+: the gh attestation check of a public build
-        t = t.replace("{ATTESTATION}", read("installer", "notes", "attestation.txt").rstrip() + "\n")
+        # a signed release attests the CI's lists, not the installer (plan certum-signing, as build_installer.ps1)
+        att = "attestation-signee.txt" if signed_release(src, version) else "attestation.txt"
+        t = t.replace("{ATTESTATION}", read("installer", "notes", att).rstrip() + "\n")
+    if "{SIGNATURE}" in t:                                   # plan certum-signing: signed or unsigned wording
+        kind = "signature-signee" if signed_release(src, version) else "signature-non-signee"
+        t = (t.replace("{SIGNATURE}", read("installer", "notes", kind + ".txt").rstrip())
+             .replace("{SIGNATURE_INSTALLER}", read("installer", "notes", kind + "-installer.txt").rstrip()))
+        avant = ""                                           # the signature check before the double-click: signed only
+        if kind == "signature-signee" and "{SIGNATURE_AVANT}" in t:
+            avant = read("installer", "notes", "signature-signee-avant.txt").rstrip() + "\n"
+        t = t.replace("{SIGNATURE_AVANT}", avant)
     t = (t.replace("{VERSION}", version).replace("{SUFFIXE}", "").replace("{PRIVE}", " - VERSION DE TEST")
          .replace("{NOTES}", read("installer", "notes", version + ".txt").rstrip()))
     credit = read("installer", "notes", "credit-pierre.txt").rstrip() + "\n" if pierre else ""
@@ -316,6 +349,55 @@ def add_versions(out, releases, latest, minors):
     return ["versions/index.html"]
 
 
+SIGNED_MARKER = "<!-- signed-wording -->"
+INSTALLER_NAME = re.compile(r"Pepite-(\d+\.\d+\.\d+)-installation\.exe")
+VERSION_ID = re.compile(r'\bid="v(\d+)-(\d+)-(\d+)"')
+
+
+def release_guard(pages, releases, signed_list):
+    """The site's own pages against the published releases (plan certum-signing, review of iteration 6), so that a
+    Pages run of ``main`` cannot publish texts written for a release that is not out yet:
+
+    - the testers page ``beta/index.html`` names only ``Pepite-<latest>-installation.exe``, latest = the newest
+      published release of ``releases``;
+    - a page carrying :data:`SIGNED_MARKER` (signed-release wording) needs ``<latest>`` in ``signed_list``
+      (``installer/notes/signed-releases.txt`` of the tree holding ``pages``; missing = empty);
+    - no ``id="v<x>-<y>-<z>"`` section under ``nouveautes/`` newer than ``<latest>``.
+
+    Returns the problems (empty = clean)."""
+    try:
+        latest = build_versions_page.load(releases)[0]
+    except build_versions_page.VersionsError as e:
+        raise SiteError("--releases: %s" % e)
+    signed = set()
+    if os.path.isfile(signed_list):
+        with open(signed_list, encoding="utf-8-sig") as f:
+            signed = {line.strip() for line in f if line.strip() and not line.lstrip().startswith("#")}
+    problems = []
+    beta = os.path.join(pages, "beta", "index.html")
+    if os.path.isfile(beta):
+        with open(beta, encoding="utf-8") as f:
+            named = sorted(set(INSTALLER_NAME.findall(f.read())))
+        if named != [latest["version"]]:
+            problems.append("beta/index.html names the installer of %s, the latest published release is %s"
+                            % (", ".join(named) or "no version", latest["version"]))
+    for d, dirs, fs in os.walk(pages):
+        dirs[:] = sorted(x for x in dirs if x != "__pycache__")
+        for f in sorted(x for x in fs if x.endswith(".html")):
+            rel = os.path.relpath(os.path.join(d, f), pages).replace(os.sep, "/")
+            with open(os.path.join(d, f), encoding="utf-8") as h:
+                text = h.read()
+            if SIGNED_MARKER in text and latest["version"] not in signed:
+                problems.append("%s has signed-release wording, but the latest published release %s is not in "
+                                "signed-releases.txt" % (rel, latest["version"]))
+            if rel.split("/")[0] == "nouveautes":
+                for m in VERSION_ID.finditer(text):
+                    if tuple(int(x) for x in m.groups()) > latest["key"]:
+                        problems.append("%s has a section for %s, newer than the latest published release %s"
+                                        % (rel, ".".join(m.groups()), latest["version"]))
+    return problems
+
+
 def build(out, fonts, versions, latest, pages=None, releases=None):
     if latest not in versions:
         raise SiteError("--latest %s is not one of the --version minors" % latest)
@@ -337,6 +419,9 @@ def build(out, fonts, versions, latest, pages=None, releases=None):
         problems += ["pages: %s" % p for p in extra]
     if releases:
         html = html + add_versions(out, releases, latest, versions)
+    if pages and releases:                              # pages written for a release not published yet: refused
+        signed_list = os.path.join(os.path.dirname(os.path.abspath(pages)), "installer", "notes", "signed-releases.txt")
+        problems += ["release guard: %s" % p for p in release_guard(pages, releases, signed_list)]
     for rel in html:                                    # every link resolves in the whole site, versions/ included
         problems += ["pages: %s" % p for p in check_page(out, rel)]
     if pages:

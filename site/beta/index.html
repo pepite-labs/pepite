@@ -13,9 +13,15 @@
 <script src="contact.js" defer></script>
 </head>
 <body>
+<!-- signed-wording -->
 <!-- Page des testeurs du site GitHub Pages (installer/build_help_site.py --pages). LATEST entre accolades = le dossier
      de la dernière version de l'aide : la page reprend sa feuille de style, ses polices, son logo et ses cases d'affichage.
      À mettre à jour à chaque version de test (numéro, lien, empreinte SHA-256, date). Licence : CC BY-SA 4.0. -->
+<!-- Signature (plan certum-signing) : les parties « signé » sont écrites pour la 0.11.4, première version signée.
+     Ne pas déployer le site (pages.yml, « Run workflow ») avant la publication de la 0.11.4. Au passage de version,
+     ne pas changer « 0.11.4 » dans « Depuis la version 0.11.4 » ni « avant la 0.11.4 » : c'est la première version
+     signée. Le paragraphe marqué SAC dépend de l'essai avec le Contrôle intelligent des applications activé
+     (plan certum-signing, itération 7) : à ajuster si l'essai ne le confirme pas. -->
 <a class="saut" href="#contenu">Aller au texte</a>
 <header class="haut">
   <a class="marque" href="index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
@@ -48,8 +54,8 @@
 <p class="petit">Ce qui change d'une version à l'autre, expliqué simplement&#8239;: <a href="../nouveautes/index.html">les nouveautés de Pépite</a>.</p>
 </section>
 
-<h2 id="avertissement">Windows va vous avertir&#8239;: c'est normal</h2>
-<div class="attention"><p><b>Pourquoi un avertissement&#8239;?</b> Pépite est un logiciel libre tout récent, encore peu téléchargé&#8239;: Microsoft ne le «&#8239;connaît&#8239;» pas encore, et cette version de test n'est pas encore signée. Le navigateur, puis Windows, affichent donc un avertissement. Cela ne veut pas dire que le fichier est dangereux, ni qu'un virus a été trouvé.</p></div>
+<h2 id="avertissement">Windows peut vous avertir&#8239;: c'est normal</h2>
+<div class="attention"><p><b>Pourquoi un avertissement&#8239;?</b> Depuis la version 0.11.4, Pépite est signé numériquement&#8239;: Windows affiche le nom de son développeur comme «&#8239;éditeur&#8239;». Mais Pépite est un logiciel libre tout récent, encore peu téléchargé, et sa signature est toute neuve&#8239;: Microsoft ne le «&#8239;connaît&#8239;» pas encore. Le navigateur, puis Windows, peuvent donc encore afficher un avertissement. Cela ne veut pas dire que le fichier est dangereux, ni qu'un virus a été trouvé.</p></div>
 <p>Pour être tranquille, téléchargez Pépite uniquement depuis cette page ou depuis <b>github.com/pepite-labs/pepite</b>.</p>
 
 <h3 id="edge">1. Pendant le téléchargement (Microsoft Edge)</h3>
@@ -63,27 +69,23 @@
 <p>Avec un autre navigateur, le principe est le même&#8239;: choisissez de conserver le fichier.</p>
 
 <h3 id="lancement">2. Au lancement de l'installation</h3>
+<p>Avant d'installer, vous pouvez vérifier la signature&#8239;: clic droit sur le fichier › <b>Propriétés</b> › onglet <b>Signatures numériques</b>. La signature doit être au nom du développeur de Pépite. S'il n'y a pas d'onglet «&#8239;Signatures numériques&#8239;», n'installez pas ce fichier.</p>
 <p>Double-cliquez sur le fichier téléchargé. Une fenêtre bleue peut s'afficher&#8239;: <q>Windows a protégé votre ordinateur</q>.</p>
 <ol class="etapes">
   <li><p>Cliquez sur <b>«&#8239;Informations complémentaires&#8239;»</b>.</p></li>
-  <li><p>Vérifiez le nom de l'application&#8239;: <samp>Pepite-0.11.3-installation.exe</samp>. «&#8239;Éditeur inconnu&#8239;» est normal pour cette version de test.</p></li>
+  <li><p>Vérifiez le nom de l'application, <samp>Pepite-0.11.3-installation.exe</samp>, et l'éditeur&#8239;: ce doit être le nom du développeur de Pépite (voir <a href="#contact">Contact</a>).</p></li>
   <li><p>Cliquez sur <b>«&#8239;Exécuter quand même&#8239;»</b>. L'installation de Pépite commence.</p></li>
 </ol>
+<div class="attention"><p><b>«&#8239;Éditeur inconnu&#8239;»&#8239;? N'exécutez pas le fichier.</b> Ce n'est pas le fichier signé de Pépite. Supprimez-le, puis téléchargez-le à nouveau depuis cette page.</p></div>
 <div class="astuce"><p><b>Ne désactivez pas SmartScreen.</b> Il protège votre ordinateur. Il suffit d'accepter une fois, pour ce fichier-là.</p></div>
 <p>Si Windows bloque le fichier sans proposer «&#8239;Exécuter quand même&#8239;», c'est un autre réglage que SmartScreen&#8239;: voir la partie suivante.</p>
 
 <h3 id="controle-intelligent">3. Le «&#8239;Contrôle intelligent des applications&#8239;»</h3>
-<p>Windows 11 a un réglage appelé «&#8239;Contrôle intelligent des applications&#8239;» (en anglais <i>Smart App Control</i>, un autre réglage que SmartScreen)&#8239;; il est activé sur certains ordinateurs. Quand il est activé, Windows ne lance que les programmes qu'il connaît ou qui sont signés. Cette version de test de Pépite n'est pas encore signée&#8239;: elle est alors bloquée, sans bouton «&#8239;Exécuter quand même&#8239;». Une version signée est en préparation.</p>
+<p>Windows 11 a un réglage appelé «&#8239;Contrôle intelligent des applications&#8239;» (en anglais <i>Smart App Control</i>, un autre réglage que SmartScreen)&#8239;; il est activé sur certains ordinateurs. Quand il est activé, Windows ne lance que les programmes qu'il connaît ou qui sont signés.</p>
+<!-- SAC : texte attendu, à confirmer par l'essai de l'itération 7 (plan certum-signing). -->
+<p>Depuis la version 0.11.4, Pépite est signé&#8239;: il s'installe et fonctionne avec ce réglage activé. <b>Vous n'avez rien à changer&#8239;: gardez-le activé.</b> Si Windows bloque quand même le fichier sans proposer «&#8239;Exécuter quand même&#8239;», vérifiez que vous l'avez bien téléchargé depuis cette page, puis <a href="#contact">écrivez-nous</a>&#8239;; ne désactivez pas le réglage pour Pépite.</p>
 <p>Pour voir l'état de ce réglage&#8239;: ouvrez <b>Sécurité Windows</b> › <b>Contrôle des applications et du navigateur</b> › <b>Paramètres du Contrôle intelligent des applications</b>.</p>
-<ul>
-  <li><b>«&#8239;Évaluation&#8239;» ou «&#8239;Désactivé&#8239;»</b>&#8239;: Pépite peut être installé. Suivez les étapes <a href="#lancement">ci-dessus</a>. (En «&#8239;Évaluation&#8239;», Windows peut ensuite passer de lui-même à «&#8239;Activé&#8239;»&#8239;: voir ci-dessous.)</li>
-  <li><b>«&#8239;Activé&#8239;»</b>&#8239;: deux possibilités.
-    <ul>
-      <li>Garder le réglage activé et attendre la version signée de Pépite. <a href="#contact">Écrivez-nous</a> pour être prévenu.</li>
-      <li>Le désactiver pour essayer la version de test. Sachez que ce réglage vérifie chaque programme à chaque démarrage&#8239;: si vous le réactivez plus tard, Pépite sera de nouveau bloqué, jusqu'à la version signée. Sur un Windows 11 à jour (mises à jour de 2026, Microsoft KB5079391 puis KB5083769, déployées progressivement), le réglage peut être réactivé plus tard sans réinstaller Windows. Sur un Windows 11 qui n'a pas ces mises à jour, le réglage ne peut plus être réactivé sans réinstaller Windows.</li>
-    </ul>
-  </li>
-</ul>
+<div class="astuce"><p><b>Versions plus anciennes.</b> Les versions de test d'avant la 0.11.4 n'étaient pas signées&#8239;: avec ce réglage activé, elles sont bloquées. Installez la nouvelle version par-dessus l'ancienne&#8239;: les réglages et les profils sont gardés. Si vous aviez désactivé ce réglage pour essayer une ancienne version, vous pouvez le réactiver au même endroit, sur un Windows 11 à jour (mises à jour de 2026)&#8239;; sans ces mises à jour, il ne peut plus être réactivé sans réinstaller Windows.</p></div>
 
 <h2 id="config">Ce qu'il faut</h2>
 <ul>
@@ -123,8 +125,15 @@
 <pre class="commande"><samp>7a9bb4b9a30a13888b77fc2167635b5120e568cc856994f4b3046673c8f9fca5</samp></pre>
 <p>Vérification dans PowerShell, dans le dossier du fichier&#8239;:</p>
 <pre class="commande"><samp>Get-FileHash .\Pepite-0.11.3-installation.exe</samp></pre>
-<p>Provenance&#8239;: le fichier a été construit par GitHub Actions à partir de l'étiquette v0.11.3 du dépôt. Avec l'outil <samp>gh</samp>, après <samp>gh auth login</samp>&#8239;:</p>
-<pre class="commande"><samp>gh attestation verify Pepite-0.11.3-installation.exe --repo pepite-labs/pepite --signer-workflow pepite-labs/pepite/.github/workflows/app.yml --source-ref refs/tags/v0.11.3</samp></pre>
+<p>Signature Authenticode (SHA-256, horodatée) du programme d'installation, de la désinstallation et des programmes de Pépite qui ne sont pas signés par Microsoft. Certificat Certum «&#8239;Open Source&#8239;» au nom du développeur de Pépite, valable jusqu'au 6 décembre 2027, empreinte SHA-1&#8239;:</p>
+<pre class="commande"><samp>3C833DB6ADB8F5E69A1798D9F02C19740BE30C58</samp></pre>
+<p>Vérification dans PowerShell (réponses attendues&#8239;: <samp>Valid</samp>, puis cette empreinte)&#8239;:</p>
+<pre class="commande"><samp>$s = Get-AuthenticodeSignature .\Pepite-0.11.3-installation.exe
+$s.Status; $s.SignerCertificate.Thumbprint</samp></pre>
+<p>Provenance&#8239;: les fichiers de Pépite sont construits par GitHub Actions à partir de l'étiquette v0.11.3 du dépôt&#8239;; le programme d'installation est assemblé et signé sur le poste du mainteneur à partir de ces fichiers. L'attestation porte sur les listes <samp>files.sha256</samp> (l'empreinte de chaque fichier installé, avant signature) et <samp>authenticode.txt</samp> (l'empreinte de chaque programme, que la signature ne change pas), publiées avec la version. Avec l'outil <samp>gh</samp>, après <samp>gh auth login</samp>&#8239;:</p>
+<pre class="commande"><samp>gh attestation verify files.sha256 --repo pepite-labs/pepite --signer-workflow pepite-labs/pepite/.github/workflows/app.yml --source-ref refs/tags/v0.11.3
+gh attestation verify authenticode.txt --repo pepite-labs/pepite --signer-workflow pepite-labs/pepite/.github/workflows/app.yml --source-ref refs/tags/v0.11.3</samp></pre>
+<p>La vérification des programmes installés avec <samp>authenticode.txt</samp> est expliquée dans le <a href="{LATEST}/LISEZ-MOI.txt">LISEZ-MOI</a>. Dans un établissement, Pépite peut être autorisé par une règle de signataire App Control for Business&#8239;; avec AppLocker, une règle «&#8239;Éditeur&#8239;» serait trop large pour ce certificat (règle de chemin conseillée)&#8239;: voir <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>, partie 7.</p>
 <p>Installation silencieuse pour tous les utilisateurs (compte administrateur ou SYSTEM)&#8239;:</p>
 <pre class="commande"><samp>Pepite-0.11.3-installation.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /ALLUSERS</samp></pre>
 <p>Les autres paramètres (<samp>/CURRENTUSER</samp>, <samp>/COMPONENTS</samp>, <samp>/TASKS</samp>, <samp>/CONFIG</samp>, <samp>/LOG</samp>), les codes de retour, la configuration d'établissement et la désinstallation silencieuse&#8239;: <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>. Voir aussi le <a href="{LATEST}/LISEZ-MOI.txt">LISEZ-MOI</a>.</p>

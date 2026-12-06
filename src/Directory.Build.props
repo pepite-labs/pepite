@@ -1,0 +1,16 @@
+<Project>
+  <!-- plan certum-signing (iteration 1): the one place for the version and the publisher fields of every project under
+       src\ (Pepite.exe / Pepite.dll, Predict.Core.dll, the tools and the tests), so that every file we sign says the
+       same Product and ProductVersion. The release readers (app.yml, pages.yml, build_help_site.py) read <Version> here;
+       build_installer.ps1 checks the staged Pepite.exe, Pepite.dll and Predict.Core.dll against -Version. -->
+  <PropertyGroup>
+    <Version>0.11.3</Version>
+    <Product>Pépite</Product>
+    <Company>Les auteurs de Pépite</Company>
+    <!-- D18: no personal name; a code-signing certificate will still show its holder as the publisher -->
+    <Copyright>© 2026 Les auteurs de Pépite</Copyright>
+    <!-- ProductVersion = the version alone: the "+<commit>" suffix the SDK adds would differ between a dirty test build
+         and a release, and a signed file's ProductVersion must equal the tag -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

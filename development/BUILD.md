@@ -496,15 +496,20 @@ session 0.11.0). `-OldRelease ''` works only from inside PowerShell, as in the C
   in the binaries) to `<work>\build\stage-<ver>` → voice packs (a public build removes every `"public": false` pack and
   fails if one remains, D28; `-Private` keeps them and adds the `-test` suffix) → `LISEZ-MOI.txt` from
   `installer\LISEZ-MOI.txt.in` (placeholders `{VERSION}`, `{PRIVE}`, `{SUFFIXE}`, `{NOTES}` = `installer\notes\<ver>.txt`,
+  `{SIGNATURE}` / `{SIGNATURE_INSTALLER}` = `installer\notes\signature-non-signee[-installer].txt`, or
+  `signature-signee[-installer].txt` with `-SignedRelease` (the CI build of a release that will be signed, § 2d),
   `{CREDIT_PIERRE}` = `installer\notes\credit-pierre.txt` when pierre ships, `{DONNEES}` = the tag of
-  `data-release.lock.json`, the link of the credits; the text opens with the « préversion non signée » banner and step 1
+  `data-release.lock.json`, the link of the credits; the text opens with the « préversion non signée » banner — with
+  `-SignedRelease` the signed one, « version de test signée », and step 3 then warns against an « Éditeur inconnu »;
+  the online help picks the same wording for the versions listed in `installer\notes\signed-releases.txt` — and step 1
   of INSTALLER shows `gh attestation verify … --source-ref refs/tags/v<ver>` (`{ATTESTATION}` =
   `installer\notes\attestation.txt`, public builds only: a `-Private` build has no attestation)) → **release lint** → PDBs to `symbols-<ver>.zip`
   (not installed) → `files.sha256` (one line per installed file; the installed `prediction.sqlite` must equal the
-  source one) → `ISCC.exe installer\pepite.iss` → `size-report.md` (`size_report.py --installer`; `-OldRelease none` =
+  source one) → `authenticode.txt` (the Authenticode digest of every PE file of the stage, § 2d; not in `SHA256SUMS.txt`
+  until the release job lists it, plan certum-signing iteration 5) → `ISCC.exe installer\pepite.iss` → `size-report.md` (`size_report.py --installer`; `-OldRelease none` =
   no comparison) → the espeak-ng source archive (`git archive` of the pinned commit, or `-EspeakSourceArchive` = the
-  one of the data release; the GPL-3 source offer) → `signatures.txt` (Authenticode status of every PE file of the
-  stage and of the installer) → `BUILD-INFO.txt` (commit, SDK, Python, Inno Setup, VC++ runtime versions, the
+  one of the data release; the GPL-3 source offer) → `signatures.txt` (embedded Authenticode status of every PE file of
+  the stage and of the installer, `sign_local.ps1 -Signatures`, § 2d: signer thumbprint or « Microsoft », never a name) → `BUILD-INFO.txt` (commit, SDK, Python, Inno Setup, VC++ runtime versions, the
   forbidden-term pass; on GitHub Actions the runner image and the run URL) → `SHA256SUMS.txt` (flat names) → with
   `-VerifyReproducible`, a second build of the same commit compared file by file. Outputs in `<work>\release-<ver>\`,
   all at the top of the folder, as the release assets are (plan 13).
@@ -542,6 +547,26 @@ session 0.11.0). `-OldRelease ''` works only from inside PowerShell, as in the C
   as a property, names compared without case, so `VERSION` became the `Version` of each project without its own: in
   0.10.1 the CI's `Predict.Core.dll` said 0.10.1 and a local rebuild 1.0.0. The workflow now passes the version in
   `PEPITE_VERSION` (checked locally: `VERSION=9.9.9` → `Predict.Core.dll` 9.9.9.0, `PEPITE_VERSION=9.9.9` → 1.0.0.0).
+- **Where the version lives** (plan certum-signing, from 0.11.4): `src\Directory.Build.props` is the single source of
+  `Version`, `Product` « Pépite », `Company` « Les auteurs de Pépite » and `Copyright` for every project under `src\`
+  (so `Pepite.exe`, `Pepite.dll` and `Predict.Core.dll` carry the same ProductName / ProductVersion; before, the version
+  was in `Predict.Keyboard.csproj` and `Predict.Core.dll` said 1.0.0). `IncludeSourceRevisionInInformationalVersion` is
+  off: ProductVersion is `x.y.z` without the `+<commit>` suffix. The version commit at release prep changes it there;
+  `app.yml` (tag = Version), `pages.yml` (input `minor`) and `build_help_site.py` read it there (the latter falls back to
+  `Predict.Keyboard.csproj` for the tags of older minors). After the publish, `build_installer.ps1` stops when
+  `Pepite.exe`, `Pepite.dll` or `Predict.Core.dll` of the stage has a ProductName other than « Pépite » or a
+  ProductVersion other than `-Version` (a `-Version` that does not match the props therefore fails the build).
+- **Authenticode digest** (plan certum-signing, iteration 2; wired into the build in iteration 4: `authenticode.txt`):
+  `installer\authenticode_digest.py` (stdlib, `python -I`) computes the hash an Authenticode signature covers — the PE
+  file without its CheckSum, its certificate-table entry and the certificate table, an unsigned file hashed as if
+  zero-padded to 8 bytes as signtool pads it — so a signed file has the same digest as the unsigned file it was made
+  from. `--list <stage> [--out authenticode.txt]` (`<sha256>  <relpath>`, forward slashes, every PE file),
+  `--check authenticode.txt <dir>` (exit 1 on a difference, a missing file or an unlisted PE), `--digest <file>`,
+  `--embedded <file>` (the messageDigest of the file's signature). Tests:
+  `python -I -m unittest discover -s installer\tests -p test_authenticode_digest.py`. Checked on 2026-12-06 with
+  signtool and a throwaway self-signed certificate on `Pepite.exe`, `Pepite.dll`, `Predict.Core.dll`, `NAudio.Core.dll`,
+  `e_sqlite3.dll` and `libespeak-ng.dll` (length not a multiple of 8): unsigned digest = signed digest = embedded
+  messageDigest.
 - **Comparing a CI build with a local rebuild** (plan 13 A8; byte-equal from 0.10.2). The CI publish uses SDK 10.0.115,
   whose bundled 10.0.15 runtime also runs the compiler, so a host with the same SDK (installed or portable, first in
   `PATH`; `DOTNET_ROOT` = that folder; no `DOTNET_ROLL_FORWARD`) gives the same compiled bytes. In 0.10.1 the host ran the
@@ -556,6 +581,7 @@ session 0.11.0). `-OldRelease ''` works only from inside PowerShell, as in the C
   powershell -ExecutionPolicy Bypass -File src\Data.Build\stage_vcruntime.ps1
   powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version <ver> -WorkDir <work>\rebuild ^
       -OldRelease none -EspeakSourceArchive <work>\rebuild\data-cache\espeak-ng-<commit>.tar.gz   # full forbidden list
+      # + -SignedRelease for a signed release (0.11.4+, § 2d): else LISEZ-MOI.txt differs from the CI's
   gh release download v<ver> --repo pepite-labs/pepite --pattern files.sha256 --pattern BUILD-INFO.txt --dir <work>\rebuild\ci
   python -I -c "import sys; r=lambda p: dict(l.rstrip('\n').split('  ',1)[::-1] for l in open(p,encoding='utf-8') if l.strip()); a,b=r(sys.argv[1]),r(sys.argv[2]); d=sorted(k for k in a.keys()|b.keys() if a.get(k)!=b.get(k)); print(len(a),len(b),'differ:',len(d)); print('\n'.join(d))" <work>\rebuild\ci\files.sha256 <work>\rebuild\release-<ver>\files.sha256
   ```
@@ -594,9 +620,9 @@ the workflow token is read-only except in the `release` job, `pull_request_targe
 | Job | When | What |
 |---|---|---|
 | `test` (windows-2025) | every pull request, push to `main`, `v<x.y.z>` tag | the word base of the data release (`--only pepite-data-…zip`), `dotnet build` / `dotnet test --filter "Category!=Timing"` of `Pepite.sln`, the Python suites, `help_lint` — the required check |
-| `installer` | a `v<x.y.z>` tag, or « Run workflow » with `installer` ticked | tag = csproj `Version` (else the job fails); `fetch_data_release.py`, `stage_vcruntime.ps1` (the runner's VC++ runtime), `fetch_innosetup.ps1`, `build_installer.ps1 -NoForbiddenList -OldRelease '' -EspeakSourceArchive …`; artifact kept 14 days (approve the `release` environment within 14 days, else re-run the workflow) |
+| `installer` | a `v<x.y.z>` tag, or « Run workflow » with `installer` ticked | tag = `Version` of `src\Directory.Build.props` (else the job fails); `fetch_data_release.py`, `stage_vcruntime.ps1` (the runner's VC++ runtime), `fetch_innosetup.ps1`, `build_installer.ps1 -NoForbiddenList -OldRelease '' -EspeakSourceArchive …`, plus `-SignedRelease` when the version is listed in `installer\notes\signed-releases.txt` (or, on « Run workflow », `signed_release` is ticked: a rehearsal); artifacts `installer-<v>` (the release folder) and `stage-<v>` (the unsigned stage, for § 2d), kept 14 days (approve the `release` environment within 14 days, else re-run the workflow) |
 | `smoke` | after `installer` | `installer\tests\Smoke-PepiteInstall.ps1` on the disposable runner (refuses to run elsewhere): silent per-user install, installed files = `files.sha256`, `--check-config` example → 0 and broken JSON → 2, HKCU uninstall key, silent uninstall removes the folder and the key; `--speech-bench --audio null` reported, never fatal |
-| `release` (ubuntu) | tags only, environment `release` (owner approval) | `sha256sum -c SHA256SUMS.txt` and the asset list, `actions/attest` on the installer and the symbols, `installer\release_notes.py`, `gh release create --draft --prerelease --verify-tag` with every asset (immutable releases: assets are uploaded while it is a draft; the owner publishes after the checks of plan 13 A8) |
+| `release` (ubuntu) | pushed tags only (never a « Run workflow », even on a tag), environment `release` (owner approval) | `sha256sum -c SHA256SUMS.txt` and the asset list (`authenticode.txt` included), `actions/attest` on the installer and the symbols, `installer\release_notes.py`, `gh release create --draft --prerelease --verify-tag` with every asset (immutable releases: assets are uploaded while it is a draft; the owner publishes after the checks of plan 13 A8). **Signed release** (installer built with `-SignedRelease`): `actions/attest` on `files.sha256`, `authenticode.txt` and the symbols (never on the installer, which is signed locally), the draft gets every asset **but the installer**, with a short « en préparation » body; the maintainer completes it (§ 2d) |
 
 The forbidden-term list never goes to GitHub: a CI build records « SKIPPED » in `BUILD-INFO.txt`, and the owner's
 local rebuild from the same tag runs the full lint before the draft is published. `actionlint` (a downloaded, hash-checked
@@ -613,13 +639,197 @@ baseline counts them. A new test that waits on a thread or a clock gets the trai
 raises `JsonFileStore.DefaultFlushTimeoutMs` (3 s in the app) to 60 s, so that a test reopening a file after `Flush()`
 always finds it written.
 
+## 2d. Signature (Certum)
+
+Plan certum-signing (internal): the tools, the signed package, the CI side and the release checklist
+(« Release checklist of a signed release » below; D6 amended). The certificate is named **only by its SHA-1 thumbprint**, in `installer\signing.json` (with its end of
+validity, the timestamp servers — `http://time.certum.pl`, then `http://timestamp.digicert.com` — and the exact list of
+the 10 PE files of the stage we sign); its subject is never written in the repository, a log, the ledger or a release
+asset.
+
+```powershell
+# the owner's SimplySign Desktop session must be open (the certificate then appears in Cert:\CurrentUser\My)
+$env:PEPITE_SIGN_LEDGER = '<a folder outside the repository>\signatures-usage.csv'
+powershell -ExecutionPolicy Bypass -File installer\sign_local.ps1 -Dir <copy of the stage> -WhatIf   # checks only
+powershell -ExecutionPolicy Bypass -File installer\sign_local.ps1 -Dir <copy of the stage>           # signs
+powershell -ExecutionPolicy Bypass -File installer\sign_local.ps1 -One <file>                        # Inno Setup's Sign Tool
+powershell -ExecutionPolicy Bypass -File installer\sign_local.ps1 -Signatures <out>\signatures.txt -Dir <stage> -Also <installer.exe>
+python -I installer\release_lint.py --signatures <out>\signatures.txt --expect-thumbprint <signing.json thumbprint> --require Pepite.exe
+```
+
+- **`-Dir`** signs a **copy** of the stage (refused: a folder inside the repository, a folder that is or sits under
+  a link / junction, a folder holding `files.sha256` or `authenticode.txt`, i.e. the reference stage). Preflight: the certificate by thumbprint with
+  its private key (« SimplySign session closed? » otherwise), warning under 60 days to expiry, refusal under 14.
+  Selection: the PE files without an embedded signature (plus those already signed by us) must be **exactly** the
+  `sign` list, and every other PE file must carry a Valid **embedded** Microsoft signature — else nothing is signed and
+  the differences are listed. Only embedded signatures count: `Get-AuthenticodeSignature` also reports catalog
+  signatures, and a driver catalog installed on the build PC covered `e_sqlite3.dll` (« Valid », while the file is
+  unsigned on every other PC). Then a **canary** (a temporary copy of the smallest file, signed, timestamped, deleted),
+  then each file: `signtool sign /sha1 … /fd sha256 /tr <tsa> /td sha256`, 3 attempts per timestamp server (Certum,
+  then DigiCert, the server used recorded per file), and a check: our thumbprint, a timestamp, `signtool verify /pa`
+  (embedded signature only), the Authenticode digest unchanged (`authenticode_digest.py`). Idempotent: a re-run after an
+  interruption skips the files already signed with a timestamp. Log: `-Log`, default `%TEMP%\pepite-sign-<time>.log`.
+- **`signatures.txt`** (also written by `build_installer.ps1`): `<status>  <signer thumbprint | Microsoft | ->  <timestamp
+  authority | ->  <ProductVersion | ->  <path>`, status of the embedded signature (Valid / Invalid / NotSigned). The
+  signed mode of the release lint wants every line Valid, by our thumbprint with a timestamp or by Microsoft, at least one line ours,
+  and each `--require <path>` ours.
+- **Monthly quota.** Certum allows at most **5 000 signatures per calendar month**. Every `signtool sign` call that may
+  reach the key (the canary, each attempt, each `-One`) is appended to a CSV ledger kept **outside the repository**:
+  `PEPITE_SIGN_LEDGER` (or `-Ledger`; without one, signing is refused, `-WhatIf` does not need it). The ledger's folder
+  must exist and the file must exist and be writable (read-only / locked: refused); `-NewLedger` creates it, on first
+  use only. Columns `utc,local_date,mode,file,result,tsa,attempt` (file = relative name only); a `pending` row is
+  written **before** each `signtool sign` call and the `ok` / `failed` row after it, so a run killed in between still
+  counts its signature. Before signing the script prints « Signatures ce mois : N / 5000 » (`installer\signing_usage.py`,
+  month of the local date), warns from 4 000 and refuses when N + planned exceeds 4 900, unless `-Force`; « planned »
+  (2 × (files + canary)) is only an estimate, so each attempt is also stopped if it would take the running total over
+  4 900. It prints the new total at the end.
+- **Tests without the Certum key**: `-Config <temp json>` naming a throwaway self-signed code-signing certificate,
+  `-TestCertificate` (its untrusted root accepted, the signature checked with SignedCms; refused for the `signing.json`
+  thumbprint) and a **separate** temporary `-Ledger`; remove the test certificate from `Cert:\CurrentUser\My` and
+  `Cert:\CurrentUser\CA` afterwards.
+
+### The signed package (`build_installer.ps1 -Sign`, plan certum-signing iteration 4)
+
+The CI builds the stage (with `-SignedRelease`: the LISEZ-MOI's signed wording) and its lists; the maintainer's PC signs a
+copy of that stage and packs it. Nothing is rebuilt, so the CI's attested `files.sha256` / `authenticode.txt` stay the
+reference of what was signed.
+
+```powershell
+# the checkout at the CI's commit; <ci-stage> = the stage-<v> artifact, <ci-assets> = the CI's release assets
+$env:PEPITE_SIGN_LEDGER = '<a folder outside the repository>\signatures-usage.csv'
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version <v> -WorkDir <work> -Sign `
+    -FromStage <ci-stage> -ReferenceDir <ci-assets> [-CiRunUrl <url of the CI run>]
+```
+
+- `-ReferenceDir` must hold `files.sha256`, `authenticode.txt`, `BUILD-INFO.txt`, `SHA256SUMS.txt`,
+  `symbols-<v>.zip` and `espeak-ng-<commit>.tar.gz` (`size-report.md` when present). Its `BUILD-INFO.txt` must be a
+  GitHub Actions build (its « runner image … » and « run https://github.com/…/actions/runs/<id> » lines) and name
+  `Pepite <v>`, the checkout's commit and commit date (the installer script, its texts and the installed files' dates
+  come from the checkout); a CI build of a dirty tree is refused unless `-AllowDirty` (tests).
+- **Attestation check first:** `gh attestation verify` of the `-ReferenceDir` `files.sha256` and `authenticode.txt`
+  (`--repo pepite-labs/pepite --signer-workflow pepite-labs/pepite/.github/workflows/app.yml --source-ref
+  refs/tags/v<v> --deny-self-hosted-runners`, gh 2.104): the lists that define what is signed must be the ones the
+  release job of the tag attested; nothing is signed otherwise. It needs the **gh CLI, logged in** (`gh auth login`; a
+  clear error when `gh` is missing). Skipped with `-TestCertificate`, or with `-NoAttestationCheck` for a rehearsal from
+  a « Run workflow » build (no tag, no release job, so no attestation): refused unless the CI `BUILD-INFO.txt` has a
+  `ref <git ref> (<event>)` line that is not `refs/tags/…`; `BUILD-INFO.txt` then records « NOT checked (rehearsal: not a
+  release) », and `release_notes.py --signed` refuses such a package (and a test-certificate one).
+- Steps: the CI stage (`-FromStage`) is exactly `files.sha256` (every file, no other, no empty folder:
+  `installer\files_sha256.py --check`) and `authenticode.txt` → its LISEZ-MOI has the signed wording → the **full**
+  release lint, forbidden-term pass included, on that unsigned stage (never on signed files: a signature names the
+  signer) → a copy in `<work>\build\stage-<v>-signed`, checked again; the copy of an interrupted run is **resumed**
+  when it is still the CI stage (every file outside `signing.json` identical, the `signing.json` files with the CI's
+  Authenticode digests: `files_sha256.py --check --except …` and `authenticode_digest.py --check`), so re-running the
+  same command signs only the files left → `sign_local.ps1 -Dir` → `authenticode_digest.py --check` against the CI's list (0 problems) →
+  `files-signed.sha256`, whose differences with `files.sha256` must be exactly the `signing.json` files
+  (`files_sha256.py --changed`) → ISCC `/DSIGN /Spepite=powershell.exe … sign_local.ps1 -One $f` (`pepite.iss`:
+  `SignTool=pepite`, `SignedUninstaller=yes`, `SignToolRetryCount=1`; the compiler signs Setup and the uninstaller,
+  at least 2 signed files are required, see `sign-one.log`) → `signatures.txt` and `release_lint.py --signatures`
+  with `--require` for each `signing.json` file and the installer → the CI's other assets carried over (checked against
+  the CI's `SHA256SUMS.txt`) → `BUILD-INFO.txt` = the CI's, with its `installer` line replaced by
+  « installer `<sha256>` — signed and packaged on the maintainer's PC `<date>`; CI run `<url>` » and the lint / signer
+  lines → `SHA256SUMS.txt` over the final assets (installer, symbols, `files.sha256`, `files-signed.sha256`,
+  `authenticode.txt`, LISEZ-MOI, DEPLOIEMENT, example, espeak-ng sources, BUILD-INFO, signatures).
+- Outputs in `<work>\release-<v>-signed\`; logs (`sign-dir.log`, `sign-one.log`, `iscc.log`, without the signer's
+  subject) in `<work>\build\sign-<v>-logs\`. Refused: `-Private`, `-NoForbiddenList`, `-SignedRelease` and the build
+  switches; `-FromStage`, `-ReferenceDir` or `-WorkDir` inside the repository; a `release-<v>-signed` that already holds
+  the installer, unless `-Force` (rebuilds the package).
+- `Smoke-PepiteInstall.ps1` and T15 of `Test-PepiteInstall.ps1` compare the installed files with `files-signed.sha256`
+  when the release folder has one.
+- **Test run without the Certum key:** `-SignConfig <temp json> -TestCertificate -Ledger <temp csv>` are passed to
+  `sign_local.ps1` (as above: a throwaway self-signed certificate, a separate ledger created beforehand with
+  `python -I installer\signing_usage.py check --ledger <csv> --planned 0 --create`). Only with `-TestCertificate`, a
+  reference built locally (no GitHub Actions lines) and a missing `SHA256SUMS.txt` are accepted.
+
+### After the CI draft: sign, upload, notes (plan certum-signing iteration 5)
+
+A signed release: the version is in `installer\notes\signed-releases.txt` (release-preparation commit), so the tag's
+`installer` job builds with `-SignedRelease` and the `release` job (after the owner's approval) attests `files.sha256`,
+`authenticode.txt` and the symbols and creates the draft **without the installer** (its body: « En préparation — ne pas
+publier »). Then, on the maintainer's PC (the checkout at the tag, SimplySign session open for the signing step):
+
+```powershell
+$v = '<x.y.z>'; $run = '<id of the app.yml run of the tag>'      # gh run list --workflow app.yml --branch v$v
+gh run download $run --repo pepite-labs/pepite -n "stage-$v" -D <work>\ci-$v\stage          # the unsigned stage
+gh run download $run --repo pepite-labs/pepite -n "installer-$v" -D <work>\ci-$v\release    # the CI release folder
+$env:PEPITE_SIGN_LEDGER = '<a folder outside the repository>\signatures-usage.csv'
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version $v -WorkDir <work> -Sign `
+    -FromStage <work>\ci-$v\stage -ReferenceDir <work>\ci-$v\release `
+    -CiRunUrl "https://github.com/pepite-labs/pepite/actions/runs/$run"
+python -I installer\release_notes.py --version $v --sums <work>\release-$v-signed\SHA256SUMS.txt `
+    --repo pepite-labs/pepite --out <work>\release-$v-signed\notes.md --signed
+# after the VM checks (T15 / U1, Smart App Control audit) and the owner's proofreading of notes.md:
+$assets = @("Pepite-$v-installation.exe", 'SHA256SUMS.txt', 'BUILD-INFO.txt', 'signatures.txt', 'files-signed.sha256',
+            'files.sha256', 'authenticode.txt', "symbols-$v.zip", 'LISEZ-MOI.txt', 'DEPLOIEMENT.txt',
+            'exemple-etablissement.json', (Get-ChildItem <work>\release-$v-signed\espeak-ng-*.tar.gz).Name) |
+          ForEach-Object { Join-Path <work>\release-$v-signed $_ }
+gh release upload "v$v" --repo pepite-labs/pepite --clobber @assets
+gh release edit "v$v" --repo pepite-labs/pepite --notes-file <work>\release-$v-signed\notes.md
+```
+
+- `--clobber` replaces the CI's `SHA256SUMS.txt` (it listed the unsigned installer), `BUILD-INFO.txt` and
+  `signatures.txt`; `files.sha256`, `authenticode.txt`, the symbols, LISEZ-MOI, DEPLOIEMENT, the example and the
+  espeak-ng sources are byte-identical to the CI's (`-Sign` checks them against the CI's `SHA256SUMS.txt`), so the
+  attestations of the draft's `files.sha256`, `authenticode.txt` and symbols stay valid. Upload while the release is a
+  **draft** (immutable releases); the owner publishes it.
+- The artifacts expire after 14 days: sign within that time, else re-run the workflow (a new run, new artifacts and
+  attestations of the same bytes).
+- `release_notes.py --signed` wants the signed package's `SHA256SUMS.txt` (it must list `files.sha256`,
+  `files-signed.sha256` and `authenticode.txt`) and its `BUILD-INFO.txt` (next to it, or `--build-info`) with the
+  « attestation … verified » line. The notes tell users how to check the Windows signature
+  (Propriétés › Signatures numériques, « le nom du développeur », « Éditeur inconnu » = do not run it) and, for experts,
+  `gh attestation verify files.sha256` / `authenticode.txt` and `authenticode_digest.py --check authenticode.txt
+  <dossier d'installation> --allow-extra unins000.exe` (the uninstaller is the only PE file of an installation folder
+  that the stage lacks). The LISEZ-MOI of a signed release carries the same attestation text
+  (`installer\notes\attestation-signee.txt`, also in the online help of a listed version).
+- **Rehearsal (no tag):** « Run workflow » on a branch with `installer` and `signed_release` ticked (on a tag,
+  `signed_release` is refused unless the version is listed), download both artifacts of that
+  run, then `-Sign … -NoAttestationCheck` (there is no release job, so no attestation): not a release.
+
+### Release checklist of a signed release (plan certum-signing iteration 6)
+
+Every release from 0.11.4 is signed. Owner ≈ 10 minutes (five moments, marked **owner**); the rest is done by agents
+(≈ 1–1.5 h), one step at a time, the owner's answers asked one at a time.
+
+1. **Release preparation commit** (agent, reviewed like any change), on `main`:
+   - `src\Directory.Build.props`: `<Version>` = the new version (the only version source: app, tools, `app.yml`,
+     `pages.yml`, `build_help_site.py` read it there);
+   - `installer\notes\signed-releases.txt`: add the version on its own line (the tag's CI build then runs with
+     `-SignedRelease`; the online help renders that version's LISEZ-MOI with the signed wording);
+   - `installer\notes\<v>.txt` (release notes body), the usual version strings (`README.md`, this file's examples,
+     `build_installer.ps1` / `release_notes.py` examples, `Test-PepiteInstall.ps1`, `site\beta\contact.js`), the
+     testers page `site\beta\index.html` (version, date, links; the SHA-256 left as the « À REMPLIR APRÈS LA CI »
+     comment) and the Nouveautés pages (one card per feature + « petites améliorations », exact date); the owner
+     proofreads the French texts (**owner**, part of the 10 minutes);
+   - first signed release only (0.11.4): `README.md` drops « non signée »; the « 0.11.4 » of « Depuis la version
+     0.11.4 » / « avant la 0.11.4 » in the testers page, the help, `DEPLOIEMENT.txt` and THIRD-PARTY-NOTICES stays
+     (the first signed version), and the Smart App Control sentences are adjusted to the VM result of iteration 7.
+2. **Tag and CI** (agent pushes the tag after the export gate, owner pre-approval): `app.yml` builds the stage with
+   `-SignedRelease`; the owner approves the `release` environment (**owner**); the draft holds every asset but the
+   installer, body « En préparation — ne pas publier ».
+3. **A8 local rebuild** (agent, § 2 « Comparing a CI build with a local rebuild »), **with `-SignedRelease`**: the
+   CI's `files.sha256` lists the signed-wording `LISEZ-MOI.txt`, so a rebuild without the switch differs by that file.
+   Same expected differences as before (the VC++ runtime files, the two PDB-path DLLs).
+4. **Sign** (agent prepares, **owner** opens the SimplySign Desktop session and types its code; ≈ 2 minutes):
+   « After the CI draft » above — `gh run download` of `stage-<v>` and `installer-<v>`, `build_installer.ps1 -Sign
+   -FromStage -ReferenceDir -CiRunUrl` (checks the attestations, signs the 10 files, the uninstaller and the installer,
+   `signatures.txt`, `SHA256SUMS.txt`), then `release_notes.py --signed`. Check the ledger total it prints
+   (« Signatures ce mois »; a release costs ≈ 15).
+5. **VM** (agent): T15 and U1 on the signed installer (installed tree = `files-signed.sha256`), the signature of the
+   installer and of `Pepite.exe` (Propriétés › Signatures numériques), Smart App Control (iteration 7 procedure).
+6. **Upload and publish**: `gh release upload --clobber` + `gh release edit --notes-file` (agent), the owner reads
+   `notes.md` and publishes the draft (**owner**). Then, as in § 2c: the `pages.yml` run of the tag is approved only
+   after publishing, or rejected (**owner**); the testers-page SHA-256 commit on `main`; a « Run workflow » of
+   `pages.yml` with `help: release` (owner approves `github-pages`). The release guard of `build_help_site.py` (§ 2c)
+   fails any Pages run while the release is still a draft.
+
 ## 2c. Online help on GitHub Pages (plan 13, A10)
 
 `.github/workflows/pages.yml` publishes <https://pepite-labs.github.io/pepite/>: one folder per **minor** version
 (`0.10/aide/…`; a patch release replaces its minor's folder); `/` is the home page presenting Pépite (`site/index.html`,
 since 2026-12-03; before, `/` redirected to the latest help). Triggers: « Run workflow » on
-`main` (input `minor`, default `0.11`, must be the csproj's minor: the site can go live right after the first public
-push) and every `v<x.y.z>` tag; environment `github-pages` (owner approval). The other minor folders are rebuilt from the
+`main` (input `minor`, default `0.11`, must be the minor of `src\Directory.Build.props`: the site can go live right
+after the first public push) and every `v<x.y.z>` tag; environment `github-pages` (owner approval). The other minor folders are rebuilt from the
 latest published release tag of each minor (a Pages deployment replaces the whole site).
 
 Where the **current** minor's help comes from (dispatch input `help`, since 2026-11-27):
@@ -670,6 +880,15 @@ shows the interim sentence and a download link that works only once the release 
 `github-pages` deployment after publishing (or reject it before dispatching the run that puts the hash in). Since
 2026-12-03 a tag run whose release is not published yet (still a draft) fails at once with that advice: `/versions/`
 lists only published releases.
+
+**Release guard (plan certum-signing, 2026-12-06).** With `--pages` and `--releases`, `build_help_site.py` also
+refuses the site's own pages when they were written for a release that is not published yet: the testers page must
+name only `Pepite-<latest>-installation.exe` (latest = the newest published release), a page carrying the
+`<!-- signed-wording -->` comment (the signed-release texts of `site/beta/` and `site/nouveautes/`) needs `<latest>` in
+`installer/notes/signed-releases.txt`, and no `id="v<x>-<y>-<z>"` section of `site/nouveautes/` may be newer than
+`<latest>`. So a « Run workflow » of `pages.yml` on `main` **fails on purpose** from the moment `main` holds texts for
+the next release (since 2026-12-06: the signed wording written for 0.11.4) until that release is published; the
+tag's run, approved after publishing, passes. Remove the marker only from a page that no longer has signed wording.
 
 **`/versions/` — « Toutes les versions » (owner 2026-12-03), generated, never edited by hand.** The workflow fetches,
 read-only with `gh`, each published app release `v<x.y.z>` of the tag list (`gh release view <tag> --json

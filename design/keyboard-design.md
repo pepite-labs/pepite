@@ -1079,7 +1079,7 @@ The first version's `words.listenFirst` (one box for keys and clicks) was never 
 - **À propos** (`AboutWindow`, one instance, activating, NoResize): logo, « Pépite — prédiction de mots », « © 2026 Les
   auteurs de Pépite », « Site : https://github.com/pepite-labs/pepite » (`Strings.SiteUrl`, one
   constant; D18: no personal name or e-mail), version from
-  `AssemblyInformationalVersion` (csproj `<Version>0.2.0</Version>`), tagline, the ARASAAC attribution (pack
+  `AssemblyInformationalVersion` (`<Version>` of `src/Directory.Build.props`), tagline, the ARASAAC attribution (pack
   meta `attribution_fr`, else the same verbatim constant), links arasaac.org + CC BY-NC-SA 4.0, pack date
   (« Pictogrammes redimensionnés ; pack généré le … ») or « Images : désactivées (pack absent / option
   --no-pictures) », Lexique 3.83 credit + link. Links open the user's browser through the shell

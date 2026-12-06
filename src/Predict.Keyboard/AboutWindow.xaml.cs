@@ -120,7 +120,8 @@ public partial class AboutWindow : Window
         catch (Exception) { return null; }
     }
 
-    /// <summary>AssemblyInformationalVersion (csproj &lt;Version&gt;), without a "+commit" suffix.</summary>
+    /// <summary>AssemblyInformationalVersion (&lt;Version&gt; of src\Directory.Build.props), without a "+commit" suffix
+    /// (no longer added since IncludeSourceRevisionInInformationalVersion=false; stripping it stays harmless).</summary>
     public static string Version
     {
         get

@@ -54,8 +54,35 @@ class ReleaseNotesTest(unittest.TestCase):
                      "UNE AIDE INTÉGRÉE"):
             self.assertIn(part, text)
         self.assertIsNone(rn.PLACEHOLDER.search(text))
+        self.assertNotIn("files-signed.sha256", text)
+        self.assertNotIn("Signatures numériques", text)
+
+    def signed_sums(self, attestation="verified (gh attestation verify, o/r, app.yml, refs/tags/v0.10.1)"):
+        with open(self.sums, "a", encoding="utf-8", newline="\n") as f:      # the signed package's SHA256SUMS.txt
+            for i, name in enumerate(("files.sha256", "files-signed.sha256", "authenticode.txt")):
+                f.write("%s *%s\n" % (str(i + 3) * 64, name))
+        with open(os.path.join(self.tmp, "BUILD-INFO.txt"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("Pepite 0.10.1\nattestation of files.sha256 and authenticode.txt: %s\n" % attestation)
+
+    def test_signed_notes_refuse_a_rehearsal_package(self):
+        self.signed_sums("NOT checked (rehearsal: not a release)")
+        rc, text = self.run_main("--signed")
+        self.assertEqual(rc, 1)
+        self.assertIn("rehearsal", text)
+        self.signed_sums()                                            # BUILD-INFO.txt rewritten: verified
+        self.assertEqual(self.run_main("--signed")[0], 0)
+        with open(os.path.join(self.tmp, "BUILD-INFO.txt"), "a", encoding="utf-8") as f:
+            f.write("signed: ... (TEST CERTIFICATE: not a release)\n")
+        self.assertEqual(self.run_main("--signed")[0], 1)
+        other = os.path.join(self.tmp, "other-info.txt")             # --build-info: no attestation line at all
+        with open(other, "w", encoding="utf-8") as f:
+            f.write("Pepite 0.10.1\n")
+        rc, text = self.run_main("--signed", "--build-info", other)
+        self.assertEqual(rc, 1)
+        self.assertIn("verified", text)
 
     def test_signed_notes_drop_the_unsigned_wording(self):
+        self.signed_sums()
         notes = os.path.join(self.tmp, "notes.txt")             # the 0.10.1 notes themselves say « non signée »
         with open(notes, "w", encoding="utf-8") as f:
             f.write("NOUVEAU DANS LA 0.10.2 : LA SIGNATURE\n")
@@ -64,6 +91,30 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertNotIn("non signée", text)
         self.assertNotIn("Smart App Control", text)
         self.assertIn(EXE_SHA, text)
+
+    def test_signed_notes_check_the_signature_and_the_attested_lists(self):
+        self.signed_sums()
+        rc, text = self.run_main("--signed")
+        self.assertEqual(rc, 0, text)
+        for part in ("Signatures numériques", "au nom du développeur de Pépite", "Éditeur inconnu",
+                     "ne lancez pas le fichier", "assemblé et signé sur le poste du mainteneur à partir de ces fichiers",
+                     "gh attestation verify files.sha256 --repo o/r "
+                     "--signer-workflow o/r/.github/workflows/app.yml --source-ref refs/tags/v0.10.1",
+                     "gh attestation verify authenticode.txt --repo o/r "
+                     "--signer-workflow o/r/.github/workflows/app.yml --source-ref refs/tags/v0.10.1",
+                     "python authenticode_digest.py --check authenticode.txt \"<dossier d'installation>\" "
+                     "--allow-extra unins000.exe", "dossier d'installation par défaut",
+                     "désinstallez puis réinstallez Pépite", "chaque programme de Pépite installé", "files-signed.sha256", "%s  Pepite-0.10.1-installation.exe" % EXE_SHA,
+                     "GPL-3.0-or-later", SRC):
+            self.assertIn(part, text)
+        # the installer itself is never presented as attested (it is built and signed on the maintainer's PC)
+        self.assertNotIn("gh attestation verify Pepite-0.10.1-installation.exe", text)
+        self.assertIsNone(rn.PLACEHOLDER.search(text))
+
+    def test_signed_notes_need_the_signed_package_sums(self):
+        rc, text = self.run_main("--signed")                      # the CI's SHA256SUMS.txt: no files-signed.sha256
+        self.assertEqual(rc, 1)
+        self.assertIn("files-signed.sha256", text)
 
     def test_missing_installer_or_source_offer_is_refused(self):
         with open(self.sums, "w", encoding="utf-8") as f:

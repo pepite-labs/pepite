@@ -3,7 +3,8 @@
 ; Built by build_installer.ps1, which passes the defines below; do not compile it by hand without them:
 ;   /DVersion=0.11.3 /DStageDir=<stage> /DOutDir=<release> /DTouchDate=YYYY-MM-DD /DTouchTime=HH:MM:SS
 ;   [/DPrivate]  (private test build: « -test » suffix, keeps any "public": false voice pack, D28)
-;   [/DSIGN]     (code signing, prepared, off: Q4 — SignPath later)
+;   [/DSIGN]     (code signing, plan certum-signing: only build_installer.ps1 -Sign, which also defines the « pepite »
+;                Sign Tool = installer\sign_local.ps1 -One $f)
 ; No network: no download of any kind; the URLs below are only shown as text.
 
 #if VER < EncodeVer(7, 1, 1)
@@ -93,9 +94,13 @@ TouchTime={#TouchTime}
 SetupLogging=yes
 InfoBeforeFile=avant-installation.txt
 #ifdef SIGN
-; prepared for the public release (Q4): define the « pepite » sign tool in the compiler (ISCC /Spepite=…)
+; plan certum-signing: the « pepite » Sign Tool is defined on the command line by build_installer.ps1 -Sign
+; (ISCC /Spepite=… installer\sign_local.ps1 -One $f). It signs Setup, the uninstaller and Setup's temporary
+; self-copies (SignedUninstaller). One retry only: sign_local.ps1 already retries each timestamp server, and every
+; call counts in the monthly signature quota.
 SignTool=pepite
 SignedUninstaller=yes
+SignToolRetryCount=1
 #endif
 
 [Languages]

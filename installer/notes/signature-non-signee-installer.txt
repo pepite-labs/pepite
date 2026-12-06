@@ -1,0 +1,16 @@
+  3. Si Windows affiche « Windows a protégé votre ordinateur » :
+     cliquez sur « Informations complémentaires », puis sur
+     « Exécuter quand même ». (Cette version de test n'est pas encore
+     signée : Windows ne connaît pas encore son auteur.) Si Windows
+     bloque le fichier sans proposer « Exécuter quand même », c'est
+     le « Contrôle intelligent des applications », un autre réglage
+     que SmartScreen (Sécurité Windows -> Contrôle des applications
+     et du navigateur -> Paramètres du Contrôle intelligent des
+     applications). « Évaluation » ou « Désactivé » : Pépite
+     s'installe (s'il passe ensuite à « Activé », voir la suite).
+     « Activé » : attendez la version signée, ou désactivez-le pour
+     essayer cette version ; s'il est réactivé ensuite, Pépite est de
+     nouveau bloqué jusqu'à la version signée. Sur un Windows 11 à
+     jour, il peut être réactivé ; sur un Windows 11 qui n'a pas les
+     mises à jour de 2026, le réglage ne peut plus être réactivé sans
+     réinstaller Windows.

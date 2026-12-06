@@ -11,14 +11,10 @@
     <AssemblyName>Pepite</AssemblyName>
     <RootNamespace>Predict.Keyboard</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
-    <Version>0.11.3</Version>
-    <Product>Pépite</Product>
+    <!-- Version, Product, Company and Copyright: src\Directory.Build.props (one value for every project) -->
     <!-- FileDescription: the name Windows shows in Task Manager and on notifications -->
     <AssemblyTitle>Pépite</AssemblyTitle>
     <Description>Pépite — prédiction de mots</Description>
-    <Company>Les auteurs de Pépite</Company>
-    <!-- D18: no personal name; a code-signing certificate will still show its holder as the publisher -->
-    <Copyright>© 2026 Les auteurs de Pépite</Copyright>
     <!-- plan 12: French only (D14) — no satellite resource folders (de, es, ja, …) in the publish / the installer -->
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
     <!-- one place for the System.Speech version: the PackageReference and the path of its licence files -->

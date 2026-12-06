@@ -1,0 +1,37 @@
+PÉPITE EST MAINTENANT SIGNÉ
+  - La 0.11.4 est la première version signée de Pépite : le
+    programme d'installation et les programmes de Pépite portent la
+    signature numérique de son développeur. Windows affiche donc son
+    nom comme « éditeur », au lieu de « Éditeur inconnu ».
+  - Le « Contrôle intelligent des applications » de Windows 11 ne
+    bloque plus l'installation : tu peux le garder activé.
+  - Au début, SmartScreen peut encore afficher « Windows a protégé
+    votre ordinateur » : la signature est toute neuve. Vérifie que
+    l'éditeur est bien le nom du développeur de Pépite, puis clique
+    sur « Exécuter quand même ». Si Windows affiche « Éditeur
+    inconnu », n'ouvre pas le fichier.
+  - Rien d'autre ne change : Pépite propose, écrit et lit les mots
+    exactement comme la 0.11.3. Si tu passes directement de la
+    0.10.2 à la 0.11.4, lis aussi les notes de la 0.11.0 :
+    https://github.com/pepite-labs/pepite/releases/tag/v0.11.0
+    et, pour les adultes, les pages des nouveautés :
+    https://pepite-labs.github.io/pepite/nouveautes/
+
+À TESTER (merci de noter ce qui ne va pas)
+  T1. Avant d'installer : clic droit sur le fichier -> « Propriétés »
+      -> « Signatures numériques ». Y a-t-il une signature au nom du
+      développeur de Pépite ? « Détails » dit-il « Cette signature
+      numérique est correcte » ?
+  T2. Au lancement : Windows affiche-t-il « Windows a protégé votre
+      ordinateur » ? Si oui, quel éditeur indique-t-il après
+      « Informations complémentaires » ? (Une capture d'écran aide.)
+  T3. Si le « Contrôle intelligent des applications » est « Activé »
+      sur ton ordinateur (Sécurité Windows -> Contrôle des
+      applications et du navigateur -> Paramètres du Contrôle
+      intelligent des applications) : l'installation va-t-elle
+      jusqu'au bout ? Pépite démarre-t-il, propose-t-il des mots, et
+      la voix lit-elle les mots ?
+  T4. Installe la 0.11.4 par-dessus la 0.11.3 : l'installation dit-
+      elle « Pépite 0.11.3 est déjà installé : il sera mis à jour en
+      0.11.4 » ? Les réglages, les profils et les mots des élèves
+      sont-ils gardés ?

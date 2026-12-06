@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Les petites améliorations de Pépite 0.11 : l'installation sur les PC à processeur ARM (0.11.3), les mots qui se prononcent pareil (0.11.2), les Réglages qui défilent sur tous les écrans (0.11.1), mots collés, le « ne » oublié, Saint-Nicolas, mots jamais proposés, mise à jour plus simple, et des corrections.">
+<meta name="description" content="Les petites améliorations de Pépite 0.11 : Pépite signé (0.11.4), l'installation sur les PC à processeur ARM (0.11.3), les mots qui se prononcent pareil (0.11.2), les Réglages qui défilent sur tous les écrans (0.11.1), mots collés, le « ne » oublié, Saint-Nicolas, mots jamais proposés, mise à jour plus simple, et des corrections.">
 <title>Pépite — petites améliorations de la 0.11</title>
 <link rel="stylesheet" href="{LATEST}/aide/style.css">
 <link rel="stylesheet" href="../nouveautes.css">
 <script src="{LATEST}/aide/prefs.js" defer></script>
 </head>
 <body>
+<!-- signed-wording -->
 <!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), en ligne avec la version 0.11.0,
-     complétée pour la 0.11.1, la 0.11.2 et la 0.11.3. LATEST entre accolades = le dossier de la dernière version de l'aide. Les images sont de
+     complétée pour la 0.11.1, la 0.11.2, la 0.11.3 et la 0.11.4. LATEST entre accolades = le dossier de la dernière version de l'aide. Les images sont de
      vraies captures de Pépite 0.11.0 (installation publiée), sans données d'élève ; dans la capture de l'installation,
      le nom du compte Windows est flouté. La capture des Réglages (reglages-defilement.png) vient de la correction 0.11.1,
      dans la machine de test, sur un écran 1366 × 768. Les parties 0.11.2 (les mots qui se prononcent pareil) et 0.11.3
-     (PC à processeur ARM) n'ont pas de capture. Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans les captures (Sergio Palao, ARASAAC,
+     (PC à processeur ARM) n'ont pas de capture, ni la partie 0.11.4 (signature). Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans les captures (Sergio Palao, ARASAAC,
      Gouvernement d'Aragon, CC BY-NC-SA 4.0) ; le dessin de saint Nicolas est un dessin original de Pépite (CC0 1.0).
      Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
 <!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
@@ -33,6 +34,7 @@
 </header>
 <nav class="menu" aria-label="Parties de la page">
   <ul>
+      <li><a href="#v0-11-4">Version 0.11.4</a></li>
       <li><a href="#v0-11-3">Version 0.11.3</a></li>
       <li><a href="#v0-11-2">Version 0.11.2</a></li>
       <li><a href="#v0-11-1">Version 0.11.1</a></li>
@@ -49,8 +51,26 @@
 </nav>
 <main id="contenu">
 <h1>Les petites améliorations de la 0.11</h1>
-<p class="chapeau">À côté des grandes nouveautés, Pépite 0.11.0 apporte une série d'améliorations plus discrètes, mais utiles tous les jours en classe. Chacune en quelques lignes, avec un exemple. La version 0.11.1 corrige ensuite deux défauts de la 0.11.0, la 0.11.2 ajoute les mots qui se prononcent pareil, et la 0.11.3 permet d'installer Pépite sur les PC à processeur ARM.</p>
-<p class="petit">Page publiée le <time datetime="2026-11-28">28 novembre 2026</time>, complétée le même jour pour la version 0.11.1, le <time datetime="2026-11-29">29 novembre 2026</time> pour la version 0.11.2, puis le <time datetime="2026-12-03">3 décembre 2026</time> pour la version 0.11.3. Pépite 0.11 est une version de test (bêta)&#8239;: dites-nous ce qui ne va pas.</p>
+<p class="chapeau">À côté des grandes nouveautés, Pépite 0.11.0 apporte une série d'améliorations plus discrètes, mais utiles tous les jours en classe. Chacune en quelques lignes, avec un exemple. La version 0.11.1 corrige ensuite deux défauts de la 0.11.0, la 0.11.2 ajoute les mots qui se prononcent pareil, la 0.11.3 permet d'installer Pépite sur les PC à processeur ARM, et la 0.11.4 est la première version signée.</p>
+<p class="petit">Page publiée le <time datetime="2026-11-28">28 novembre 2026</time>, complétée le même jour pour la version 0.11.1, le <time datetime="2026-11-29">29 novembre 2026</time> pour la version 0.11.2, le <time datetime="2026-12-03">3 décembre 2026</time> pour la version 0.11.3, puis en <time datetime="2026-12">décembre 2026</time> pour la version 0.11.4. Pépite 0.11 est une version de test (bêta)&#8239;: dites-nous ce qui ne va pas.</p>
+
+<!-- 0.11.4 (plan certum-signing) : écrit avant la publication. À LA PUBLICATION : date exacte dans le titre
+     « Version 0.11.4 (…) » et dans la ligne « Page publiée le … » ci-dessus. Ne pas déployer le site avant la
+     publication de la 0.11.4. Le point « Contrôle intelligent des applications » est le résultat attendu (essai de
+     l'itération 7) : à ajuster si besoin. -->
+<h2 id="v0-11-4">Version 0.11.4 (décembre 2026)</h2>
+<p>Rien ne change dans l'utilisation&#8239;: Pépite propose, écrit et lit les mots exactement comme la 0.11.3. Ce qui change, c'est l'installation&#8239;: Pépite est maintenant signé. C'est toujours une version de test (bêta).</p>
+
+<h3 id="signature">Pépite est maintenant signé</h3>
+<p>Une signature numérique, c'est un peu comme un cachet sur une enveloppe&#8239;: elle dit qui a fait le programme, et elle montre que personne ne l'a modifié depuis. À partir de la 0.11.4, le programme d'installation et les programmes de Pépite sont signés par le développeur de Pépite, avec un certificat délivré aux auteurs de logiciels libres.</p>
+<p>Ce que cela change pour vous&#8239;:</p>
+<ul>
+  <li><b>Windows affiche le nom du développeur de Pépite</b> comme «&#8239;éditeur&#8239;», au lieu de «&#8239;Éditeur inconnu&#8239;». Si un fichier qui se présente comme Pépite affiche «&#8239;Éditeur inconnu&#8239;», ne l'ouvrez pas&#8239;: téléchargez-le à nouveau depuis <a href="../../beta/index.html">la page des testeurs</a>.</li>
+  <li><b>Le «&#8239;Contrôle intelligent des applications&#8239;» ne bloque plus Pépite.</b> Ce réglage de Windows 11 ne laisse démarrer que les programmes signés ou connus. Vous pouvez le garder activé.</li>
+  <li><b>Au début, SmartScreen peut encore prévenir</b> (<q>Windows a protégé votre ordinateur</q>)&#8239;: la signature est toute neuve, et Windows apprend à la connaître au fil des téléchargements. Vérifiez l'éditeur, puis cliquez sur «&#8239;Exécuter quand même&#8239;» (voir <a href="../../beta/index.html#lancement">les étapes</a>).</li>
+  <li><b>À l'école</b>, le service informatique peut autoriser Pépite par sa signature, avec une règle App Control for Business (les précautions, et le cas d'AppLocker, sont dans le fichier DEPLOIEMENT.txt, installé avec Pépite).</li>
+</ul>
+<p>Pour passer à la 0.11.4, installez-la simplement par-dessus l'ancienne version&#8239;: les réglages et les profils sont gardés. Si vous aviez désactivé le Contrôle intelligent des applications pour essayer une version précédente, <a href="../../beta/index.html#controle-intelligent">la page des testeurs</a> explique comment le réactiver.</p>
 
 <h2 id="v0-11-3">Version 0.11.3 (3 décembre 2026)</h2>
 <p>Une version de correction&#8239;: rien d'autre ne change, toutes les nouveautés de la 0.11.0, de la 0.11.1 et de la 0.11.2 sont là. C'est toujours une version de test (bêta).</p>
@@ -61,7 +81,7 @@
 <p>À savoir&#8239;: <b>c'est essayé avec succès sur un PC Windows 11 à processeur ARM.</b> Si vous voyez un souci sur un tel ordinateur, dites-le-nous (voir <a href="../../beta/index.html#contact">Contact</a> sur la page des testeurs). Windows 10 reste non pris en charge.</p>
 
 <h3 id="controle-intelligent">Si Windows bloque l'installation sans proposer «&#8239;Exécuter quand même&#8239;»</h3>
-<p>Ce n'est pas nouveau dans Pépite, mais c'est maintenant expliqué. Sur certains ordinateurs, un réglage de Windows 11 appelé «&#8239;Contrôle intelligent des applications&#8239;» ne laisse démarrer que les programmes signés. Les versions de test de Pépite ne sont pas encore signées&#8239;: elles sont alors bloquées. Une version signée est en préparation. Comment voir ce réglage, et que faire&#8239;: <a href="../../beta/index.html#controle-intelligent">le «&#8239;Contrôle intelligent des applications&#8239;»</a> sur la page des testeurs.</p>
+<p>Ce n'est pas nouveau dans Pépite, mais c'est maintenant expliqué. Sur certains ordinateurs, un réglage de Windows 11 appelé «&#8239;Contrôle intelligent des applications&#8239;» ne laisse démarrer que les programmes signés. Les versions de test de Pépite jusqu'à la 0.11.3 ne sont pas signées&#8239;: elles sont alors bloquées. Depuis la 0.11.4, Pépite est signé (voir <a href="#signature">ci-dessus</a>). Comment voir ce réglage, et que faire&#8239;: <a href="../../beta/index.html#controle-intelligent">le «&#8239;Contrôle intelligent des applications&#8239;»</a> sur la page des testeurs.</p>
 
 <h2 id="v0-11-2">Version 0.11.2 (29 novembre 2026)</h2>
 <p>Une petite version&#8239;: elle ajoute une seule amélioration à la 0.11.1. Rien d'autre ne change.</p>

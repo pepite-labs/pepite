@@ -30,6 +30,10 @@ ONNX Runtime 1.31.1 (NuGet Microsoft.ML.OnnxRuntime) — MIT
 NAudio 2.2.1 (NuGet NAudio.Core, NAudio.Wasapi) — MIT
   Copyright 2020 Mark Heath. https://github.com/naudio/NAudio
   Licence: licenses\naudio\license.txt.
+  Signed since 0.11.4 by the publisher of Pépite for Windows (Smart App Control), content unchanged (same
+  Authenticode digest as the file of the NuGet package, authenticode.txt of the release):
+  NAudio.Core.dll, NAudio.Wasapi.dll.
+  « Signés par l'éditeur de Pépite pour Windows (Contrôle intelligent des applications) ; contenu inchangé. »
 
 Microsoft Visual C++ 2015-2022 x64 runtime 14.51.36231 — Microsoft redistributable
   msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll, needed by onnxruntime.dll on a PC without the
@@ -330,10 +334,18 @@ Microsoft.Data.Sqlite 10.0.15 (NuGet Microsoft.Data.Sqlite, Microsoft.Data.Sqlit
 SQLitePCLRaw 2.1.13 (NuGet SQLitePCLRaw.bundle_e_sqlite3, .core, .provider.e_sqlite3, .lib.e_sqlite3) — Apache-2.0
   Copyright 2014-2024 SourceGear, LLC. https://github.com/ericsink/SQLitePCL.raw
   Licence text: licenses\apache-2.0\LICENSE.txt. No NOTICE file is distributed with these packages.
+  Signed since 0.11.4 by the publisher of Pépite for Windows (Smart App Control), content unchanged (same
+  Authenticode digest as the file of the NuGet package, authenticode.txt of the release):
+  SQLitePCLRaw.core.dll, SQLitePCLRaw.batteries_v2.dll, SQLitePCLRaw.provider.e_sqlite3.dll.
+  « Signés par l'éditeur de Pépite pour Windows (Contrôle intelligent des applications) ; contenu inchangé. »
 
 SQLite 3.53.3 (e_sqlite3.dll, from SQLitePCLRaw.lib.e_sqlite3 2.1.13; source id 2026-06-26 20:14:12 d4c0e51e) — public domain
   https://www.sqlite.org/copyright.html : « All of the code and documentation in SQLite has been dedicated to the public
   domain by the authors. »
+  Signed since 0.11.4 by the publisher of Pépite for Windows (Smart App Control), content unchanged (same
+  Authenticode digest as the file of the NuGet package, authenticode.txt of the release):
+  e_sqlite3.dll.
+  « Signés par l'éditeur de Pépite pour Windows (Contrôle intelligent des applications) ; contenu inchangé. »
 
 IAccessible2 IDL, LinuxA11y/IAccessible2 master@c9ae003d9c85eb707716928de97e055f5b77189c (2025-05-05) — BSD-3-Clause
   https://github.com/LinuxA11y/IAccessible2 (the repository has no tags). Copyright (c) 2007-2018 Linux Foundation,

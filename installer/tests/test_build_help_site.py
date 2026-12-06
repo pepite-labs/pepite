@@ -14,14 +14,19 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import build_help_site as bs  # noqa: E402
 import help_lint  # noqa: E402
-from test_build_versions_page import write_releases  # noqa: E402
+from test_build_versions_page import FAKE, write_releases  # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 AIDE = os.path.join(REPO, "aide")
 FONTS = {"Lexend": ["Lexend-Regular.ttf", "Lexend-SemiBold.ttf"], "Andika": ["Andika-Regular.ttf", "Andika-SemiBold.ttf"],
          "OpenDyslexic": ["OpenDyslexic-Regular.otf", "OpenDyslexic-Bold.otf"]}
 SOURCE_FILES = ("THIRD-PARTY-NOTICES.txt", "COPYING", "installer/DEPLOIEMENT.txt", "installer/LISEZ-MOI.txt.in",
-                "installer/notes/credit-pierre.txt", "installer/notes/attestation.txt", "src/Data.Build/voices.json",
+                "installer/notes/credit-pierre.txt", "installer/notes/attestation.txt",
+                "installer/notes/attestation-signee.txt", "installer/notes/signature-signee.txt",
+                "installer/notes/signature-signee-installer.txt", "installer/notes/signature-signee-avant.txt",
+                "installer/notes/signature-non-signee.txt",
+                "installer/notes/signature-non-signee-installer.txt", "installer/notes/signed-releases.txt",
+                "src/Data.Build/voices.json",
                 "src/Data.Build/data-release.lock.json")
 
 
@@ -40,7 +45,7 @@ class BuildHelpSiteTest(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def source_tree(self, name, version):
-        """A copy of the files the site reads from a source tree, with another csproj Version."""
+        """A copy of the files the site reads from a source tree, another Version in its csproj (as old tags)."""
         src = os.path.join(self.tmp, name)
         shutil.copytree(AIDE, os.path.join(src, "aide"), ignore=shutil.ignore_patterns("fonts"))
         for rel in SOURCE_FILES:
@@ -91,6 +96,7 @@ class BuildHelpSiteTest(unittest.TestCase):
         self.assertIn("/releases/tag/%s\r\n" % tag, self.read(out, self.minor, "LISEZ-MOI.txt"))   # the data link
         version = bs.app_version(REPO)                                     # the attestation check of a public build
         self.assertIn("--source-ref refs/tags/v%s\r\n" % version, self.read(out, self.minor, "LISEZ-MOI.txt"))
+        self.assertIn("NON SIGNÉE", self.read(out, "0.9", "LISEZ-MOI.txt"))   # not in signed-releases.txt: unsigned
         page = self.read(out, "0.9", "aide", "index.html")
         self.assertIn("Aide en ligne de Pépite 0.9 ", page)
         self.assertIn(help_lint.CSP, page)                                 # the CSP is untouched
@@ -99,13 +105,40 @@ class BuildHelpSiteTest(unittest.TestCase):
         self.assertIn(".en-ligne", self.read(out, self.minor, "aide", "style.css"))
         self.assertNotIn("en-ligne", self.read(out, self.minor, "aide", "aller", "reglages-voix.html"))   # stubs as they are
 
+    def published_site(self):
+        """The repository's site/ as on the day its next release is published: the releases folder ends with the
+        version the testers page names (or the newest Nouveautés section, when later), listed as signed."""
+        tree = os.path.join(self.tmp, "tree")
+        pages = os.path.join(tree, "site")
+        shutil.copytree(os.path.join(REPO, "site"), pages)
+        with open(os.path.join(pages, "beta", "index.html"), encoding="utf-8") as h:
+            beta = h.read()
+        named = sorted(set(bs.INSTALLER_NAME.findall(beta)))
+        self.assertEqual(len(named), 1, named)
+        keys = [tuple(int(x) for x in named[0].split("."))]
+        for d, _, fs in os.walk(os.path.join(pages, "nouveautes")):
+            for f in fs:
+                if f.endswith(".html"):
+                    with open(os.path.join(d, f), encoding="utf-8") as h:
+                        keys += [tuple(int(x) for x in m.groups()) for m in bs.VERSION_ID.finditer(h.read())]
+        version = ".".join(str(x) for x in max(keys))
+        if version != named[0]:
+            with open(os.path.join(pages, "beta", "index.html"), "w", encoding="utf-8", newline="\n") as h:
+                h.write(beta.replace("Pepite-%s-installation.exe" % named[0], "Pepite-%s-installation.exe" % version))
+        os.makedirs(os.path.join(tree, "installer", "notes"))
+        with open(os.path.join(tree, "installer", "notes", "signed-releases.txt"), "w", encoding="utf-8") as h:
+            h.write(version + "\n")
+        fake = dict(FAKE)
+        fake[version] = ("2026-12-20T10:00:00Z", "d" * 64)
+        return pages, write_releases(os.path.join(self.tmp, "rel"), fake)
+
     def test_pages_beta_copied_rendered_and_checked(self):
         out = os.path.join(self.tmp, "site")
         old = self.source_tree("old", "0.9.3")
-        rel = write_releases(os.path.join(self.tmp, "rel"))
+        pages, rel = self.published_site()
         rc, text = self.run_main("--out", out, "--fonts", self.fonts, "--latest", self.minor,
                                  "--version", "0.9=" + old, "--version", "%s=%s" % (self.minor, REPO),
-                                 "--pages", os.path.join(REPO, "site"), "--releases", rel)
+                                 "--pages", pages, "--releases", rel)
         self.assertEqual(rc, 0, text)
         versions = self.read(out, "versions", "index.html")                 # generated, checked, in the sitemap
         self.assertIn("Toutes les versions de Pépite", versions)
@@ -195,6 +228,86 @@ class BuildHelpSiteTest(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("sitemap.xml would replace a file of the help site", text)
 
+    def write_guard_pages(self, beta_version, nouveautes_id, marker=True):
+        pages = os.path.join(self.tmp, "g", "site")
+        os.makedirs(os.path.join(pages, "beta"), exist_ok=True)
+        os.makedirs(os.path.join(pages, "nouveautes"), exist_ok=True)
+        with open(os.path.join(pages, "beta", "index.html"), "w", encoding="utf-8") as h:
+            h.write("<body>\n%s<a href=\"x/Pepite-%s-installation.exe\">t</a></body>"
+                    % (bs.SIGNED_MARKER + "\n" if marker else "", beta_version))
+        with open(os.path.join(pages, "nouveautes", "index.html"), "w", encoding="utf-8") as h:
+            h.write('<h2 id="%s">x</h2><h2 id="v0-11-3">y</h2><p id="v0-x">z</p>' % nouveautes_id)
+        return pages
+
+    def test_release_guard(self):
+        signed = os.path.join(self.tmp, "signed-releases.txt")
+        rel = write_releases(os.path.join(self.tmp, "rel"))                      # latest published: 0.11.3
+        # main before 0.11.4 is out: signed wording and a 0.11.4 section are refused
+        pages = self.write_guard_pages("0.11.3", "v0-11-4")
+        problems = bs.release_guard(pages, rel, signed)                          # no signed-releases.txt: none listed
+        self.assertEqual(len(problems), 2, problems)
+        self.assertTrue([p for p in problems if "beta/index.html has signed-release wording" in p and "0.11.3" in p])
+        self.assertTrue([p for p in problems if "nouveautes/index.html has a section for 0.11.4" in p])
+        # the testers page already names the next installer
+        pages = self.write_guard_pages("0.11.4", "v0-11-3", marker=False)
+        problems = bs.release_guard(pages, rel, signed)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn("names the installer of 0.11.4, the latest published release is 0.11.3", problems[0])
+        # no marker, nothing newer: clean even without a signed list
+        self.assertEqual(bs.release_guard(self.write_guard_pages("0.11.3", "v0-11-2", marker=False), rel, signed), [])
+        # 0.11.4 published and listed as signed: clean
+        fake = dict(FAKE)
+        fake["0.11.4"] = ("2026-12-20T10:00:00Z", "d" * 64)
+        rel = write_releases(os.path.join(self.tmp, "rel"), fake)
+        with open(signed, "w", encoding="utf-8") as h:
+            h.write("# comment\n0.11.4\n")
+        self.assertEqual(bs.release_guard(self.write_guard_pages("0.11.4", "v0-11-4"), rel, signed), [])
+        with open(signed, "w", encoding="utf-8") as h:
+            h.write("# 0.11.4\n")                                                 # a comment is not a listing
+        self.assertEqual(len(bs.release_guard(self.write_guard_pages("0.11.4", "v0-11-4"), rel, signed)), 1)
+
+    def test_release_guard_in_build(self):
+        """A Pages build of the repository's site/ with releases that stop before the version it was written for
+        fails (as a Pages run of main does until that release is published); the published fixture passes."""
+        pages, rel = self.published_site()
+        newest = max((f[:-len(".json")] for f in os.listdir(rel) if f.endswith(".json")),
+                     key=lambda t: tuple(int(x) for x in t[1:].split(".")))
+        for suffix in (".json", ".SHA256SUMS.txt"):                              # not published yet
+            os.remove(os.path.join(rel, newest + suffix))
+        out = os.path.join(self.tmp, "site")
+        rc, text = self.run_main("--out", out, "--fonts", self.fonts, "--latest", self.minor,
+                                 "--version", "%s=%s" % (self.minor, REPO), "--pages", pages, "--releases", rel)
+        self.assertEqual(rc, 1, text)
+        self.assertIn("release guard:", text)
+
+    def test_signed_wording_only_for_listed_versions(self):
+        src = self.source_tree("signed", "0.9.4")
+        marker = os.path.join(src, "installer", "notes", "signed-releases.txt")
+        self.assertFalse(bs.signed_release(src, "0.9.4"))
+        unsigned = bs.lisez_moi(src)
+        self.assertIn("PRÉVERSION NON SIGNÉE", unsigned)
+        self.assertNotIn("{SIGNATURE", unsigned)
+        with open(marker, "a", encoding="utf-8") as h:
+            h.write("0.9.3\n# 0.9.4\n")
+        self.assertFalse(bs.signed_release(src, "0.9.4"))                 # a comment is not a listing
+        with open(marker, "a", encoding="utf-8") as h:
+            h.write(" 0.9.4 \n")
+        signed = bs.lisez_moi(src)
+        self.assertIn("VERSION DE TEST SIGNÉE", signed)
+        self.assertNotIn("NON SIGNÉE", signed)
+        # the attestation of a signed release covers the CI's lists, never the installer signed on the maintainer's PC
+        self.assertIn("gh attestation verify Pepite-0.9.4-installation.exe", unsigned)
+        self.assertIn("gh attestation verify files.sha256", signed)
+        self.assertIn("gh attestation verify authenticode.txt", signed)
+        self.assertNotIn("gh attestation verify Pepite-", signed)
+        self.assertNotIn("{VERSION}", signed)
+        self.assertNotIn("{SIGNATURE", signed)
+        # the signature check (step 1) comes before the double-click (step 2), signed releases only
+        self.assertLess(signed.index("Signatures numériques"), signed.index("2. Double-cliquez"))
+        self.assertNotIn("Signatures numériques", unsigned)
+        os.remove(marker)
+        self.assertFalse(bs.signed_release(src, "0.9.4"))                 # no marker: unsigned
+
     def test_refusals(self):
         out = os.path.join(self.tmp, "site")
         self.assertEqual(self.run_main("--out", out, "--fonts", self.fonts, "--latest", "0.10", "--version", "0.10")[0], 2)
@@ -210,6 +323,24 @@ class BuildHelpSiteTest(unittest.TestCase):
                                  "--replace")
         self.assertEqual(rc, 1)
         self.assertIn("COPYING missing", text)
+
+    def test_app_version_props_first_then_csproj(self):
+        """src/Directory.Build.props since plan certum-signing; the keyboard csproj of older tags as a fallback."""
+        self.assertTrue(os.path.isfile(os.path.join(REPO, "src", "Directory.Build.props")))
+        self.assertRegex(bs.app_version(REPO), r"^\d+\.\d+\.\d+$")
+        src = self.source_tree("v", "0.10.7")                              # an old tag: csproj only
+        self.assertEqual(bs.app_version(src), "0.10.7")
+        props = os.path.join(src, "src", "Directory.Build.props")
+        with open(props, "w", encoding="utf-8") as h:                      # the props win over a stale csproj value
+            h.write("<Project><PropertyGroup><Product>P</Product><Version>0.11.4</Version></PropertyGroup></Project>")
+        self.assertEqual(bs.app_version(src), "0.11.4")
+        with open(props, "w", encoding="utf-8") as h:                      # props without a version: the csproj one
+            h.write("<Project><PropertyGroup><Product>P</Product></PropertyGroup></Project>")
+        self.assertEqual(bs.app_version(src), "0.10.7")
+        os.remove(os.path.join(src, "src", "Predict.Keyboard", "Predict.Keyboard.csproj"))
+        with self.assertRaises(bs.SiteError) as e:
+            bs.app_version(src)
+        self.assertIn("Directory.Build.props", str(e.exception))
 
     def test_bad_data_tag_refused(self):
         src = self.source_tree("t", "0.10.7")

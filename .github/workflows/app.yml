@@ -4,12 +4,19 @@
 #              Python suites (the required check)
 #   installer  a v<x.y.z> tag, or a manual run with "installer": the data release, the VC++ runtime, Inno Setup, then
 #              build_installer.ps1 -NoForbiddenList (the forbidden-term list never comes to GitHub: the owner's local
-#              rebuild from the tag runs the full lint before publishing); artifact kept 14 days: approve the
-#              "release" environment within 14 days, else re-run the workflow
+#              rebuild from the tag runs the full lint before publishing), with -SignedRelease when the version is listed
+#              in installer/notes/signed-releases.txt (plan certum-signing; a manual run may ask for it: a rehearsal);
+#              artifacts installer-<v> (the release folder) and stage-<v> (the unsigned stage the maintainer's PC signs),
+#              kept 14 days: approve the "release" environment within 14 days, else re-run the workflow
 #   smoke      silent install / check / uninstall of that installer on the disposable runner
-#   release    tags only, environment "release" (owner approval): SHA256SUMS check, build-provenance attestation,
+#   release    pushed tags only (never a manual run, even on a tag), environment "release" (owner approval):
+#              SHA256SUMS check, build-provenance attestation,
 #              French release notes, a DRAFT pre-release with every asset uploaded (immutable releases: published by
-#              the owner after his checks)
+#              the owner after his checks). A signed release (plan certum-signing): the attestation covers what CI
+#              built (files.sha256, authenticode.txt, the symbols), the draft gets every asset but the installer and a
+#              short « en préparation » body; the maintainer adds the signed installer, files-signed.sha256, the
+#              final SHA256SUMS.txt, BUILD-INFO.txt, signatures.txt and the notes (gh release upload --clobber, gh release edit;
+#              development/BUILD.md section 2d)
 # The .NET SDK is exactly the one global.json pins (rollForward: disable; checked after setup-dotnet): its patch fixes
 # the runtime packs of the self-contained publish, which THIRD-PARTY-NOTICES.txt and the owner's local rebuild match.
 # The version is passed in PEPITE_VERSION, never in VERSION: MSBuild reads every environment variable as a property
@@ -28,6 +35,10 @@ on:
     inputs:
       installer:
         description: 'Also build the installer and run the smoke test (no release)'
+        type: boolean
+        default: false
+      signed_release:
+        description: 'With "installer": build with -SignedRelease (rehearsal of a signed package; no release)'
         type: boolean
         default: false
 
@@ -111,6 +122,7 @@ jobs:
     timeout-minutes: 90
     outputs:
       version: ${{ steps.version.outputs.version }}
+      signed: ${{ steps.version.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -129,18 +141,32 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ env.PYTHON_VERSION }}
-      - name: Version (the tag must equal the csproj Version)
+      # signed = a tag whose version is listed in installer/notes/signed-releases.txt (plan certum-signing: the LISEZ-MOI's
+      # signed wording, the maintainer's PC signs the stage), or a manual run with "signed_release" (a rehearsal); any
+      # other build stays an unsigned release, as before
+      - name: Version (the tag must equal the Version of src/Directory.Build.props) and signed release or not
         id: version
         shell: pwsh
+        env:
+          SIGNED_INPUT: ${{ github.event_name == 'workflow_dispatch' && inputs.signed_release }}
         run: |
-          [xml]$p = Get-Content src/Predict.Keyboard/Predict.Keyboard.csproj -Raw
+          [xml]$p = Get-Content src/Directory.Build.props -Raw
           $v = @($p.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
-          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "csproj Version '$v' is not x.y.z" }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Directory.Build.props Version '$v' is not x.y.z" }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
-            throw "tag $env:GITHUB_REF_NAME does not match the csproj Version $v"
+            throw "tag $env:GITHUB_REF_NAME does not match the Directory.Build.props Version $v"
           }
           if (-not (Test-Path "installer/notes/$v.txt")) { throw "installer/notes/$v.txt missing" }
+          $listed = @(Get-Content installer/notes/signed-releases.txt -Encoding utf8 | ForEach-Object { $_.Trim() } |
+                      Where-Object { $_ -and -not $_.StartsWith('#') })
+          # a tag is signed exactly when its version is listed: a manual run on a tag cannot ask for -SignedRelease
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:SIGNED_INPUT -eq 'true' -and -not ($listed -contains $v)) {
+            throw "signed_release on the tag ${env:GITHUB_REF_NAME}: $v is not listed in installer/notes/signed-releases.txt (list it in the release-preparation commit, or run the rehearsal on a branch)"
+          }
+          $signed = ($listed -contains $v) -or ($env:SIGNED_INPUT -eq 'true')
           "version=$v" >> $env:GITHUB_OUTPUT
+          "signed=$(([string]$signed).ToLowerInvariant())" >> $env:GITHUB_OUTPUT
+          "version $v, signed release: $signed$(if ($listed -contains $v) { ' (listed in signed-releases.txt)' } elseif ($signed) { ' (manual run: rehearsal)' })"
       - name: Data release
         shell: pwsh
         run: |
@@ -162,15 +188,26 @@ jobs:
         shell: pwsh
         env:
           PEPITE_VERSION: ${{ steps.version.outputs.version }}
+          PEPITE_SIGNED: ${{ steps.version.outputs.signed }}
         run: |
           $ec = (Get-Content src/Data.Build/espeak-ng.lock.json -Raw | ConvertFrom-Json).espeak.commit
           ./installer/build_installer.ps1 -Version $env:PEPITE_VERSION -WorkDir "$env:RUNNER_TEMP/work" `
-            -NoForbiddenList -OldRelease '' -EspeakSourceArchive "$env:RUNNER_TEMP/data-cache/espeak-ng-$ec.tar.gz"
+            -NoForbiddenList -OldRelease '' -EspeakSourceArchive "$env:RUNNER_TEMP/data-cache/espeak-ng-$ec.tar.gz" `
+            -SignedRelease:($env:PEPITE_SIGNED -eq 'true')
+      # the release folder: installer (unsigned), SHA256SUMS.txt, files.sha256, authenticode.txt, symbols, BUILD-INFO.txt…
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-${{ steps.version.outputs.version }}
           path: ${{ runner.temp }}/work/release-${{ steps.version.outputs.version }}/
           retention-days: 14          # the release job (owner approval) must start within 14 days
+          if-no-files-found: error
+      # the unsigned stage (PDBs removed: what the installer packs, = files.sha256 / authenticode.txt), which the
+      # maintainer's PC signs (build_installer.ps1 -Sign -FromStage; plan certum-signing)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stage-${{ steps.version.outputs.version }}
+          path: ${{ runner.temp }}/work/build/stage-${{ steps.version.outputs.version }}/
+          retention-days: 14          # signed within 14 days, else re-run the workflow
           if-no-files-found: error
 
   smoke:
@@ -203,7 +240,7 @@ jobs:
 
   release:
     needs: [installer, smoke]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')   # a manual run never creates a draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: release
@@ -213,6 +250,7 @@ jobs:
       attestations: write
     env:
       PEPITE_VERSION: ${{ needs.installer.outputs.version }}
+      PEPITE_SIGNED: ${{ needs.installer.outputs.signed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -224,29 +262,59 @@ jobs:
         with:
           name: installer-${{ needs.installer.outputs.version }}
           path: dist
+      # SHA256SUMS.txt of CI lists exactly what CI built (the unsigned installer included); a signed release uploads all of
+      # it but the installer, signed on the maintainer's PC, whose upload (--clobber) also replaces SHA256SUMS.txt,
+      # BUILD-INFO.txt and signatures.txt
       - name: Assets and SHA256SUMS
         run: |
           set -euo pipefail
           cd dist
           src=$(ls espeak-ng-*.tar.gz)
-          assets=("Pepite-$PEPITE_VERSION-installation.exe" SHA256SUMS.txt LISEZ-MOI.txt DEPLOIEMENT.txt exemple-etablissement.json
-                  "symbols-$PEPITE_VERSION.zip" "$src" BUILD-INFO.txt files.sha256 signatures.txt)
+          exe="Pepite-$PEPITE_VERSION-installation.exe"
+          built=("$exe" SHA256SUMS.txt LISEZ-MOI.txt DEPLOIEMENT.txt exemple-etablissement.json
+                 "symbols-$PEPITE_VERSION.zip" "$src" BUILD-INFO.txt files.sha256 authenticode.txt signatures.txt)
           sha256sum -c --strict SHA256SUMS.txt
-          for f in "${assets[@]}"; do
+          for f in "${built[@]}"; do
             [ -f "$f" ] || { echo "::error::asset $f missing"; exit 1; }
             [ "$f" = SHA256SUMS.txt ] || grep -qxF "$(sha256sum "$f" | cut -d' ' -f1) *$f" SHA256SUMS.txt \
               || { echo "::error::$f is not in SHA256SUMS.txt"; exit 1; }
           done
-          [ "$(wc -l < SHA256SUMS.txt)" -eq $(( ${#assets[@]} - 1 )) ] || { echo "::error::SHA256SUMS.txt lists other files"; exit 1; }
-          printf '%s\n' "${assets[@]}" > ../assets.txt
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+          [ "$(wc -l < SHA256SUMS.txt)" -eq $(( ${#built[@]} - 1 )) ] || { echo "::error::SHA256SUMS.txt lists other files"; exit 1; }
+          if [ "$PEPITE_SIGNED" = true ]; then
+            grep -qxF 'LISEZ-MOI: signed-release wording (-SignedRelease: the installer is signed on the maintainer'"'"'s PC)' BUILD-INFO.txt \
+              || { echo "::error::signed release, but BUILD-INFO.txt has no -SignedRelease line"; exit 1; }
+            for f in "${built[@]}"; do [ "$f" = "$exe" ] || echo "$f"; done > ../assets.txt
+          else
+            printf '%s\n' "${built[@]}" > ../assets.txt
+          fi
+          echo "uploaded to the draft:"; cat ../assets.txt
+      - name: Attestation (unsigned release, the installer and the symbols)
+        if: needs.installer.outputs.signed != 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             dist/Pepite-${{ needs.installer.outputs.version }}-installation.exe
             dist/symbols-${{ needs.installer.outputs.version }}.zip
+      # never an attestation of a locally built file: the signed installer is described as assembled and signed on the
+      # maintainer's PC from these files (plan certum-signing, owner decision 2)
+      - name: Attestation (signed release, what CI built = the stage lists and the symbols)
+        if: needs.installer.outputs.signed == 'true'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/files.sha256
+            dist/authenticode.txt
+            dist/symbols-${{ needs.installer.outputs.version }}.zip
+      - name: Release notes (signed release, a placeholder until the maintainer's upload)
+        if: needs.installer.outputs.signed == 'true'
+        run: |
+          cat > notes.md <<'EOF'
+          > **En préparation — ne pas publier.** Le programme d'installation est assemblé et signé sur le poste du mainteneur à partir des fichiers construits ici (`files.sha256`, `authenticode.txt`, attestés par GitHub Actions). Il sera ajouté avec les notes de version.
+          EOF
       - name: Release notes
+        if: needs.installer.outputs.signed != 'true'
         run: python -I installer/release_notes.py --version "$PEPITE_VERSION" --sums dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --out notes.md
-      - name: Draft pre-release (every asset uploaded while it is a draft)
+      - name: Draft pre-release (every asset uploaded while it is a draft; signed release, the installer comes later)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

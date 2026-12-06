@@ -75,12 +75,12 @@
 <p>Au tout premier démarrage, une fenêtre <q>Pépite est prêt !</q> montre où se trouve l'icône. <b>En savoir plus</b> ouvre la page <a href="bienvenue.html">Bienvenue</a> de cette aide.</p>
 
 <h2 id="windows-protege"><q>Windows a protégé votre ordinateur</q></h2>
-<p>Les versions actuelles de Pépite ne sont pas encore signées numériquement : Windows ne connaît pas encore leur auteur.</p>
+<p>Depuis la version 0.11.4, le programme d'installation et les programmes de Pépite sont signés numériquement : Windows indique le nom du développeur de Pépite comme éditeur (son nom est indiqué sur la page des testeurs, partie Contact).</p>
 <ul>
-  <li><b>SmartScreen</b> affiche <q>Windows a protégé votre ordinateur</q> : cliquez sur <b>Informations complémentaires</b>, puis sur <b>Exécuter quand même</b>.</li>
-  <li>Le <b>Contrôle intelligent des applications</b> (<i>Smart App Control</i>, un autre réglage que SmartScreen) peut bloquer le fichier sans proposer « Exécuter quand même ». Voyez son état dans <b>Sécurité Windows</b> › <b>Contrôle des applications et du navigateur</b> › <b>Paramètres du Contrôle intelligent des applications</b>. « Évaluation » ou « Désactivé » : Pépite s'installe (s'il passe ensuite à « Activé », voir ci-après). « Activé » : attendez la version signée, ou désactivez-le pour essayer la version de test ; s'il est réactivé ensuite, Pépite est de nouveau bloqué jusqu'à la version signée. Sur un Windows 11 à jour, il peut être réactivé ; sur un Windows 11 qui n'a pas les mises à jour de 2026, le réglage ne peut plus être réactivé sans réinstaller Windows.</li>
+  <li><b>Vérifier la signature</b>, avant d'installer : clic droit sur le fichier › <b>Propriétés</b> › onglet <b>Signatures numériques</b>. La signature doit être au nom du développeur de Pépite. S'il n'y a pas d'onglet « Signatures numériques », n'installez pas ce fichier.</li>
+  <li><b>SmartScreen</b> peut encore afficher <q>Windows a protégé votre ordinateur</q>, tant que la signature est récente : cliquez sur <b>Informations complémentaires</b>, vérifiez que l'éditeur est le nom du développeur de Pépite, puis cliquez sur <b>Exécuter quand même</b>. Si Windows indique « Éditeur inconnu », n'exécutez pas le fichier : ce n'est pas le fichier signé de Pépite ; téléchargez-le à nouveau depuis le site de Pépite.</li>
+  <li>Le <b>Contrôle intelligent des applications</b> (<i>Smart App Control</i>, un autre réglage que SmartScreen) laisse passer les programmes signés : Pépite s'installe et fonctionne avec ce réglage activé, gardez-le. Les versions d'avant la 0.11.4 n'étaient pas signées : avec ce réglage activé, elles sont bloquées.</li>
 </ul>
-<p>Cette section restera ici tant que l'installation n'est pas signée.</p>
 
 <h2 id="mettre-a-jour">Mettre à jour</h2>
 <p>Lancez l'installation de la nouvelle version. Elle dit <q>Pépite 0.10.2 est déjà installé : il sera mis à jour en 0.11.0</q> (avec vos numéros de version) et rappelle le dossier, les composants et les tâches de l'installation actuelle. Cliquez sur <b>Mettre à jour</b>, puis sur <b>Terminer</b> : c'est tout. Pépite est fermé pendant la mise à jour ; vos choix, les réglages et les profils sont gardés. Pépite ne se met jamais à jour tout seul.</p>

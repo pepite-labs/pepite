@@ -8,17 +8,7 @@ applications Windows (Bloc-notes, Word, navigateur...). Les mots
 s'affichent avec une image (pictogramme) au-dessus, et peuvent être
 lus à voix haute. Tout fonctionne sur cet ordinateur, sans Internet.
 
-PRÉVERSION NON SIGNÉE : À LIRE AVANT D'INSTALLER
---------------------------------------------------------------------
-  Cette version est une version de test (préversion), pour essai,
-  pas encore pour les élèves.
-  Elle n'est pas encore signée : Windows ne connaît pas encore son
-  auteur. À l'installation, Windows peut donc afficher « Windows a
-  protégé votre ordinateur » (SmartScreen). Ce message ne veut pas
-  dire qu'un virus a été trouvé : Windows prévient ainsi pour tout
-  programme récent qu'il ne connaît pas encore. Vérifiez d'abord le
-  fichier (INSTALLER, étape 1), puis cliquez sur « Informations
-  complémentaires » et « Exécuter quand même ».
+{SIGNATURE}
 
 {NOTES}
 
@@ -52,23 +42,8 @@ INSTALLER
      puis tapez :
         Get-FileHash .\Pepite-{VERSION}{SUFFIXE}-installation.exe
      Le résultat doit être celui du fichier SHA256SUMS.txt.
-{ATTESTATION}  2. Double-cliquez sur « Pepite-{VERSION}{SUFFIXE}-installation.exe ».
-  3. Si Windows affiche « Windows a protégé votre ordinateur » :
-     cliquez sur « Informations complémentaires », puis sur
-     « Exécuter quand même ». (Cette version de test n'est pas encore
-     signée : Windows ne connaît pas encore son auteur.) Si Windows
-     bloque le fichier sans proposer « Exécuter quand même », c'est
-     le « Contrôle intelligent des applications », un autre réglage
-     que SmartScreen (Sécurité Windows -> Contrôle des applications
-     et du navigateur -> Paramètres du Contrôle intelligent des
-     applications). « Évaluation » ou « Désactivé » : Pépite
-     s'installe (s'il passe ensuite à « Activé », voir la suite).
-     « Activé » : attendez la version signée, ou désactivez-le pour
-     essayer cette version ; s'il est réactivé ensuite, Pépite est de
-     nouveau bloqué jusqu'à la version signée. Sur un Windows 11 à
-     jour, il peut être réactivé ; sur un Windows 11 qui n'a pas les
-     mises à jour de 2026, le réglage ne peut plus être réactivé sans
-     réinstaller Windows.
+{SIGNATURE_AVANT}{ATTESTATION}  2. Double-cliquez sur « Pepite-{VERSION}{SUFFIXE}-installation.exe ».
+{SIGNATURE_INSTALLER}
   4. Choisissez :
        - « Installer seulement pour moi » : pour ce compte Windows,
          sans mot de passe administrateur (dossier

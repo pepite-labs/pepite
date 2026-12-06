@@ -1,0 +1,23 @@
+     Utilisateurs avancés : le programme d'installation est
+     assemblé et signé sur le poste du mainteneur à partir des
+     fichiers construits par GitHub Actions (workflow app.yml) à
+     partir du code de l'étiquette v{VERSION} du dépôt.
+     L'attestation de provenance porte sur la liste de ces fichiers :
+     files.sha256 (l'empreinte de chaque fichier installé, avant
+     signature) et authenticode.txt (l'empreinte de chaque programme,
+     que la signature ne change pas). Avec l'outil « gh » de GitHub,
+     après « gh auth login », dans le dossier des fichiers
+     téléchargés :
+        gh attestation verify files.sha256 --repo pepite-labs/pepite --signer-workflow pepite-labs/pepite/.github/workflows/app.yml --source-ref refs/tags/v{VERSION}
+        gh attestation verify authenticode.txt --repo pepite-labs/pepite --signer-workflow pepite-labs/pepite/.github/workflows/app.yml --source-ref refs/tags/v{VERSION}
+     Les deux commandes doivent répondre que la vérification a
+     réussi. Après l'installation, avec Python 3 et le fichier
+     installer/authenticode_digest.py du code source de la version :
+        python authenticode_digest.py --check authenticode.txt "<dossier d'installation>" --allow-extra unins000.exe
+     (dossier d'installation par défaut :
+     %LOCALAPPDATA%\Programs\Pepite-Prediction ou
+     C:\Program Files\Pepite-Prediction). La commande doit répondre
+     « 0 problem(s) » : chaque programme de Pépite installé est celui
+     que GitHub Actions a construit. Si une ligne « not in the list »
+     concerne un ancien fichier d'une version précédente :
+     désinstallez puis réinstallez Pépite, puis recommencez.

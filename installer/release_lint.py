@@ -3,6 +3,7 @@
 
     python -I release_lint.py --stage <stage dir> --forbidden <list outside the repository> [--public] [--text <file> ...]
     python -I release_lint.py --stage <stage dir> --no-forbidden [--public] [--text <file> ...]
+    python -I release_lint.py --signatures <signatures.txt> --expect-thumbprint <sha1>
 
 Checks, over every text file of the stage folder (``.txt .md .json .iss .in .xml .config .html .css .js .svg``, no
 extension) and the extra
@@ -32,6 +33,14 @@ extension) and the extra
   build used to skip a missing one silently;
 - **the « mots exclus »** (plan offensive-words, 0.11.0): a publish must ship ``exclusions\\fr.txt`` (its first line the
   format header) and ``exclusions\\SOURCE.txt``: without them the app would offer every word, and there is no switch.
+
+**Signed mode** (plan certum-signing): ``--signatures`` reads the ``signatures.txt`` of a signed release (written by
+``sign_local.ps1 -Signatures``; one line per PE file, fields separated by two spaces:
+``<status>  <signer thumbprint | Microsoft | ->  <timestamp authority CN | ->  <ProductVersion | ->  <path>``) and
+requires every line to be ``Valid`` and signed either by ``--expect-thumbprint`` **with a timestamp**, or by Microsoft;
+at least one line must be ours, and each ``--require <path>`` (repeatable, e.g. ``Pepite.exe``) must be one of ours.
+A ``NotSigned`` / ``Invalid`` line, another signer, or a signer field that is not a thumbprint (the old format named the
+signer's subject, which must never be published) is a problem.
 
 Exit code 0 = clean, 1 = problems (listed), 2 = bad arguments.
 """
@@ -267,15 +276,77 @@ def is_help_own(rel):
     return len(parts) > 1 and parts[0] == HELP_DIR and parts[1] != "fonts"
 
 
+THUMBPRINT = re.compile(r"^[0-9a-fA-F]{40}$")
+SIG_FIELDS = re.compile(r" {2,}")
+
+
+def check_signatures(text, thumbprint, require=()):
+    """Problems of a signed release's ``signatures.txt`` (see the module doc)."""
+    want = thumbprint.lower()
+    problems, n, ours = [], 0, set()
+    for i, line in enumerate(text.splitlines(), start=1):
+        if not line.strip():
+            continue
+        n += 1
+        f = SIG_FIELDS.split(line.strip(), maxsplit=4)
+        if len(f) != 5:
+            problems.append(f"signatures.txt line {i}: expected 5 fields (status, signer, timestamp, version, path)")
+            continue
+        status, signer, tsa, _version, path = f
+        if signer not in ("Microsoft", "-") and not THUMBPRINT.match(signer):
+            problems.append(f"signatures.txt line {i} ({path}): the signer field is neither a thumbprint nor Microsoft")
+            continue
+        if status != "Valid":
+            problems.append(f"{path}: {status} (every PE file of a signed release must be Valid)")
+        elif signer == "Microsoft":
+            continue
+        elif signer.lower() != want:
+            problems.append(f"{path}: signed by {signer}, expected {want} or Microsoft")
+        elif tsa == "-":
+            problems.append(f"{path}: our signature has no timestamp")
+        else:
+            ours.add(path.lower())
+    if n == 0:
+        problems.append("signatures.txt lists no file")
+    elif not ours:
+        problems.append(f"no file signed by {want} with a timestamp: not a signed release")
+    for r in require:
+        if r.replace("/", "\\").lower() not in ours:
+            problems.append(f"{r}: required, not listed as Valid under {want} with a timestamp")
+    return problems
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--stage", required=True)
+    p.add_argument("--stage")
+    p.add_argument("--signatures", help="signed mode: the signatures.txt of a signed release")
+    p.add_argument("--expect-thumbprint", help="signed mode: our certificate's SHA-1 thumbprint")
+    p.add_argument("--require", action="append", default=[], metavar="PATH",
+                   help="signed mode: a path that must be Valid under --expect-thumbprint (repeatable)")
     p.add_argument("--forbidden", help="word list kept outside the repository")
     p.add_argument("--no-forbidden", action="store_true", help="skip the forbidden-word pass only (CI build)")
     p.add_argument("--public", action="store_true")
     p.add_argument("--text", action="append", default=[])
     a = p.parse_args(argv)
-    if not os.path.isdir(a.stage):
+    if a.signatures or a.expect_thumbprint:
+        if a.stage or a.forbidden or a.no_forbidden or a.public or a.text:
+            print("--signatures is a mode of its own: give no --stage / --forbidden / --public / --text", file=sys.stderr)
+            return 2
+        if not (a.signatures and a.expect_thumbprint) or not THUMBPRINT.match(a.expect_thumbprint):
+            print("give --signatures <file> and --expect-thumbprint <40 hex digits>", file=sys.stderr)
+            return 2
+        if not os.path.isfile(a.signatures):
+            print(f"no file: {a.signatures}", file=sys.stderr)
+            return 2
+        problems = check_signatures(text_of(a.signatures), a.expect_thumbprint, a.require)
+        for pr in problems:
+            print("LINT: " + pr)
+        print(f"release lint (signatures): {len(problems)} problem(s)")
+        return 1 if problems else 0
+    if a.require:
+        print("--require belongs to the signed mode (--signatures)", file=sys.stderr)
+        return 2
+    if not a.stage or not os.path.isdir(a.stage):
         print(f"no stage folder: {a.stage}", file=sys.stderr)
         return 2
     if bool(a.forbidden) == a.no_forbidden:

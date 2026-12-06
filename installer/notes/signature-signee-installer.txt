@@ -1,0 +1,8 @@
+  3. Si Windows affiche « Windows a protégé votre ordinateur » (cela
+     peut arriver tant que la signature est récente) : cliquez sur
+     « Informations complémentaires » ; l'éditeur doit être le nom
+     du développeur de Pépite (voir l'étape 1) ; cliquez alors sur
+     « Exécuter quand même ». Si Windows indique « Éditeur
+     inconnu », n'exécutez pas le fichier : ce n'est pas le
+     programme signé ; téléchargez-le à nouveau depuis
+     https://github.com/pepite-labs/pepite.

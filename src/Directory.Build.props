@@ -4,7 +4,7 @@
        same Product and ProductVersion. The release readers (app.yml, pages.yml, build_help_site.py) read <Version> here;
        build_installer.ps1 checks the staged Pepite.exe, Pepite.dll and Predict.Core.dll against -Version. -->
   <PropertyGroup>
-    <Version>0.11.3</Version>
+    <Version>0.11.4</Version>
     <Product>Pépite</Product>
     <Company>Les auteurs de Pépite</Company>
     <!-- D18: no personal name; a code-signing certificate will still show its holder as the publisher -->

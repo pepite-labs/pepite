@@ -287,7 +287,8 @@ sur un PC Windows 11 ARM).
     SQLitePCLRaw.*.dll, e_sqlite3.dll) portent une signature
     Authenticode SHA-256 horodatée. Certificat : Certum « Open
     Source », au nom du développeur de Pépite (son nom est indiqué
-    sur la page des testeurs, partie Contact), valable jusqu'au
+    sur la page des testeurs, partie Contact ; Windows l'affiche
+    précédé de « Open Source Developer »), valable jusqu'au
     6 décembre 2027, empreinte SHA-1 :
       3C833DB6ADB8F5E69A1798D9F02C19740BE30C58
     Les autres fichiers (.NET, ONNX Runtime, Visual C++) sont
@@ -305,17 +306,28 @@ sur un PC Windows 11 ARM).
   - App Control for Business (WDAC) : recommandé, une règle de
     signataire (Publisher, ou FilePublisher pour ajouter un nom de
     fichier et une version minimale), créée à partir de Pepite.exe :
-    elle retient le nom du certificat (au nom du développeur de
-    Pépite) et l'autorité intermédiaire de Certum. Elle reste en
-    principe valable au renouvellement annuel du certificat (même
-    nom, même autorité) ; à vérifier à chaque renouvellement.
+    elle retient le nom du certificat (« Open Source Developer »,
+    suivi du nom du développeur de Pépite) et l'autorité
+    intermédiaire de Certum. Elle reste en principe valable au
+    renouvellement annuel du certificat (même nom, même autorité) ;
+    à vérifier à chaque renouvellement. Nom de fichier : Pepite.exe
+    garde comme nom d'origine celui de son programme .NET,
+    Pepite.dll (voir AppLocker ci-dessous).
   - AppLocker : une règle « Éditeur » ne contient pas le nom du
     développeur. Pour ce type de certificat, AppLocker retient le
-    champ Organisation, « Open Source Developer », commun à tous les
-    certificats Certum Open Source : une règle sur cet éditeur
+    champ Organisation, « Open Source Developer », commun aux
+    certificats Certum Open Source (seuls le pays, la région et la
+    ville les distinguent) : une règle sur cet éditeur
     autoriserait aussi les programmes d'autres développeurs. Elle
     n'est donc pas plus sûre. Pour le voir :
       Get-AppLockerFileInformation -Path "C:\Program Files\Pepite-Prediction\Pepite.exe" | Select-Object -ExpandProperty Publisher
+    Relevé sur Pepite.exe signé : éditeur O=OPEN SOURCE DEVELOPER,
+    L=<ville>, S=<région>, C=BE ; produit PÉPITE ; nom de fichier
+    PEPITE.DLL (et non PEPITE.EXE : le lanceur .NET garde le nom
+    d'origine du programme) ; une règle qui précise un nom de
+    fichier doit donc indiquer PEPITE.DLL. unins000.exe : produit
+    PÉPITE, sans nom de fichier, version 51.1056.0.0 (celle d'Inno
+    Setup, pas celle de Pépite).
     Recommandé : installer avec /ALLUSERS et une règle de chemin
     C:\Program Files\Pepite-Prediction\* (dossier modifiable par les
     seuls administrateurs ; les règles par défaut autorisent déjà
@@ -325,15 +337,19 @@ sur un PC Windows 11 ARM).
     « DLL » (les DLL NAudio, SQLitePCLRaw, e_sqlite3 et
     libespeak-ng ne portent pas le nom de produit « Pépite »).
   - Smart App Control (Contrôle intelligent des applications) :
-    Pépite signé s'installe et fonctionne avec ce réglage activé.
-    Les versions non signées (jusqu'à la 0.11.3) sont bloquées
-    quand il est activé.
+    la version signée est faite pour fonctionner avec ce réglage
+    activé (en mode audit, signature seule ou avec la réputation en
+    ligne : aucun événement CodeIntegrity pour les fichiers de
+    Pépite). Si un poste la bloque quand même, écrivez-nous (page
+    des testeurs, partie Contact). Les versions non signées
+    (jusqu'à la 0.11.3) peuvent être bloquées quand il est activé.
   - SmartScreen : le certificat est récent ; au premier lancement
     d'un fichier téléchargé, SmartScreen peut encore avertir.
-    L'éditeur affiché doit être le nom du développeur de Pépite ;
-    « Éditeur inconnu » : ne pas exécuter le fichier. Un
-    déploiement par Intune / SCCM / script n'est pas concerné par
-    SmartScreen (pas de fichier « venant d'Internet »).
+    L'éditeur affiché doit être « BE, <région>, <ville>, Open
+    Source Developer, Open Source Developer », puis le nom du
+    développeur de Pépite ; « Éditeur inconnu » : ne pas exécuter
+    le fichier. Un déploiement par Intune / SCCM / script n'est pas
+    concerné par SmartScreen (pas de fichier « venant d'Internet »).
   - Pépite surveille le clavier (pour proposer les mots) et insère
     du texte : certains antivirus peuvent le signaler. Rien n'est
     enregistré ni envoyé ; ajoutez une exclusion si nécessaire.

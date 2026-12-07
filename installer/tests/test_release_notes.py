@@ -96,7 +96,8 @@ class ReleaseNotesTest(unittest.TestCase):
         self.signed_sums()
         rc, text = self.run_main("--signed")
         self.assertEqual(rc, 0, text)
-        for part in ("Signatures numériques", "au nom du développeur de Pépite", "Éditeur inconnu",
+        for part in ("Signatures numériques", "au nom du développeur de Pépite, précédé de « Open Source Developer »",
+                     "comme éditeur « Open Source Developer », suivi du nom du développeur", "Éditeur inconnu",
                      "ne lancez pas le fichier", "assemblé et signé sur le poste du mainteneur à partir de ces fichiers",
                      "gh attestation verify files.sha256 --repo o/r "
                      "--signer-workflow o/r/.github/workflows/app.yml --source-ref refs/tags/v0.10.1",

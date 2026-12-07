@@ -4,7 +4,7 @@
   src\Data.Build\out\.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.11.3 [-Private] [-VerifyReproducible]
+  powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.11.4 [-Private] [-VerifyReproducible]
 
 .DESCRIPTION
   -WorkDir <work> (or $env:PEPITE_WORK): the bulk-data folder outside the repository. Outputs:
@@ -57,8 +57,8 @@
     -> authenticode_digest.py --check (digests unchanged) -> files-signed.sha256 (only the signing.json files differ) ->
     ISCC /DSIGN /Spepite=<sign_local.ps1 -One $f> (Setup, uninstaller, Setup's temporary self-copies) -> signatures.txt
     + release_lint --signatures (every signing.json file and the installer ours, timestamped) -> CI assets carried
-    over (checked against the CI's SHA256SUMS.txt when present) -> BUILD-INFO.txt (the CI's, installer line replaced)
-    -> SHA256SUMS.txt. Outputs in <work>\release-<v>-signed\, logs in <work>\build\sign-<v>-logs\.
+    over (checked against the CI's SHA256SUMS.txt when present) -> BUILD-INFO.txt (the CI's, installer and
+    forbidden-term pass lines replaced) -> SHA256SUMS.txt. Outputs in <work>\release-<v>-signed\, logs in <work>\build\sign-<v>-logs\.
   -SignConfig / -TestCertificate / -Ledger are passed to sign_local.ps1 (-Config / -TestCertificate / -Ledger; the
    ledger defaults to PEPITE_SIGN_LEDGER): a test run uses a throwaway certificate and a separate ledger. Only with
    -TestCertificate: a local (non GitHub Actions) reference build and a missing SHA256SUMS.txt are accepted, and the
@@ -121,6 +121,23 @@ if ($Sign) {
 $utf8 = New-Object Text.UTF8Encoding $false
 function Step([string]$m) { Write-Host ("== {0} {1}" -f (Get-Date -Format 'HH:mm:ss'), $m) }
 function Sha([string]$p) { (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant() }
+# BEGIN ConvertTo-SignedBuildInfo (extracted and run by installer/tests/test_build_installer_info.py)
+# -Sign: the CI's BUILD-INFO lines for the signed package. The CI's "forbidden-term pass ... SKIPPED" line is replaced
+# by the local result (the full lint ran on the unsigned CI stage before signing): next to it, the old line read as a
+# contradiction (rehearsal 2026-12-06). The CI's unsigned "installer <sha>" line is dropped (the signed one follows).
+function ConvertTo-SignedBuildInfo([string[]]$ciLines) {
+  $done = 'forbidden-term pass of the release lint: done on the maintainer''s PC, on the unsigned CI stage before signing (list kept outside the repository); skipped by the CI build (-NoForbiddenList)'
+  $out = New-Object Collections.Generic.List[string]
+  $seen = $false
+  foreach ($l in $ciLines) {
+    if ($l -match '^installer [0-9a-f]{64}$') { continue }
+    if ($l -like 'forbidden-term pass of the release lint:*') { if (-not $seen) { $out.Add($done); $seen = $true }; continue }
+    $out.Add($l)
+  }
+  if (-not $seen) { $out.Add($done) }       # a CI record without the line (older format): the result is still recorded
+  $out.ToArray()                            # enumerated: callers collect it with @()
+}
+# END ConvertTo-SignedBuildInfo
 
 # ---------------------------------------------------------------- 1. preconditions
 Step 'preconditions'
@@ -495,8 +512,7 @@ if ($Sign) {
   $runUrl = $CiRunUrl
   if (-not $runUrl) { $runUrl = @($ri | Where-Object { $_ -match '^run (https://\S+)' } | ForEach-Object { $Matches[1] }) | Select-Object -First 1 }
   if (-not $runUrl) { $runUrl = 'not given' }
-  $info = @($ri | Where-Object { $_ -notmatch '^installer [0-9a-f]{64}$' }) + @(
-    'release lint on the CI stage before signing: done with the forbidden-term pass (list kept outside the repository)',
+  $info = @(ConvertTo-SignedBuildInfo $ri) + @(
     $(if ($attested) { "attestation of files.sha256 and authenticode.txt: verified (gh attestation verify, $ghRepo, app.yml, refs/tags/v$Version)" }
       else { 'attestation of files.sha256 and authenticode.txt: NOT checked (rehearsal: not a release)' }),
     "signed: the $($signList.Count) files of signing.json, Setup and the uninstaller; signer thumbprint $thumb$(if ($TestCertificate) { ' (TEST CERTIFICATE: not a release)' })",

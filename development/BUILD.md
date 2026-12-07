@@ -475,10 +475,10 @@ committed.
 
 ```
 powershell -ExecutionPolicy Bypass -File installer\fetch_innosetup.ps1 -WorkDir <work> -Pin     # once: Inno Setup 7.1.1
-powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.11.3 -WorkDir <work> [-Private] [-VerifyReproducible]
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.11.4 -WorkDir <work> [-Private] [-VerifyReproducible]
 python -I -m unittest discover -s installer\tests -p test_release_lint.py
 # the CI form (plan 13, .github/workflows/app.yml): no word list, no earlier release, the data release's source archive
-powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.11.3 -WorkDir <work> -NoForbiddenList ^
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.11.4 -WorkDir <work> -NoForbiddenList ^
     -OldRelease none -EspeakSourceArchive <cache>\espeak-ng-<commit>.tar.gz
 ```
 
@@ -727,8 +727,11 @@ powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 
   at least 2 signed files are required, see `sign-one.log`) → `signatures.txt` and `release_lint.py --signatures`
   with `--require` for each `signing.json` file and the installer → the CI's other assets carried over (checked against
   the CI's `SHA256SUMS.txt`) → `BUILD-INFO.txt` = the CI's, with its `installer` line replaced by
-  « installer `<sha256>` — signed and packaged on the maintainer's PC `<date>`; CI run `<url>` » and the lint / signer
-  lines → `SHA256SUMS.txt` over the final assets (installer, symbols, `files.sha256`, `files-signed.sha256`,
+  « installer `<sha256>` — signed and packaged on the maintainer's PC `<date>`; CI run `<url>` », its « forbidden-term
+  pass … SKIPPED » line replaced **in place** by the local result (« done on the maintainer's PC, on the unsigned CI
+  stage before signing … »; `ConvertTo-SignedBuildInfo`, tested by `installer/tests/test_build_installer_info.py`: the
+  two lines side by side read as a contradiction, rehearsal of 2026-12-06), and the attestation / signer lines →
+  `SHA256SUMS.txt` over the final assets (installer, symbols, `files.sha256`, `files-signed.sha256`,
   `authenticode.txt`, LISEZ-MOI, DEPLOIEMENT, example, espeak-ng sources, BUILD-INFO, signatures).
 - Outputs in `<work>\release-<v>-signed\`; logs (`sign-dir.log`, `sign-one.log`, `iscc.log`, without the signer's
   subject) in `<work>\build\sign-<v>-logs\`. Refused: `-Private`, `-NoForbiddenList`, `-SignedRelease` and the build
@@ -746,7 +749,8 @@ powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 
 A signed release: the version is in `installer\notes\signed-releases.txt` (release-preparation commit), so the tag's
 `installer` job builds with `-SignedRelease` and the `release` job (after the owner's approval) attests `files.sha256`,
 `authenticode.txt` and the symbols and creates the draft **without the installer** (its body: « En préparation — ne pas
-publier »). Then, on the maintainer's PC (the checkout at the tag, SimplySign session open for the signing step):
+publier »). Then, on the maintainer's PC (a **clean clone of `pepite-labs/pepite` checked out at the tag**, see step 4
+of the checklist below; SimplySign session open for the signing step):
 
 ```powershell
 $v = '<x.y.z>'; $run = '<id of the app.yml run of the tag>'      # gh run list --workflow app.yml --branch v$v
@@ -777,7 +781,8 @@ gh release edit "v$v" --repo pepite-labs/pepite --notes-file <work>\release-$v-s
 - `release_notes.py --signed` wants the signed package's `SHA256SUMS.txt` (it must list `files.sha256`,
   `files-signed.sha256` and `authenticode.txt`) and its `BUILD-INFO.txt` (next to it, or `--build-info`) with the
   « attestation … verified » line. The notes tell users how to check the Windows signature
-  (Propriétés › Signatures numériques, « le nom du développeur », « Éditeur inconnu » = do not run it) and, for experts,
+  (Propriétés › Signatures numériques, « Open Source Developer » then « le nom du développeur », « Éditeur inconnu » =
+  do not run it) and, for experts,
   `gh attestation verify files.sha256` / `authenticode.txt` and `authenticode_digest.py --check authenticode.txt
   <dossier d'installation> --allow-extra unins000.exe` (the uninstaller is the only PE file of an installation folder
   that the stage lacks). The LISEZ-MOI of a signed release carries the same attestation text
@@ -803,7 +808,9 @@ Every release from 0.11.4 is signed. Owner ≈ 10 minutes (five moments, marked 
      proofreads the French texts (**owner**, part of the 10 minutes);
    - first signed release only (0.11.4): `README.md` drops « non signée »; the « 0.11.4 » of « Depuis la version
      0.11.4 » / « avant la 0.11.4 » in the testers page, the help, `DEPLOIEMENT.txt` and THIRD-PARTY-NOTICES stays
-     (the first signed version), and the Smart App Control sentences are adjusted to the VM result of iteration 7.
+     (the first signed version). The Smart App Control sentences were made prudent after iteration 7 (« faite pour
+     fonctionner avec le Contrôle intelligent activé : gardez-le activé ; si Windows la bloque quand même,
+     écrivez-nous »): keep them so until testers confirm (T3 of the 0.11.4 notes).
 2. **Tag and CI** (agent pushes the tag after the export gate, owner pre-approval): `app.yml` builds the stage with
    `-SignedRelease`; the owner approves the `release` environment (**owner**); the draft holds every asset but the
    installer, body « En préparation — ne pas publier ».
@@ -811,12 +818,26 @@ Every release from 0.11.4 is signed. Owner ≈ 10 minutes (five moments, marked 
    CI's `files.sha256` lists the signed-wording `LISEZ-MOI.txt`, so a rebuild without the switch differs by that file.
    Same expected differences as before (the VC++ runtime files, the two PDB-path DLLs).
 4. **Sign** (agent prepares, **owner** opens the SimplySign Desktop session and types its code; ≈ 2 minutes):
-   « After the CI draft » above — `gh run download` of `stage-<v>` and `installer-<v>`, `build_installer.ps1 -Sign
-   -FromStage -ReferenceDir -CiRunUrl` (checks the attestations, signs the 10 files, the uninstaller and the installer,
-   `signatures.txt`, `SHA256SUMS.txt`), then `release_notes.py --signed`. Check the ledger total it prints
-   (« Signatures ce mois »; a release costs ≈ 15).
+   - **Where:** a clean clone of the public repository `pepite-labs/pepite` (for example the clone used for pushing),
+     `git fetch --tags`, `git checkout v<v>`, `git status` clean — never the development repository. The public
+     repository's commits are those of the export, so only that clone can be at the commit the CI built, and `-Sign`
+     refuses any other commit (the CI `BUILD-INFO.txt` « commit » line: the installer script, its texts and the
+     installed files' dates come from the checkout). Found in the rehearsal of 2026-12-06.
+   - « After the CI draft » above — `gh run download` of `stage-<v>` and `installer-<v>`, `build_installer.ps1 -Sign
+     -FromStage -ReferenceDir -CiRunUrl` (checks the attestations, signs the 10 files, the uninstaller and the installer,
+     `signatures.txt`, `SHA256SUMS.txt`), then `release_notes.py --signed`. Check the ledger total it prints
+     (« Signatures ce mois »; a release costs ≈ 15).
 5. **VM** (agent): T15 and U1 on the signed installer (installed tree = `files-signed.sha256`), the signature of the
    installer and of `Pepite.exe` (Propriétés › Signatures numériques), Smart App Control (iteration 7 procedure).
+   What the VM can and cannot show (iteration 7, 2026-12-06/07): the **Smart App Control audit passes are the check**
+   (signature only « NoISG » offline, then « ISG » online once: 0 CodeIntegrity 3076 / 3077 events for Pépite files,
+   Setup's temporary `is-*.tmp` engine and `_unins.tmp` signed with our thumbprint, installed tree =
+   `authenticode.txt` with `--allow-extra unins000.exe`). The evaluation VM does **not** reproduce a real block: with
+   Smart App Control « On », online or offline, it let the unsigned 0.11.3 and a fresh unsigned test program run
+   (stale Defender platform and signatures, 446 days; cause not proven), so an enforced pass proves nothing more.
+   SmartScreen with a Mark of the Web (ZoneId=3) still shows « application non reconnue » for the new certificate (no
+   reputation yet); « Informations complémentaires » shows « Éditeur : BE, <region>, <city>, Open Source Developer,
+   Open Source Developer » followed by the developer's name, then « Exécuter quand même ».
 6. **Upload and publish**: `gh release upload --clobber` + `gh release edit --notes-file` (agent), the owner reads
    `notes.md` and publishes the draft (**owner**). Then, as in § 2c: the `pages.yml` run of the tag is approved only
    after publishing, or rejected (**owner**); the testers-page SHA-256 commit on `main`; a « Run workflow » of

@@ -10,7 +10,6 @@
      s'installe (s'il passe ensuite à « Activé », voir la suite).
      « Activé » : attendez la version signée, ou désactivez-le pour
      essayer cette version ; s'il est réactivé ensuite, Pépite est de
-     nouveau bloqué jusqu'à la version signée. Sur un Windows 11 à
-     jour, il peut être réactivé ; sur un Windows 11 qui n'a pas les
-     mises à jour de 2026, le réglage ne peut plus être réactivé sans
-     réinstaller Windows.
+     nouveau bloqué jusqu'à la version signée. Sur certains PC à
+     jour, Windows permet de réactiver ce réglage ; sinon, il ne
+     peut être réactivé qu'en réinstallant Windows.

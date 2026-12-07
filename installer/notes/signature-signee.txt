@@ -3,11 +3,13 @@ VERSION DE TEST SIGNÉE : À LIRE AVANT D'INSTALLER
   Cette version est une version de test (préversion), pour essai,
   pas encore pour les élèves.
   Le programme d'installation et les programmes de Pépite sont
-  signés numériquement : Windows indique le nom du développeur de
-  Pépite comme éditeur. La signature est encore récente : Windows
-  peut donc encore afficher « Windows a protégé votre ordinateur »
-  (SmartScreen). Ce message ne veut pas dire qu'un virus a été
-  trouvé. Vérifiez d'abord le fichier (INSTALLER, étape 1), puis
-  suivez l'étape 3. Le « Contrôle intelligent des applications » de
-  Windows 11 laisse passer les programmes signés : vous pouvez le
-  garder activé.
+  signés numériquement : Windows indique comme éditeur « Open
+  Source Developer », suivi du nom du développeur de Pépite. La
+  signature est encore récente : Windows peut donc encore afficher
+  « Windows a protégé votre ordinateur » (SmartScreen). Ce message
+  ne veut pas dire qu'un virus a été trouvé. Vérifiez d'abord le
+  fichier (INSTALLER, étape 1), puis suivez l'étape 3. Cette
+  version signée est faite pour fonctionner avec le « Contrôle
+  intelligent des applications » de Windows 11 activé : gardez-le
+  activé. Si Windows la bloque quand même, écrivez-nous (page des
+  testeurs, partie Contact).

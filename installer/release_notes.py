@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """French release notes of a GitHub pre-release (plan 13, A5). Stdlib only; run with ``python -I``.
 
-    python -I installer/release_notes.py --version 0.11.3 --sums <SHA256SUMS.txt> --repo pepite-labs/pepite
+    python -I installer/release_notes.py --version 0.11.4 --sums <SHA256SUMS.txt> --repo pepite-labs/pepite
                                          --out <notes.md> [--notes installer/notes/<version>.txt] [--signed]
 
 Writes the body of the release (Markdown, French): the test-version banner, what is new (``installer/notes/<ver>.txt``),
@@ -10,10 +10,10 @@ build-provenance attestation, the GPL source offer, the data licences (ARASAAC n
 pierre voice) and the help site. The installer's SHA-256 is read from ``SHA256SUMS.txt``. ``--signed`` (plan
 certum-signing; the notes of a signed release, written on the maintainer's PC from the signed package's
 ``SHA256SUMS.txt``, then ``gh release edit --notes-file``) drops the « non signée » wording and the Smart App Control
-note, explains the Windows signature check (« le nom du développeur », never the name itself; « Éditeur inconnu » = do
-not run it), and replaces the installer's attestation by the attested CI lists (``files.sha256``, ``authenticode.txt``:
-the installer is assembled and signed on the maintainer's PC from those files) with the ``authenticode_digest.py
---check`` of an installation folder; ``SHA256SUMS.txt`` must then list ``files.sha256``, ``files-signed.sha256`` and
+note, explains the Windows signature check (« Open Source Developer », then « le nom du développeur », never the name
+itself; « Éditeur inconnu » = do not run it), and replaces the installer's attestation by the attested CI lists
+(``files.sha256``, ``authenticode.txt``: the installer is assembled and signed on the maintainer's PC from those
+files) with the ``authenticode_digest.py --check`` of an installation folder; ``SHA256SUMS.txt`` must then list ``files.sha256``, ``files-signed.sha256`` and
 ``authenticode.txt``, and the package's ``BUILD-INFO.txt`` (``--build-info``, default next to ``--sums``) must say the
 attestation was verified (a ``-NoAttestationCheck`` or test-certificate rehearsal is refused). The data release (repo, tag) comes from ``src/Data.Build/data-release.lock.json``
 (``--data-lock``). Exit code 0 = written, 1 = a missing input (installer or espeak-ng source line, notes file), 2 = bad arguments.
@@ -110,13 +110,14 @@ def body(version, sums, repo, notes, signed=False, espeak_archive=None, data=Non
     else:
         lines += [
             "3. **Signature** : clic droit sur le fichier → « Propriétés » → onglet « Signatures numériques ». La signature "
-            "doit être au nom du développeur de Pépite, avec une date d'horodatage ; « Détails » doit indiquer « Cette "
-            "signature numérique est correcte ». S'il n'y a pas d'onglet « Signatures numériques », ne lancez pas le fichier.",
+            "doit être au nom du développeur de Pépite, précédé de « Open Source Developer », avec une date d'horodatage ; "
+            "« Détails » doit indiquer « Cette signature numérique est correcte ». S'il n'y a pas d'onglet « Signatures "
+            "numériques », ne lancez pas le fichier.",
             "4. **« Windows a protégé votre ordinateur » (SmartScreen)** : le certificat de signature est encore récent, "
-            "Windows peut encore afficher ce message ; il doit alors indiquer comme éditeur le nom du développeur. Cliquez "
-            "sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**. **Si Windows affiche « Éditeur "
-            "inconnu », ne lancez pas le fichier** : ce n'est pas le programme signé ; téléchargez-le à nouveau depuis cette "
-            "page.",
+            "Windows peut encore afficher ce message ; il doit alors indiquer comme éditeur « Open Source Developer », suivi "
+            "du nom du développeur. Cliquez sur **« Informations complémentaires »**, puis sur **« Exécuter quand même »**. "
+            "**Si Windows affiche « Éditeur inconnu », ne lancez pas le fichier** : ce n'est pas le programme signé ; "
+            "téléchargez-le à nouveau depuis cette page.",
             "",
             "**Ordinateurs gérés (écoles)** : l'installation sans question pour tous les postes est décrite dans "
             "`DEPLOIEMENT.txt` ; sur un poste géré, demandez au service informatique.",

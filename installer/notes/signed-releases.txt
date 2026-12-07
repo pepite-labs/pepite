@@ -1,3 +1,4 @@
 # Versions released signed (plan certum-signing): one x.y.z per line. The online help (build_help_site.py) renders the
 # LISEZ-MOI of a listed version with the signed wording (notes/signature-signee*.txt), any other with the unsigned one.
 # Add the version here in the release-preparation commit of a signed release (its CI build runs with -SignedRelease).
+0.11.4

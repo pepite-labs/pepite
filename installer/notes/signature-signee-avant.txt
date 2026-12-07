@@ -1,7 +1,8 @@
      Vérifiez aussi la signature : clic droit sur le fichier ->
      « Propriétés » -> onglet « Signatures numériques ». La
-     signature doit être au nom du développeur de Pépite (son nom
-     est indiqué sur la page des testeurs, partie Contact :
+     signature doit être au nom du développeur de Pépite, précédé
+     de « Open Source Developer » (son nom est indiqué sur la page
+     des testeurs, partie Contact :
      https://pepite-labs.github.io/pepite/beta/#contact). S'il n'y a
      pas d'onglet « Signatures numériques », n'installez pas ce
      fichier.

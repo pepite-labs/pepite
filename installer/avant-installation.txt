@@ -21,6 +21,7 @@ sans mot de passe administrateur. « Pour tous les utilisateurs » : il faut un
 compte administrateur ; c'est le choix conseillé dans une école.
 
 Depuis la version 0.11.4, les versions publiées de Pépite sont signées
-numériquement : Windows indique le nom du développeur de Pépite comme éditeur
-(son nom est indiqué sur la page des testeurs, partie Contact). Si un fichier
+numériquement : Windows indique comme éditeur « Open Source Developer », suivi
+du nom du développeur de Pépite (son nom est indiqué sur la page des testeurs,
+partie Contact). Si un fichier
 qui se présente comme Pépite affiche « Éditeur inconnu », supprimez-le.

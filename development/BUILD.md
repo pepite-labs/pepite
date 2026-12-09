@@ -843,6 +843,13 @@ Every release from 0.11.4 is signed. Owner ≈ 10 minutes (five moments, marked 
    after publishing, or rejected (**owner**); the testers-page SHA-256 commit on `main`; a « Run workflow » of
    `pages.yml` with `help: release` (owner approves `github-pages`). The release guard of `build_help_site.py` (§ 2c)
    fails any Pages run while the release is still a draft.
+7. **Partner Center (Microsoft Store, plan microsoft-store)** (**owner**, after step 6): new submission of the
+   Store app with the **new versioned package URL**
+   `https://github.com/pepite-labs/pepite/releases/download/v<v>/Pepite-<v>-installation.exe` (same silent parameters,
+   architecture, language and return codes as `development/store/listing-fr.md` § 3, internal) and the « Quoi de
+   neuf » text (a short French summary of the Nouveautés). The Store never updates existing EXE installs: Store
+   users reinstall from the Store (owner decision 7). **Never `gh release upload --clobber` an installer once it was
+   submitted to the Store** (its URL must keep serving the same bytes): a fix is a new version.
 
 ## 2c. Online help on GitHub Pages (plan 13, A10)
 
@@ -901,6 +908,20 @@ shows the interim sentence and a download link that works only once the release 
 `github-pages` deployment after publishing (or reject it before dispatching the run that puts the hash in). Since
 2026-12-03 a tag run whose release is not published yet (still a draft) fails at once with that advice: `/versions/`
 lists only published releases.
+
+**Stable privacy page and Store page (plan microsoft-store, 2026-12-09).** With `--pages`, the build also writes
+`/vie-privee/index.html` (`privacy_page`): the online `<latest>/aide/vie-privee.html` (so the text never drifts from
+the help installed with the latest version), with its relative links rewritten to `../<latest>/aide/…`, its own title,
+description and canonical address, a banner naming the help version it comes from, and one sentence on the Microsoft
+Store (installing from the Store goes through Microsoft's service; Pépite itself sends nothing). It is checked like a
+page of `site/` and listed in the sitemap; `vie-privee` is reserved (`site/` may not hold it). Its address
+`https://pepite-labs.github.io/pepite/vie-privee/` is the privacy URL of the Store listing. `site/microsoft-store/` is
+the maintained page « Pépite dans le Microsoft Store » (updates, coexistence with a GitHub copy, start with Windows,
+pupils' data, silent parameters and return codes); it does not link the Store listing until it is live (TODO comment
+in the page; that absolute link will also need to be allowed by `check_page`). Until the listing is live it is
+worded « bientôt » (future tense) and carries `<!-- no-sitemap -->`: `build_help_site.py` publishes a `site/` page
+with that comment but leaves it out of `sitemap.xml` (owner decision 10); remove the comment when the page switches to
+the present tense.
 
 **Release guard (plan certum-signing, 2026-12-06).** With `--pages` and `--releases`, `build_help_site.py` also
 refuses the site's own pages when they were written for a release that is not published yet: the testers page must

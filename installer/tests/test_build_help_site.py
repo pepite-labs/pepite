@@ -174,11 +174,36 @@ class BuildHelpSiteTest(unittest.TestCase):
             self.assertTrue([p for p in bs.check_page(out, "index.html") if "neither relative" in p], bad)
         with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as h:
             h.write(home)
+        privacy = self.read(out, "vie-privee", "index.html")               # the stable privacy page (Store listing)
+        self.assertEqual(bs.check_page(out, "vie-privee/index.html"), [])
+        self.assertIn('<link rel="canonical" href="%svie-privee/">' % bs.SITE_URL, privacy)
+        self.assertIn('href="../%s/aide/style.css"' % self.minor, privacy)
+        self.assertIn('href="../%s/aide/enseignants.html#journal"' % self.minor, privacy)
+        self.assertIn('href="#contenu"', privacy)                           # an anchor of the page stays
+        self.assertIn("Microsoft Store", privacy)
+        self.assertIn('href="../beta/index.html#contact"', privacy)         # the contact line
+        self.assertIn("GitHub Pages", privacy)
+        self.assertNotIn("aria-current", privacy)
+        self.assertNotIn("autres-versions", privacy)                        # generated before the versions footer
+        self.assertNotIn("Aide en ligne de Pépite", privacy)
+        with open(os.path.join(AIDE, "vie-privee.html"), encoding="utf-8") as h:
+            installed = h.read()
+        self.assertNotIn("Microsoft Store", installed)                       # the installed help is unchanged
+        self.assertIn(installed[installed.index('<h2 id="donnees">'):installed.index("</main>")], privacy)
         ns = {"s": bs.SITEMAP_NS}                                           # sitemap.xml: valid, absolute, existing
         locs = [e.text for e in ET.parse(os.path.join(out, "sitemap.xml")).getroot().findall("s:url/s:loc", ns)]
         self.assertEqual(locs[0], bs.SITE_URL)
         self.assertIn(bs.SITE_URL + "beta/", locs)
         self.assertIn(bs.SITE_URL + "nouveautes/", locs)
+        self.assertIn(bs.SITE_URL + "vie-privee/", locs)
+        for d, _, fs in os.walk(pages):                                     # a no-sitemap page: published, not listed
+            for f in fs:
+                if f.endswith(".html"):
+                    rel = os.path.relpath(os.path.join(d, f), pages).replace(os.sep, "/")
+                    with open(os.path.join(d, f), encoding="utf-8") as h:
+                        if bs.NO_SITEMAP in h.read():
+                            self.assertTrue(os.path.isfile(os.path.join(out, *rel.split("/"))), rel)
+                            self.assertNotIn(bs.page_url(rel), locs)
         self.assertIn(bs.SITE_URL + "%s/aide/" % self.minor, locs)
         self.assertIn(bs.SITE_URL + "%s/aide/vie-privee.html" % self.minor, locs)
         self.assertFalse([u for u in locs if "/aller/" in u])               # not the redirect stubs
@@ -199,6 +224,9 @@ class BuildHelpSiteTest(unittest.TestCase):
                .replace("</main>", "<p>a" + "@" + "b.example.org</p></main>"))
         with open(os.path.join(pages, "p", "index.html"), "w", encoding="utf-8") as h:
             h.write(bad)
+        os.makedirs(os.path.join(pages, "q"))                              # published, left out of the sitemap
+        with open(os.path.join(pages, "q", "index.html"), "w", encoding="utf-8") as h:
+            h.write(good.replace("<body>", "<body>\n" + bs.NO_SITEMAP, 1))
         for f in ("beta.css", "contact.js"):
             shutil.copyfile(os.path.join(REPO, "site", "beta", f), os.path.join(pages, "p", f))
         shutil.copytree(os.path.join(REPO, "site", "beta", "img"), os.path.join(pages, "p", "img"))
@@ -213,6 +241,8 @@ class BuildHelpSiteTest(unittest.TestCase):
         self.assertIn("url=%s/aide/index.html" % self.minor, self.read(out, "index.html"))   # no home page: redirect
         self.assertNotIn(bs.SITE_URL + "\n", self.read(out, "sitemap.xml"))
         self.assertIn("<loc>%sp/</loc>" % bs.SITE_URL, self.read(out, "sitemap.xml"))
+        self.assertTrue(os.path.isfile(os.path.join(out, "q", "index.html")))
+        self.assertNotIn("<loc>%sq/</loc>" % bs.SITE_URL, self.read(out, "sitemap.xml"))
         os.makedirs(os.path.join(pages, self.minor))                       # never over a version folder
         with open(os.path.join(pages, self.minor, "x.html"), "w", encoding="utf-8") as h:
             h.write(good)
@@ -349,6 +379,18 @@ class BuildHelpSiteTest(unittest.TestCase):
         with self.assertRaises(bs.SiteError) as e:
             bs.lisez_moi(src)
         self.assertIn("data-YYYY.MM", str(e.exception))
+
+    def test_privacy_page_needs_its_markers(self):
+        page = bs.transform_page('<head><title>Vie privée — Aide</title></head><body>\n<header class="haut"></header>'
+                                 '<a href="vie-privee.html" aria-current="page">V</a><h1>T</h1>', "0.10", privacy=True)
+        text = bs.privacy_page(page, "0.10")
+        self.assertIn('href="../0.10/aide/vie-privee.html"', text)
+        self.assertLess(text.index("GitHub Pages"), text.index("Microsoft Store"))
+        for missing in ("</head>", 'aria-current="page"', "<title>Vie privée — Aide</title>"):
+            with self.assertRaises(bs.SiteError):
+                bs.privacy_page(page.replace(missing, ""), "0.10")
+        with self.assertRaises(bs.SiteError):                              # the banner of another minor
+            bs.privacy_page(page, "0.11")
 
     def test_transform_needs_its_markers(self):
         with self.assertRaises(bs.SiteError):

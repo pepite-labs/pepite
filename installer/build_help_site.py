@@ -26,6 +26,8 @@ folder), so the help files stay the same and ``help_lint --stage`` checks them a
     <site>/<minor>/THIRD-PARTY-NOTICES.txt, COPYING, DEPLOIEMENT.txt, LISEZ-MOI.txt
     <site>/beta/...                   with --pages <dir>: the site's own pages (the repository's site/), copied
     <site>/nouveautes/...             (same: the announcement pages, one folder per feature)
+    <site>/vie-privee/index.html      with --pages: the privacy policy at a stable address (Microsoft Store listing),
+                                      generated from <latest>/aide/vie-privee.html (:func:`privacy_page`)
 
 ``--pages`` adds pages that are not part of the help, such as the testers page ``site/beta/index.html``: every file of
 ``<dir>`` is copied to the same place under ``<site>`` (never over a minor folder or ``sitemap.xml``; a
@@ -37,7 +39,8 @@ the site, absolute links only to the project on GitHub (:data:`SITE_LINKS`), fil
 bytes. Unlike the help they may link the project on GitHub, a ``<link rel="canonical">`` may name the page's own public
 address (:func:`page_url`), and the « tu / vous » rule is not applied (a poster's alt text quotes its « tu »).
 ``sitemap.xml`` lists, for search engines, the absolute address (:data:`SITE_URL`) of every page of ``--pages``
-(``x/index.html`` as ``x/``) and of the ``<latest>/aide/*.html`` pages (not the ``aller/`` redirect stubs).
+(``x/index.html`` as ``x/``) but those carrying :data:`NO_SITEMAP`, and of the ``<latest>/aide/*.html`` pages (not
+the ``aller/`` redirect stubs).
 ``--releases`` adds ``versions/`` (checked like a page of ``--pages``) and the versions footer of the online help: it
 is added after ``help_lint`` has checked the help as installed (its ``../../versions/`` link leaves the help folder,
 which the installed help may not do), so the installed help never links a page that exists only online.
@@ -101,6 +104,9 @@ SITE_URL = "https://pepite-labs.github.io/pepite/"     # where pages.yml publish
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
 
+# a page of --pages carrying this comment is published but left out of sitemap.xml (plan microsoft-store, owner
+# decision 10: the « bientôt » Store page before the listing is live)
+NO_SITEMAP = "<!-- no-sitemap -->"
 CANONICAL = re.compile(r'<link\s+rel="canonical"\s+href="([^"]*)"\s*/?>')
 
 
@@ -128,6 +134,48 @@ def transform_page(html, minor, privacy=False):
             raise SiteError("privacy page without </h1>")
         html = html.replace("</h1>", "</h1>\n" + PRIVACY, 1)
     return html
+
+
+PRIVACY_DIR = "vie-privee"   # the stable privacy address /pepite/vie-privee/ (plan microsoft-store, S2)
+PRIVACY_STORE = ("<p>Si vous installez Pépite depuis le Microsoft Store, le Microsoft Store télécharge le programme "
+                 "d'installation depuis GitHub (la page des versions de Pépite)&#8239;; Microsoft et GitHub appliquent leurs "
+                 "propres règles de confidentialité. Pépite lui-même n'envoie rien.</p>")
+PRIVACY_CONTACT = ('<p>Une question sur la vie privée ou sur vos données&#8239;? '
+                   '<a href="../beta/index.html#contact">Écrivez-nous</a>.</p>')
+ARIA_CURRENT = ' aria-current="page"'
+PRIVACY_DESCRIPTION = ("Politique de confidentialité de Pépite : le logiciel travaille sans Internet et n'envoie rien. "
+                       "Ce qu'il voit, ce qu'il garde et où.")
+LINK_ATTR = re.compile(r'\b(href|src)="([^"]*)"')
+TITLE = re.compile(r"<title>[^<]*</title>")
+
+
+def privacy_page(html, latest):
+    """The stable privacy page ``vie-privee/index.html`` from the online ``<latest>/aide/vie-privee.html`` (already
+    through :func:`transform_page`): the same text, so it never drifts from the help installed with the latest
+    version, plus one sentence on the Microsoft Store and a contact line; its relative links rewritten to ``../<latest>/aide/…``, its own
+    title, description and canonical address, and a banner naming the help it comes from. Raises SiteError when a
+    marker is missing."""
+    for marker in (banner(latest), PRIVACY, "</head>", ARIA_CURRENT):
+        if html.count(marker) != 1:
+            raise SiteError("%s/aide/vie-privee.html: no single %s for the stable privacy page" % (latest, marker[:40]))
+    if len(TITLE.findall(html)) != 1:
+        raise SiteError("%s/aide/vie-privee.html: no single <title>" % latest)
+
+    def relink(m):
+        value = m.group(2)
+        if not value or value.startswith(("#", "/", "\\")) or help_lint.SCHEME.match(value):
+            return m.group(0)
+        path, _, frag = value.partition("#")
+        target = posixpath.normpath(posixpath.join("..", latest, "aide", path))
+        return '%s="%s%s"' % (m.group(1), target, "#" + frag if frag else "")
+    html = LINK_ATTR.sub(relink, html)
+    html = html.replace(ARIA_CURRENT, "", 1)                  # the menu's « Vie privée » is now the help's page
+    html = TITLE.sub("<title>Vie privée — Pépite</title>", html, count=1)
+    html = html.replace("</head>", '<meta name="description" content="%s">\n<link rel="canonical" href="%s">\n</head>'
+                        % (PRIVACY_DESCRIPTION, page_url(PRIVACY_DIR + "/index.html")), 1)
+    html = html.replace(banner(latest), '<p class="en-ligne">Politique de confidentialité de Pépite — le texte de la page '
+                        '« Vie privée » de l\'aide de la version %s, installée avec Pépite.</p>' % latest, 1)
+    return html.replace(PRIVACY, PRIVACY + "\n" + PRIVACY_STORE + "\n" + PRIVACY_CONTACT, 1)
 
 
 # where a source tree keeps its <Version>: src/Directory.Build.props since 0.11.4 (plan certum-signing), the keyboard
@@ -309,7 +357,12 @@ def copy_pages(pages, out, latest, reserved):
 def sitemap(out, pages_html, latest):
     """The text of ``sitemap.xml``: the pages of ``--pages`` and the help pages of the ``latest`` minor."""
     aide = ["%s/aide/%s" % (latest, f) for f in os.listdir(os.path.join(out, latest, "aide")) if f.endswith(".html")]
-    rels = sorted(pages_html, key=page_url) + sorted(aide, key=page_url)   # the home first, a folder before its pages
+    listed = []
+    for rel in pages_html:                              # a page marked NO_SITEMAP is published but not listed
+        with open(os.path.join(out, *rel.split("/")), encoding="utf-8") as h:
+            if NO_SITEMAP not in h.read():
+                listed.append(rel)
+    rels = sorted(listed, key=page_url) + sorted(aide, key=page_url)   # the home first, a folder before its pages
     root = ET.Element("urlset", xmlns=SITEMAP_NS)
     for rel in rels:
         ET.SubElement(ET.SubElement(root, "url"), "loc").text = page_url(rel)
@@ -414,9 +467,16 @@ def build(out, fonts, versions, latest, pages=None, releases=None):
     open(os.path.join(out, ".nojekyll"), "w").close()   # serve the files as they are
     html = []
     if pages:
-        reserved = set(versions) | {".nojekyll", "sitemap.xml", "versions"} | (set() if home else {"index.html"})
+        reserved = (set(versions) | {".nojekyll", "sitemap.xml", "versions", PRIVACY_DIR}
+                    | (set() if home else {"index.html"}))
         extra, html = copy_pages(pages, out, latest, reserved)
         problems += ["pages: %s" % p for p in extra]
+        with open(os.path.join(out, latest, "aide", "vie-privee.html"), encoding="utf-8") as h:   # before the
+            text = privacy_page(h.read(), latest)                                      # versions footer
+        os.makedirs(os.path.join(out, PRIVACY_DIR))
+        with open(os.path.join(out, PRIVACY_DIR, "index.html"), "w", encoding="utf-8", newline="\n") as h:
+            h.write(text)
+        html.append(PRIVACY_DIR + "/index.html")
     if releases:
         html = html + add_versions(out, releases, latest, versions)
     if pages and releases:                              # pages written for a release not published yet: refused

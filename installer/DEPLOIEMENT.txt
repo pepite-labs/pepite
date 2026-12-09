@@ -276,6 +276,17 @@ sur un PC Windows 11 ARM).
   Pour /CONFIG, mettez settings.json dans le paquet .intunewin et
   passez /CONFIG="settings.json".
 
+  Microsoft Store : la fiche de Pépite dans le Store installe le
+  même programme d'installation signé, mais seulement pour le compte
+  qui l'installe (/CURRENTUSER), sans configuration d'établissement,
+  et le Store ne le met jamais à jour. Dans un établissement, gardez
+  le programme d'installation de la page des versions sur GitHub,
+  déployé pour tous les utilisateurs (/ALLUSERS, § 2) par Intune
+  Win32, SCCM ou un script. Le type d'application « Microsoft Store
+  (nouveau) » d'Intune n'est pas prévu ni testé pour Pépite
+  (installation par utilisateur ; un poste où Pépite est installé
+  pour tous refuse l'installation du Store, code 1).
+
 
 7. SIGNATURE, APPLOCKER, APP CONTROL, SMARTSCREEN, ANTIVIRUS
 --------------------------------------------------------------------

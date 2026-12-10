@@ -1,0 +1,13 @@
+# Plural nouns never marked plural in the bar (build_pictos.py map → table plural_picto; 0.12.0 I5, D38).
+# Lines: form<TAB>never<TAB>reason. The rules already leave out invariable nouns (souris, bras), nouns without a
+# singular (gens), and plurals ARASAAC draws itself (lunettes, ciseaux, enfants); list here what the rules miss —
+# typically a singular picture that already shows many things, where two copies would mislead.
+#
+# Review of 2026-12-10 (sheet --forms plurals, 200 most frequent marked forms): the singular picture already shows
+# a mass or a group.
+cheveux	never	a head of hair already
+poils	never	fur already
+herbes	never	a tuft of grass already
+eaux	never	water (mass noun)
+groupes	never	the picture is already a group of people
+familles	never	the picture is already a family

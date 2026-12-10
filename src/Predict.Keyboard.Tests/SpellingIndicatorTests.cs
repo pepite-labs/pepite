@@ -24,6 +24,7 @@ public class SpellingIndicatorTests : IDisposable
         ("maison", "mEz§", 400), ("maisons", "mEz§", 90), ("mais", "mE", 5000), ("mai", "mE", 50), ("école", "ekOl", 200),
         ("femme", "fam", 500), ("pomme", "pOm", 60), ("paume", "pom", 10), ("le", "l°", 20000), ("la", "la", 18000),
         ("l", "l", 900), ("vert", "vER", 60), ("ver", "vER", 10), ("chat", "Sa", 300), ("pierre", "pjER", 80),
+        ("ma", "ma", 2000), ("je", "Z°", 20000),
     };
 
     public SpellingIndicatorTests()
@@ -135,6 +136,95 @@ public class SpellingIndicatorTests : IDisposable
         foreach (var c in "zon ") t.Type(c);
         Assert.False(t.Finished!.Value.Split);
         Assert.Equal("maizon", t.Finished.Value.Word);
+    }
+
+    /// <summary>The ✓ of the word being typed, as the controller asks it.</summary>
+    private SpellingMark TypingMark(WordTracker t)
+    {
+        var w = t.Typing!.Value;
+        return SpellingIndicator.Typing(w, x => _e.KnowsForMark(x, w.SentenceStart));
+    }
+
+    [Fact]
+    public void A_Capitalised_Known_Word_At_A_Sentence_Start_Is_Green()
+    {
+        // fix-first-word (owner 2026-12-10): the capital is not why « Ma » had no ✓ — a known word at a seeded sentence start
+        // is ✓ while typing and once finished, also after « . »
+        foreach (var w in new[] { "Ma", "Le", "La", "Je", "Maison" })
+        {
+            var t = new WordTracker();
+            t.Seed("", Array.Empty<string>(), 0, "", '\0', "win32", atSentenceStart: true);
+            foreach (var c in w) t.Type(c);
+            Assert.True(t.Typing!.Value.SentenceStart);
+            Assert.Equal(SpellingMark.Known, TypingMark(t));
+            t.Type(' ');
+            Assert.Equal(SpellingMark.Known, SpellingIndicator.Finished(t.Finished!.Value, x => _e.Check(x)));
+            foreach (var c in "chat. " + w) t.Type(c);                                  // the next sentence
+            Assert.Equal(SpellingMark.Known, TypingMark(t));
+            t.Type(' ');
+            Assert.Equal(SpellingMark.Known, SpellingIndicator.Finished(t.Finished!.Value, x => _e.Check(x)));
+        }
+    }
+
+    [Fact]
+    public void The_First_Word_After_An_Unseeded_Reset_Has_No_Mark_Until_A_Read_Seeds_It()
+    {
+        // the owner's report: Pause → Reprendre (or Pépite started with Notepad in front) reset the tracker with no read, so
+        // « Ma » was a fragment (unknown start) and never marked; the controller now reads there (seed only), which gives
+        // its start
+        var t = new WordTracker();
+        t.Reset();
+        foreach (var c in "Ma") t.Type(c);
+        Assert.True(t.Typing!.Value.Split);
+        Assert.Equal(SpellingMark.None, TypingMark(t));
+        t.Reset();
+        t.Seed("", Array.Empty<string>(), 0, "", '\0', "win32", atSentenceStart: true);   // the resume / start read
+        foreach (var c in "Ma") t.Type(c);
+        Assert.False(t.Typing!.Value.Split);
+        Assert.Equal(SpellingMark.Known, TypingMark(t));
+        t.Type(' ');
+        Assert.Equal(SpellingMark.Known, SpellingIndicator.Finished(t.Finished!.Value, x => _e.Check(x)));
+        // « . Maizon␣ » after a seeded start: still ≈
+        foreach (var c in "chat. Maizon ") t.Type(c);
+        Assert.Equal(SpellingMark.SoundsLike, SpellingIndicator.Finished(t.Finished!.Value, x => _e.Check(x)));
+    }
+
+    [Fact]
+    public void A_Read_Of_An_Empty_Field_Seeds_A_Sentence_Start_And_The_First_Word_Is_Marked()
+    {
+        // owner 2026-12-10: « the read succeeded, the field is empty » is not « the app cannot be read ». The win32 / UIA / IA2
+        // reads give this context for an empty document (caret 0, nothing before or after): valid, empty, start of the text
+        foreach (var ctx in new[] { ContextExtractor.Extract("", 0, false, false), ContextExtractor.ExtractAround("", "", false, false) })
+        {
+            Assert.True(ctx.Valid);
+            Assert.Equal("", ctx.Prefix);
+            Assert.Empty(ctx.Context);
+            Assert.True(ctx.AtSentenceStart);
+            var t = new WordTracker();
+            t.Reset();
+            // as OnRead seeds it
+            t.Seed(ctx.Prefix, ctx.Context, ctx.Separators, ctx.Suffix, ctx.NextChar, "win32", ctx.AtSentenceStart, ctx.Apostrophe);
+            foreach (var c in "Ma") t.Type(c);
+            Assert.False(t.Typing!.Value.Split);
+            Assert.True(t.Typing!.Value.SentenceStart);
+            Assert.Equal(SpellingMark.Known, TypingMark(t));
+            t.Type(' ');
+            Assert.Equal(SpellingMark.Known, SpellingIndicator.Finished(t.Finished!.Value, x => _e.Check(x)));
+        }
+        // a window cut before the caret (not the start of the document) is no sentence start, but still a known start
+        var cut = ContextExtractor.Extract("", 0, true, false);
+        Assert.True(cut.Valid);
+        Assert.False(cut.AtSentenceStart);
+        var u = new WordTracker();
+        u.Seed(cut.Prefix, cut.Context, cut.Separators, cut.Suffix, cut.NextChar, "uia", cut.AtSentenceStart);
+        foreach (var c in "ma") u.Type(c);
+        Assert.False(u.Typing!.Value.Split);
+        Assert.Equal(SpellingMark.Known, TypingMark(u));
+        // only a read that failed (keys-only host, unreadable app) leaves the first word unmarked: no Seed after the Reset
+        var k = new WordTracker();
+        k.Reset();
+        foreach (var c in "Ma") k.Type(c);
+        Assert.Equal(SpellingMark.None, TypingMark(k));
     }
 
     [Fact]
@@ -333,6 +423,24 @@ public class SpellingIndicatorTests : IDisposable
                     Assert.True(m.MarkerHeight(pictures, keys) <= m.TileHeight(pictures, keys) + 0.5, $"{size} pictures={pictures} keys={keys}");
                     Assert.True(m.MarkerDiameter(pictures) >= m.WordPt, $"{size}: the marker is at least a word high");
                 }
+    }
+
+    [Fact]
+    public void Marker_Is_Neutral_And_Readable()
+    {
+        // 0.12.0 (D12 amended 2026-12-10): ✓ / ≈ / ? share one neutral ring with no fill — the symbol and the accessible
+        // name carry the meaning, never a colour that could be read as a tile's; « ne » keeps its amber disc (0.11.0, Q4)
+        Assert.True(MarkerLook.Neutral(SpellingMark.Known));
+        Assert.True(MarkerLook.Neutral(SpellingMark.SoundsLike));
+        Assert.True(MarkerLook.Neutral(SpellingMark.Unknown));
+        Assert.False(MarkerLook.Neutral(SpellingMark.Grammar));
+        foreach (var size in new[] { BarSize.S, BarSize.M, BarSize.L, BarSize.XL })
+            foreach (var pictures in new[] { true, false })
+                Assert.InRange(MarkerLook.Ring(BarMetrics.For(size).MarkerDiameter(pictures)), 2, 6);
+        // WCAG 2.2 SC 1.4.3 (text ≥ 4.5:1) against the bar's background; the formula checked on known pairs
+        Assert.Equal(21.0, MarkerLook.Contrast(0xFFFFFF, 0x000000), 2);
+        Assert.Equal(1.0, MarkerLook.Contrast(0x1F2937, 0x1F2937), 6);
+        Assert.InRange(MarkerLook.Contrast(MarkerLook.Ink, MarkerLook.BarBackground), 11.8, 11.9);
     }
 
     [Fact]

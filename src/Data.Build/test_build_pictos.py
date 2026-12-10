@@ -234,6 +234,135 @@ class AttributionTests(unittest.TestCase):
 
 
 
+class PluralTests(unittest.TestCase):
+    """0.12.0 I5 (D38): which pictured forms are marked plural (table plural_picto)."""
+
+    def setUp(self):
+        C, Ch = B.Cand, B.Choice
+        # pictograms: 1 sapin (plural field « sapins »), 2 enfant, 3 « enfants » (its own group picture), 4 lunettes,
+        # 5 souris (animal), 6 gens, 7 chat, 8 a second chat picture
+        self.idx = {
+            "sapin": [C(1, 2, 0, False, True, False)], "sapins": [C(1, 2, 0, True, True, False)],
+            "enfant": [C(2, 2, 0, False, True, False)], "enfants": [C(3, 2, 0, False, True, False), C(2, 2, 0, True, True, False)],
+            "lunettes": [C(4, 2, 0, False, True, False)], "souris": [C(5, 2, 0, False, True, False)],
+            "gens": [C(6, 2, 0, False, True, False)], "chat": [C(7, 2, 0, False, True, False)],
+        }
+        self.mapping = {
+            "sapin": Ch(1, "form", "sapin", "NOM"), "sapins": Ch(1, "form", "sapin", "NOM"),
+            "enfant": Ch(2, "form", "enfant", "NOM"), "enfants": Ch(3, "form", "enfant", "NOM"),
+            "lunettes": Ch(4, "form", "lunette", "NOM"), "souris": Ch(5, "form", "souris", "NOM"),
+            "gens": Ch(6, "form", "gens", "NOM"), "chat": Ch(7, "form", "chat", "NOM"),
+            "chats": Ch(8, "lemma", "chat", "NOM"),             # a different picture than the singular's
+            "pommes": Ch(9, "lemma", "pomme", "NOM"),          # the singular « pomme » has no picture of its own
+            "portes": Ch(10, "lemma", "porter", "VER"),        # pictured for the verb (« tu portes »)
+            "paris": Ch(11, "form", "pari", "NOM"),
+            "cheveux": Ch(12, "lemma", "cheveu", "NOM"),
+        }
+        N = {"N"}
+        self.analyses = {
+            "sapins": [("sapin", N, "p")], "sapin": [("sapin", N, "s")],
+            "enfants": [("enfant", N, "p")], "lunettes": [("lunette", N, "p")],
+            "souris": [("souris", N, "i"), ("sourire", {"V3_i"}, None)], "gens": [("gens", N, "p")],
+            "chats": [("chat", N, "p")], "pommes": [("pomme", N, "p")],
+            "portes": [("porte", N, "p"), ("porter", {"V1_it"}, None)],
+            "paris": [("pari", N, "p"), ("Paris", {"MP"}, "i")], "cheveux": [("cheveu", N, "p")],
+            "fils": [("fil", N, "p"), ("fils", N, "i")],
+        }
+        self.singulars = {"sapin": {"sapin"}, "enfant": {"enfant"}, "lunette": {"lunette"}, "chat": {"chat"},
+                          "pomme": {"pomme"}, "porte": {"porte"}, "pari": {"pari"}, "cheveu": {"cheveu"}}
+
+    def verdict(self, form, never=None, lower=None):
+        return B.plural_verdict(form, self.mapping[form], self.analyses, self.singulars, self.mapping, self.idx, never, lower)
+
+    def test_plural_through_the_singular_picture(self):
+        r = self.verdict("sapins")
+        self.assertEqual((r.plural, r.reason, r.lemma, r.singular), (True, "plural", "sapin", "sapin"))
+        # the singular has no picture: chosen through the lemma keyword, still marked
+        self.assertEqual(self.verdict("pommes")[2:4], (True, "plural"))
+
+    def test_singular_and_invariable_never_marked(self):
+        self.assertEqual(self.verdict("sapin")[2:4], (False, "not-plural-only"))
+        self.assertEqual(self.verdict("souris")[2:4], (False, "not-plural-only"))   # souris, bras, nez, prix
+
+    def test_no_singular_and_own_plural_picture(self):
+        self.assertEqual(self.verdict("gens")[2:4], (False, "no-singular"))
+        self.assertEqual(self.verdict("enfants")[2:4], (False, "own-plural-picture"))   # ARASAAC drew the group
+        self.assertEqual(self.verdict("lunettes")[2:4], (False, "own-plural-picture"))
+        self.assertEqual(self.verdict("chats")[2:4], (False, "differs-from-singular"))
+
+    def test_verb_picture_name_and_override(self):
+        self.assertEqual(self.verdict("portes")[2:4], (False, "picture-not-noun"))
+        self.assertEqual(self.verdict("paris", lower={"sapins"})[2:4], (False, "name"))   # « Paris » only with a capital
+        self.assertEqual(self.verdict("cheveux", never={"cheveux": "hair"})[2:4], (False, "override-never"))
+        self.assertEqual(self.verdict("cheveux", lower={"sapins"})[2:4], (False, "name"))   # exists only with a capital
+        self.assertTrue(self.verdict("cheveux").plural)
+
+    def test_verb_homograph_not_marked(self):
+        R = B.Reading
+        m = dict(self.mapping, portes=B.Choice(10, "form", "porte", "NOM"))
+        an, sg = self.analyses, self.singulars
+        # « portes »: tu portes (verb) ≥ 20 % of the noun → not marked; a rare verb reading does not count
+        r = B.plural_verdict("portes", m["portes"], an, sg, m, self.idx,
+                             readings={"portes": [R("porte", "NOM", 40.0), R("porter", "VER", 12.0)]})
+        self.assertEqual(r[2:4], (False, "verb-homograph"))
+        r = B.plural_verdict("portes", m["portes"], an, sg, m, self.idx,
+                             readings={"portes": [R("porte", "NOM", 40.0), R("porter", "VER", 2.0)]})
+        self.assertEqual(r[2:4], (True, "plural"))
+        # verb readings only (owner 2026-12-10): « cochons » (adjective reading) stays marked
+        self.assertFalse(B.verb_homograph([R("cochon", "NOM", 10.0), R("cochon", "ADJ", 8.0)]))
+        self.assertTrue(B.verb_homograph([R("porte", "NOM", 40.0), R("porter", "AUX", 9.0)]))
+
+    def test_pick_singular(self):
+        self.assertEqual(B.pick_singular("chevaux", ["cheval", "chevau"], {}), "cheval")
+        self.assertEqual(B.pick_singular("travaux", ["travail"], {}), "travail")
+        self.assertEqual(B.pick_singular("cheveux", ["cheveu"], {}), "cheveu")
+        self.assertEqual(B.pick_singular("yeux", ["oeil", "œil"], {"oeil": 1}), "oeil")
+
+    def test_rows_skip_forms_without_a_noun_analysis(self):
+        rows = B.plural_rows({"sapins": self.mapping["sapins"], "vite": B.Choice(20, "form", "vite", "ADV")},
+                             self.analyses, self.singulars, self.idx)
+        self.assertEqual([r.form for r in rows], ["sapins"])
+
+    def test_parse_tag(self):
+        self.assertEqual(B.parse_tag(":N:m:p"), ({"N"}, "p"))
+        self.assertEqual(B.parse_tag(":N:A:m:i#G#L"), ({"N", "A"}, "i"))
+        self.assertEqual(B.parse_tag(":N:f:s;ε"), ({"N"}, "s"))
+        self.assertEqual(B.parse_tag(":MP:e:i#C"), ({"MP"}, "i"))
+        self.assertEqual(B.parse_tag(":V1_it:Ip:2s")[1], None)
+
+    def test_load_noun_morph_and_overrides(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d:
+            db = os.path.join(d, "g.sqlite")
+            con = sqlite3.connect(db)
+            con.executescript("""CREATE TABLE lemma(id INTEGER PRIMARY KEY, lemma TEXT);
+                CREATE TABLE tag(id INTEGER PRIMARY KEY, tag TEXT UNIQUE, bits INTEGER, bits2 INTEGER NOT NULL DEFAULT 0);
+                CREATE TABLE morph(form TEXT, lemma_id INTEGER, tag_id INTEGER);
+                INSERT INTO lemma VALUES (1,'sapin'),(2,'Paris'),(3,'sœur');
+                INSERT INTO tag VALUES (1,':N:m:s',0,0),(2,':N:m:p',0,0),(3,':MP:e:i#C',0,0),(4,':N:f:s',0,0),(5,':N:f:p',0,0);
+                INSERT INTO morph VALUES ('sapin',1,1),('sapins',1,2),('Paris',2,3),('sœur',3,4),('sœurs',3,5);""")
+            con.commit()
+            con.close()
+            analyses, singulars = B.load_noun_morph(db)
+            p = os.path.join(d, "never.tsv")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("# comment\nCheveux\tnever\thair\n")
+            self.assertEqual(B.load_plural_overrides(p), {"cheveux": "hair"})
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("cheveux\talways\n")
+            with self.assertRaises(SystemExit):
+                B.load_plural_overrides(p)
+        self.assertEqual(analyses["sapins"], [("sapin", {"N"}, "p")])
+        self.assertEqual(singulars["sapin"], {"sapin"})
+        self.assertNotIn("Paris", singulars)
+        # « sœurs » (French.lex) is also found as « soeurs », the prediction lexicon's spelling, and is marked
+        self.assertEqual(analyses["soeurs"], [("sœur", {"N"}, "p")])
+        self.assertEqual(singulars["sœur"], {"sœur", "soeur"})
+        m = {"soeur": B.Choice(7, "form", "soeur", "NOM"), "soeurs": B.Choice(7, "lemma", "soeur", "NOM")}
+        r = B.plural_verdict("soeurs", m["soeurs"], analyses, singulars, m, {})
+        self.assertEqual((r.plural, r.singular), (True, "soeur"))
+
+
 class DataPathTest(unittest.TestCase):
     """D18: no bulk-data default under the source tree; a clear error instead."""
 

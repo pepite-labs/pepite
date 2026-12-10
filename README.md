@@ -26,7 +26,7 @@ mots personnels restent sur l'ordinateur. Les champs de mot de passe ne sont jam
 - Installation pour vous seul, ou pour tous les utilisateurs de l'ordinateur (écoles : installation silencieuse et fichier
   de configuration de l'établissement, voir `installer/DEPLOIEMENT.txt`).
 
-0.11.4 est une version de test publique (bêta : préversion, signée), sous .NET 10 ; la première version stable
+0.12.0 est une version de test publique (bêta : préversion, signée), sous .NET 10 ; la première version stable
 suivra les retours des testeurs.
 
 ## Licences
@@ -59,7 +59,7 @@ dotnet test Pepite.sln -c Release
 ```
 
 La base de mots et les autres données ne sont pas reconstruites à chaque fois : elles sont fournies déjà construites,
-dans la version de données `data-2026.11.3` des Releases. Une commande les télécharge dans un dossier de votre choix,
+dans la version de données `data-2026.12` des Releases. Une commande les télécharge dans un dossier de votre choix,
 vérifie leurs empreintes SHA-256, les dépose dans `src\Data.Build\out\` et vérifie la base de mots
 ([development/BUILD.md](development/BUILD.md) § 0) :
 

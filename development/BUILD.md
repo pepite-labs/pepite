@@ -23,7 +23,7 @@
 
 The word base and the other data are **provided already built** (owner decision 2026-11-16): a normal build — a
 developer, the GitHub Actions « app » workflow — does not rebuild them. One command downloads the data release
-(`src\Data.Build\data-release.lock.json`: GitHub Release `data-2026.11.3` of `pepite-labs/pepite`), checks every asset's
+(`src\Data.Build\data-release.lock.json`: GitHub Release `data-2026.12` of `pepite-labs/pepite`), checks every asset's
 SHA-256 and size, unpacks it into `src\Data.Build\out\` and checks the word base with `verify_data_pack.py`:
 
 ```
@@ -33,7 +33,7 @@ python -I src\Data.Build\fetch_data_release.py --cache <work>\data-cache
 | Asset | Unpacked into `out\` | Licence |
 |---|---|---|
 | `pepite-data-2026.11.1.zip` | `prediction.sqlite`, `prediction-SOURCES.txt`, `spelling.sqlite` + `spelling\`, `grammar.sqlite` + `grammar\` | CC BY-SA 4.0 + MPL-2.0 |
-| `pictos-arasaac-2026-11-08.zip` | `pictos.sqlite`, `ARASAAC-LICENCE.txt` | CC BY-NC-SA 4.0 (separate component) |
+| `pictos-arasaac-2026-11-08-2026-12-10.zip` | `pictos.sqlite`, `ARASAAC-LICENCE.txt` | CC BY-NC-SA 4.0 (separate component) |
 | `noms-2026.3.zip` | `noms-pack\noms\` | CC BY 4.0 |
 | `fonts-2026.11.zip` | `fonts\` | OFL 1.1 |
 | `espeak-ng-win-x64-724808c5.zip` | `espeak\` | GPL-3.0-or-later |
@@ -258,11 +258,13 @@ stops with a message.
 ```
 cd src/Data.Build
 python -I build_pictos.py fetch-index                                   # api.arasaac.org …/pictograms/all/fr (6.9 MB)
-python -I build_pictos.py map --lexique <Lexique383.tsv> --db out/prediction.sqlite   # uses picto_overrides.tsv
+python -I build_pictos.py map --lexique <Lexique383.tsv> --db out/prediction.sqlite   # uses picto_overrides.tsv,
+                                                                        # out/grammar.sqlite + picto_plural_overrides.tsv
 python -I build_pictos.py report --db out/prediction.sqlite             # coverage vs the D4b floors (work/coverage.json)
 python -I build_pictos.py fetch-images                                  # ~5 k PNGs, sequential, ≥ 0.3 s apart (~30 min), resumable
 python -I build_pictos.py pack                                          # → out/pictos.sqlite + out/ARASAAC-LICENCE.txt
 python -I build_pictos.py sheet --forms top300 --db out/prediction.sqlite   # contact sheets for review
+python -I build_pictos.py sheet --forms plurals --db out/prediction.sqlite  # the 200 most frequent forms marked plural
 python -I -m unittest discover -s . -p test_build_pictos.py
 ```
 
@@ -271,7 +273,15 @@ subtitle held-out text 53 %, wiki 38 %, lexicon 52 %, measured on 2026-11-08 wit
 gates are superseded, and the distance to the plan-02 prototype is printed for information only.
 `fetch-images` downloads the most frequent words' pictures first (a CDN 404 is retried once on the API URL); `pack --partial` packs what is already
 fetched (the words of missing pictures get none; meta `partial` says so) — re-run `pack` once the fetch is
-complete. The keyboard build copies `out/pictos.sqlite` + `ARASAAC-LICENCE.txt` next to the exe when they
+complete. 0.12.0 (D38): `map` also writes `work/plural.tsv` — every pictured noun with its verdict (plural through the
+singular or not, and why: `not-plural-only`, `no-singular`, `own-plural-picture`, `differs-from-singular`,
+`picture-not-noun`, `verb-homograph` (verb readings, not adjectives, ≥ 20 % of the noun's in Lexique), `name`, `override-never`) — from `grammar.sqlite` (`--grammar`, default `out/grammar.sqlite`; absent =
+no file, no marking) and `picto_plural_overrides.tsv` (`form<TAB>never`); `pack` turns it into the optional table
+`plural_picto(form)` (schema stays 1; meta `plural_forms`; the licence notice's « Modifications » says how the app may
+draw a plural) and copies it to `out/plural_report.tsv` for review (2 903 forms on 2026-12-10: +44 KB). Forms written
+with « œ » in `grammar.sqlite` are matched under their « oe » spelling. `package_data_release.py` names the picture asset
+`pictos-arasaac-<index>.zip` when the pack was built the day of its catalogue index, else
+`pictos-arasaac-<index>-<build>.zip` (a rebuilt pack never reuses a published name). The keyboard build copies `out/pictos.sqlite` + `ARASAAC-LICENCE.txt` next to the exe when they
 exist. Icon (committed output): `python -I make_icon.py` → `src/Predict.Keyboard/Assets/app.{svg,ico}`,
 `app-paused.ico` (deterministic).
 
@@ -466,6 +476,27 @@ gh release create data-2026.11.3 --repo pepite-labs/pepite --target main --title
 gh release view data-2026.11.3 --repo pepite-labs/pepite --json tagName,isDraft,isImmutable,assets   # 10 assets, tag set
 ```
 
+**`data-2026.12` (0.12.0, made and published 2026-12-11):** the same asset names as `data-2026.11.3` except
+`pictos-arasaac-2026-11-08-2026-12-10.zip` (replaces `pictos-arasaac-2026-11-08.zip`): the picture pack of D38 (table
+`plural_picto`, 2 903 forms; souris → 2546; bois / tour / tours without picture), `ca46810e…f5cc`, 13 934 572 bytes,
+entry date 2026-12-01. The seven other assets are **the `data-2026.11.3` files themselves** (downloaded from that
+release, `sha256sum -c` 8 × OK, uploaded unchanged): a new month changes the zip entry date and the fonts asset name, so
+`package_data_release.py` (run with a copy of the lock tagged `data-2026.12` on an unpack of `data-2026.11.3` with only
+`pictos.sqlite` / `ARASAAC-LICENCE.txt` replaced) was used for the picture zip only; its other zips held the same
+members and CRCs as the locked ones. `SHA256SUMS.txt` and `BUILD-INFO.txt` were written for the carried-forward assets
+(a note in `BUILD-INFO.txt` says so). Checked: `fetch_data_release.py --from` and, after the upload, `--cache` (8 × ok,
+315 files, data pack 0 problem(s)), `export.py --scan-data` on the unpacked tree (no note on the picture pack; the notes
+on `prediction.sqlite` / `grammar.sqlite` are those of the unchanged pepite-data asset), the `Data.Build` and installer
+Python suites. Created as the earlier ones (published, `--latest`, `--target main`) before pushing the commits that pin it:
+
+```
+S=<work>/data-release/data-2026.12
+(cd "$S" && sha256sum -c --strict SHA256SUMS.txt)
+gh release create data-2026.12 --repo pepite-labs/pepite --target main --title "Données 2026.12" --latest \
+    --notes-file "$S/BUILD-INFO.txt" "$S"/*.zip "$S"/espeak-ng-*.tar.gz "$S/SHA256SUMS.txt" "$S/BUILD-INFO.txt"
+gh release view data-2026.12 --repo pepite-labs/pepite --json tagName,isDraft,isImmutable,assets   # 10 assets, tag set
+```
+
 ## 2. Installer (plan 12, from 0.10.0)
 
 One command builds the installer from a clean checkout with the pinned data of § 1 in `src\Data.Build\out\`
@@ -475,10 +506,10 @@ committed.
 
 ```
 powershell -ExecutionPolicy Bypass -File installer\fetch_innosetup.ps1 -WorkDir <work> -Pin     # once: Inno Setup 7.1.1
-powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.11.4 -WorkDir <work> [-Private] [-VerifyReproducible]
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.12.0 -WorkDir <work> [-Private] [-VerifyReproducible]
 python -I -m unittest discover -s installer\tests -p test_release_lint.py
 # the CI form (plan 13, .github/workflows/app.yml): no word list, no earlier release, the data release's source archive
-powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.11.4 -WorkDir <work> -NoForbiddenList ^
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.12.0 -WorkDir <work> -NoForbiddenList ^
     -OldRelease none -EspeakSourceArchive <cache>\espeak-ng-<commit>.tar.gz
 ```
 

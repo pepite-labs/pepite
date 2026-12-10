@@ -112,6 +112,9 @@ A **case** is `{ category, context?, typed, intended }`
   An empty `typed` asks for next-word prediction from the context; suggestions are compared as the bar shows
   them (elisions with their apostrophe, `Elision.Apply`).
 - `category` — `phonetic` (dyslexic/sound spelling) or `completion` (normal prefix).
+- 0.12.0 (optional): `minLetters` — the case is asked as below « Proposer des mots après N lettres » with that N
+  (`PredictSameSoundOnly`; nothing with no letter); `never` — words that must not be in its bar; an empty `intended` —
+  the bar must be empty ([cases-min-letters.json](../src/Predict.Eval/cases-min-letters.json)).
 
 For each case we ask the engine for its top suggestions and find the **rank** of `intended`. Metrics:
 
@@ -1557,6 +1560,115 @@ ver, vers, vert, verbe, verdict, verger; « le mais » → même~, mai~, meilleu
 **Not done**: the optional ≈-list step (the strict group before the conflations in `Check`, « mere » → mère, mer, maire
 before meurt): for letters that are no word the group *is* the Lexique key, which merges é / è / eu (meurt) and u / ou
 (« bou » → bu), so it cannot separate them; a stricter test needs a letter-to-sound model of its own (owner decision).
+
+## Proposer après N lettres (0.12.0, plan teacher-feedback-0.12 I2, 2026-12-10)
+
+A specialised teacher's feedback: prediction short-circuits the pupil's phoneme → grapheme work, and « mai » → « même »
+green looks like « the same sound ». Owner decisions 1–2: a per-profile « Proposer des mots après N lettres » (1–4,
+default 1, the setting is I3): **with no letter typed nothing** (no next word), **below N letters only the words that
+sound exactly like the letters** (`PredictSameSoundOnly`, predict-core-design § 5m), from N letters the bar as before.
+This iteration is the engine path and the measurement only (no UI). Method: `Predict.Eval --min-letters N` (p = 0 → an
+empty bar, 1 ≤ p < N → `PredictSameSoundOnly`, p ≥ N → `Predict`) with `--min-letters-probe`; the shipped DB,
+`--grammar out\grammar.sqlite --names <pack 2026.2>`, lower case, **light**: `--max 2000` (E3 all its 1 536 words),
+`--select-cost 1`, one run at a time, HEAD `e926666` beside the working tree for N = 0.
+
+| Set (words) | N | KSS_0 | Δ vs N = 0 (pt) | KSS_1 | Δ (pt) | hit@8 next | hit@8 1 letter | 2 letters | 3 letters |
+|---|---|---|---|---|---|---|---|---|---|
+| E1 books (2 000) | 0 | 44.67 | — | 27.58 | — | 0.354 | 0.703 | 0.839 | 0.876 |
+| | 1 | 41.26 | **−3.41** | 24.16 | −3.42 | 0 | 0.703 | 0.839 | 0.876 |
+| | 2 | 33.19 | −11.48 | 19.57 | −8.01 | 0 | 0.040 | 0.839 | 0.876 |
+| | 3 | 26.53 | −18.14 | 14.36 | −13.22 | 0 | 0.040 | 0.300 | 0.876 |
+| | 4 | 21.24 | −23.43 | 9.92 | −17.66 | 0 | 0.040 | 0.300 | 0.382 |
+| E2 Vikidia (2 000) | 0 | 50.86 | — | 35.23 | — | 0.438 | 0.718 | 0.839 | 0.877 |
+| | 1 | 46.88 | **−3.98** | 31.26 | −3.97 | 0 | 0.718 | 0.839 | 0.877 |
+| | 2 | 39.26 | −11.60 | 26.56 | −8.67 | 0 | 0.056 | 0.839 | 0.877 |
+| | 3 | 32.33 | −18.53 | 21.29 | −13.94 | 0 | 0.056 | 0.273 | 0.877 |
+| | 4 | 26.70 | −24.16 | 16.41 | −18.82 | 0 | 0.056 | 0.273 | 0.317 |
+| E3 pupil-level sentences (1 536) | 0 | 54.57 | — | 36.64 | — | 0.413 | 0.738 | 0.887 | 0.949 |
+| | 1 | 51.37 | **−3.20** | 33.46 | −3.18 | 0 | 0.738 | 0.887 | 0.949 |
+| | 2 | 43.25 | −11.32 | 27.22 | −9.42 | 0 | 0.032 | 0.887 | 0.949 |
+| | 3 | 33.75 | −20.82 | 19.39 | −17.25 | 0 | 0.032 | 0.184 | 0.949 |
+| | 4 | 25.83 | −28.74 | 12.61 | −24.03 | 0 | 0.032 | 0.184 | 0.326 |
+| W Leipzig Wikipedia (2 000) | 0 | 48.07 | — | 33.26 | — | 0.389 | 0.669 | 0.800 | 0.857 |
+| | 1 | 45.05 | **−3.02** | 30.25 | −3.01 | 0 | 0.669 | 0.800 | 0.857 |
+| | 2 | 38.66 | −9.41 | 26.35 | −6.91 | 0 | 0.051 | 0.800 | 0.857 |
+| | 3 | 32.37 | −15.70 | 21.71 | −11.55 | 0 | 0.051 | 0.260 | 0.857 |
+| | 4 | 27.01 | −21.06 | 16.94 | −16.32 | 0 | 0.051 | 0.260 | 0.305 |
+| S-unseen subtitles (2 000) | 0 | 46.35 | — | 29.56 | — | 0.376 | 0.731 | 0.851 | 0.896 |
+| | 1 | 42.97 | **−3.38** | 26.18 | −3.38 | 0 | 0.731 | 0.851 | 0.896 |
+| | 2 | 34.84 | −11.51 | 20.96 | −8.60 | 0 | 0.039 | 0.851 | 0.896 |
+| | 3 | 27.00 | −19.35 | 14.75 | −14.81 | 0 | 0.039 | 0.264 | 0.896 |
+| | 4 | 20.99 | −25.36 | 9.95 | −19.61 | 0 | 0.039 | 0.264 | 0.386 |
+
+**Cost of the default N = 1 (owner question)**: only the next word goes (nothing after a space): **−3.0 to −4.0 KSS
+points, mean −3.40** (E1 −3.41, E2 −3.98, E3 −3.20, W −3.02, S-unseen −3.38), the same with a select cost of 1 (KSS_1
+−3.0 to −4.0). From the first letter the bar is the one of today. Each further letter of N costs far more: N = 2 −9.4 to
+−11.6 (mean −11.1), N = 3 −15.7 to −20.8 (mean −18.5), N = 4 −21.1 to −28.7 (mean −24.5), because the same-sound bar
+almost never holds the word being written: hit@8 at the letters below N falls to 0.03–0.06 (1 letter) and 0.18–0.30
+(2 letters), top-1 to 0.02–0.04 and 0.18–0.29. That is the point of the setting (the pupil writes the word's sounds
+without help), and it is why N above 1 is a teacher's choice for training, not a default.
+
+| Gate | Result | |
+|---|---|---|
+| N = 0 = HEAD, byte for byte | held-out: the five `--dump` files and outputs identical (timing aside); curated `cases`, `cases-exact`, `cases-names`, `cases-personal`, `cases-homophones`, `dys-sound`, `cases-negation --negation`, `spelling-cases --spelling`: logs identical | met |
+| p ≥ N unchanged | every hit@8 / top-1 at p ≥ N equals the N = 0 row (table) | met |
+| `--min-letters-probe` (each below-N word has the letters' key or is the typed word; no excluded word) | 0 violations, 0 excluded words over 3 109–11 052 below-N bars per set and N; late drops 0 | met |
+| curated `cases-min-letters.json` (34 invented cases: `min-group` 27, `min-guard` 7) | hit@8 1.00, top-1 0.82 (the others are homophones of the intended word in the same bar: « un so » → saut, seau…), also-words 10/10, never-words offered 0 of 57, empty bars 7/7 | met |
+| `Predict.Cli --bench` mean (3 interleaved runs) +≤ 0.02 ms | HEAD 0.207 / 0.187 / 0.204 ms (mean 0.199), working tree 0.193 / 0.212 / 0.196 ms (mean 0.200) | met |
+
+Probes (`Predict.Cli --probe --min-letters 5`, `~` = green): « mai » → mais, mets~, mai, maie; « il mai » → met~, mais,
+mets~, mai, maie; « un so » → saut~, seau~, sot, sceau~; « o » → au~, aux~, oh, eau~, haut~, ho~; « je vais a » → à~, a,
+as, ah, ha~; « le sin » → saint~, sein~, sain~, ceint~; « avec Lé », « j », « l », « b », « c », « s » → nothing; « je »
+→ je; « le cou » → coup, coût~, cou; « la mer » → mer, mère~, maire~. **Noisy one-letter groups** (the fold merges near
+sounds, as in § Same-sound words): « é » → et, est, ai, eux, eh, hé, euh, heu; « e » the same (the letter's name is not
+looked up); « u » → ou, où, eu, hou, ouh, hue, houx; « i » → y, hi; the yod folds to i, so « ki » → qui, quille, chi. Rules added for this path (predict-core-design § 5m):
+a one-symbol key is looked up (with a side index for the one-symbol Lexique keys the sound index lacks: « haut », « et »),
+a key with no vowel offers nothing (« j » is not « je »), a one-letter form is a word only from 1 000 / M (à, a, y).
+
+## Flèches des mots de même son (0.12.0, plan teacher-feedback-0.12 I6, D39, 2026-12-10)
+
+When the bar cannot show every word that sounds exactly like the typed letters, the arrows ◀ ▶ page through the rest
+(keyboard-design § 6, predict-core-design § 5n). Method: `Predict.Eval <cases> --same-sound-pages [--min-letters 4]` —
+each case asked at bars of 2 / 3 / 4 / 8 words (`ExactBar`), page 1 = the bar as before (no trimming), next pages = from
+N letters `SameSoundMore` of the page-1 words, below N the rest of `PredictSameSoundOnly` asked with 12 more words; page
+size = the bar, at most 3 pages; held-out: `SameSoundMore` timed after each bar of 8 (3–6 letters, `--max 2000`). The
+shipped DB, `--grammar out\grammar.sqlite --names <pack>`, light runs only, one at a time.
+
+| Set | N | bar | cases paged | hit@page1 | hit@pages≤3 | bars with arrows | repeated / excluded |
+|---|---|---|---|---|---|---|---|
+| `cases-homophones.json` (60) | ≥ N | 2 | 60 | 0.60 | **0.92** | 58 | 0 / 0 |
+| | | 3 | 60 | 0.82 | **0.93** | 52 | 0 / 0 |
+| | | 4 | 60 | 0.87 | **0.95** | 49 | 0 / 0 |
+| | | 8 | 60 | 0.97 | 0.98 | 13 | 0 / 0 |
+| | `--min-letters 4` | 2 | 60 | 0.62 | **0.82** | 55 | 0 / 0 |
+| | | 3 | 60 | 0.77 | **0.82** | 38 | 0 / 0 |
+| | | 4 | 60 | 0.80 | **0.83** | 17 | 0 / 0 |
+| | | 8 | 60 | 0.83 | 0.83 | 1 | 0 / 0 |
+| `cases-min-letters.json` (27 with letters; each case's own N) | — | 2 | 27 | 0.96 | **1.00** | 25 | 0 / 0 |
+| | | 3 | 27 | 0.96 | **1.00** | 21 | 0 / 0 |
+| | | 4 | 27 | 1.00 | 1.00 | 8 | 0 / 0 |
+| | | 8 | 27 | 1.00 | 1.00 | 1 | 0 / 0 |
+
+Reached on a later page at 2 words, for example: « le sin » → sein, « le kou » → cou, « le cou » → coût, « j'ai fin » →
+faim, « un pain » → pin, « il est lait » → laid, « il mai » → met; at 4 words « le conte » → compte, « le coup » → cou.
+With `--min-letters 4` the 3-letter homophone cases are asked below N: the cases whose intended word is no exact-same-sound
+word (« kar » → car) stay out of reach on any page, as on page 1 (the same-sound-only bar's rule).
+
+| Gate | Result | |
+|---|---|---|
+| page 1 unchanged: `Predict` / `PredictSameSoundOnly` / `PredictNext` byte-identical (KSS Δ 0.00) | HEAD `c2c0b6e` vs the working tree, both held-out sets (`--max 2000`, `--dump`) with and without `--min-letters 4`, and `cases`, `cases-exact`, `cases-names`, `cases-personal`, `cases-homophones`, `cases-min-letters` with and without `--min-letters 4`: 20 outputs / dumps identical (timing lines aside) | met |
+| hit@pages≤3 rises at bars ≤ 4 | homophones ≥ N +0.32 / +0.11 / +0.08 at 2 / 3 / 4 words; below N (`--min-letters 4`) +0.20 / +0.05 / +0.03; min-letters cases +0.04 / +0.04 / 0 | met |
+| no page repeats a word, no excluded word | 0 / 0 on every row; held-out 0 over 11 292 bars | met |
+| exclusion probe (`--probe-exclusions`, now with `SameSoundMore` for every prefix from 3 letters, with and without « Mes mots ») | 891 400 queries, listed forms offered 0, safety-net drops 0, failures 0 | met |
+| `SameSoundMore` p99 ≤ 50 µs | subtitles 5 403 bars: p50 7.1 µs, p99 36.7 µs; Wikipedia 5 889 bars: p50 8.4 µs, p99 41.2 µs (max 3.3 ms: the first, cold call) | met |
+| a flip ≤ 5 ms mean / 16 ms max (build + show) | logged by the keyboard (`page 2/3 (F9) build+show x.x ms`); to measure in the test VM (development/keyboard.md, I6 rows) | not yet measured |
+
+Review re-run (same day): `SameSoundMore` no longer leaves out the typed word itself (only the visible words), so an exact
+typed word the arrows trim off page 1 is on page 2; the dumps above stay identical (20 / 20), the table's numbers are
+unchanged (the Eval does not trim page 1) and the exclusion probe is still 0 failures in 891 400 queries.
+
+How often: after a bar of 8 the arrows would show on 14–16 % of the held-out bars of 3–6 letters (the group has a word
+the bar does not show); with the default bar of 8 that is mostly an unchanged page 1 plus one short page.
 
 ## Performance / footprint (the resource budget)
 

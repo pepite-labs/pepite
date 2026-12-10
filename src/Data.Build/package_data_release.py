@@ -101,6 +101,20 @@ def tar_commit(path):
         return t.pax_headers.get("comment")
 
 
+def pictos_asset_name(licence_text):
+    """(asset name, index date, build date) from ARASAAC-LICENCE.txt. The name changes with the pack's content: a pack
+    rebuilt from the same catalogue index (0.12.0: plural table, souris override) gets its build date too —
+    ``pictos-arasaac-<index>-<build>.zip``; a pack built the day of its index keeps the name of the first releases
+    (``pictos-arasaac-2026-11-08.zip``), so an earlier data release can still be packaged as it was."""
+    m = re.search(r"Index du catalogue du (\d{4}-\d{2}-\d{2})", licence_text)
+    if not m:
+        raise PackError("ARASAAC-LICENCE.txt: no catalogue date")
+    b = re.search(r"pack généré le (\d{4}-\d{2}-\d{2})", licence_text)
+    built = b.group(1) if b else None
+    suffix = "" if built in (None, m.group(1)) else "-" + built
+    return "pictos-arasaac-%s%s.zip" % (m.group(1), suffix), m.group(1), built
+
+
 def plan_assets(src, tag, espeak_source):
     """[(asset name, kind, root, members or source file)] and the source notes for BUILD-INFO."""
     notes, assets = [], []
@@ -116,11 +130,9 @@ def plan_assets(src, tag, espeak_source):
     if not os.path.isfile(lic) or not os.path.isfile(os.path.join(src, "pictos.sqlite")):
         raise PackError("pictos.sqlite / ARASAAC-LICENCE.txt missing")
     with open(lic, encoding="utf-8") as f:
-        m = re.search(r"Index du catalogue du (\d{4}-\d{2}-\d{2})", f.read())
-    if not m:
-        raise PackError("ARASAAC-LICENCE.txt: no catalogue date")
-    assets.append(("pictos-arasaac-%s.zip" % m.group(1), "zip", src, ["ARASAAC-LICENCE.txt", "pictos.sqlite"]))
-    notes.append("pictures: ARASAAC catalogue index of %s (build_pictos.py)" % m.group(1))
+        name, index, built = pictos_asset_name(f.read())
+    assets.append((name, "zip", src, ["ARASAAC-LICENCE.txt", "pictos.sqlite"]))
+    notes.append("pictures: ARASAAC catalogue index of %s, pack built %s (build_pictos.py)" % (index, built or index))
 
     edition = read_json(NAMES_LOCK)["pack"]["edition"]
     root = os.path.join(src, "noms-pack")

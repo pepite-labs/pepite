@@ -45,6 +45,11 @@ public sealed partial class PredictionEngine : IDisposable
     /// <summary>0.11.2 (same-sound words): per entry, the position in <see cref="_fKeys"/> of its own Lexique key (the key of
     /// its pronunciation, not of its letters), −1 when it has none of 2 symbols or more (<see cref="SameSoundGroup"/>).</summary>
     private readonly int[] _lexPos;
+    /// <summary>0.12.0 (<see cref="PredictSameSoundOnly"/>): the one-symbol Lexique keys that <see cref="_fKeys"/> does not
+    /// hold (their letters fold to another key: « haut » /o/, « et » /e/), key → entries and entry → key. Only the below-N
+    /// group reads them, so every other pass is the 0.11.2 one.</summary>
+    private readonly Dictionary<string, List<int>> _lex1;
+    private readonly Dictionary<int, string> _lex1Of;
     /// <summary>0.11.2: the entry's pronunciation ends in a sounded /s/ (« sauce » /sos/, « sens » /sɑ̃s/): its key drops that
     /// s as if it were a plural, so it shares the key of words that do not end in /s/ (« so » → seau, not sauce).</summary>
     private readonly bool[] _endsS;
@@ -160,9 +165,11 @@ public sealed partial class PredictionEngine : IDisposable
 
     private PredictionEngine(Entry[] entries, int[] phon, bool[] endsS, List<(string key, int idx, bool lex)> folds, SqliteConnection con,
                              string? spellingPath, Func<List<BareCounts>> bareCounts, Func<GluedCounts> gluedCounts,
-                             Dictionary<string, (string Phon, double Freq)> exprPhon)
+                             Dictionary<string, (string Phon, double Freq)> exprPhon,
+                             Dictionary<string, List<int>> lex1, Dictionary<int, string> lex1Of)
     {
         _e = entries; _phon = phon; _endsS = endsS; _con = con;
+        _lex1 = lex1; _lex1Of = lex1Of;
         _noExcluded = new bool[entries.Length];
         _bare = new bool[entries.Length];
         for (int i = 0; i < entries.Length; i++) _bare[i] = Elision.IsBare(entries[i].Ortho);
@@ -534,6 +541,8 @@ public sealed partial class PredictionEngine : IDisposable
         // 0.11.0: the Lexique pronunciation of the expressions' tokens (their sound keys, BuildExpressions)
         var exprPhon = new Dictionary<string, (string Phon, double Freq)>(StringComparer.Ordinal);
         var exprTokens = GluedExpressions.AllTokens;
+        var lex1 = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        var lex1Of = new Dictionary<int, string>();
         using (var cmd = con.CreateCommand())
         {
             cmd.CommandText = "SELECT ortho, phon, freq FROM words";
@@ -553,6 +562,13 @@ public sealed partial class PredictionEngine : IDisposable
                 // the third value: this key is the entry's Lexique key (0.11.2, the same-sound group)
                 folds.Add((gk, idx, pk == gk));
                 if (pk.Length >= 2 && pk != gk) folds.Add((pk, idx, true));
+                else if (pk.Length == 1 && pk != gk)
+                {
+                    // 0.12.0: kept apart (the below-N group only), so _fKeys and every pass reading it stay as they were
+                    if (!lex1.TryGetValue(pk, out var l1)) lex1[pk] = l1 = new List<int>(4);
+                    l1.Add(idx);
+                    lex1Of[idx] = pk;
+                }
                 idx++;
             }
         }
@@ -578,7 +594,8 @@ public sealed partial class PredictionEngine : IDisposable
             catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
             { return ReadGluedCounts(con); }   // on the first connection (the thread of the query that needs them)
         }
-        return new PredictionEngine(entries.ToArray(), phons.ToArray(), endsS.ToArray(), folds, con, spellingPath, Counts, Glued, exprPhon);
+        return new PredictionEngine(entries.ToArray(), phons.ToArray(), endsS.ToArray(), folds, con, spellingPath, Counts, Glued, exprPhon,
+                                    lex1, lex1Of);
     }
 
     /// <summary>FNV-1a of a pronunciation (0 for none; a collision only changes the colour of an added form).</summary>
@@ -2462,14 +2479,19 @@ public sealed partial class PredictionEngine : IDisposable
     /// </summary>
     /// <param name="sentenceStart">as <see cref="Predict"/>'s, for today's list (the letters after the hyphen).</param>
     /// <param name="headNeutral">a capital on the head says nothing about a name (a sentence start, after « : », unknown).</param>
+    /// <param name="compoundsOnly">0.12.0 (D36, owner 2026-12-10): with nothing typed after the hyphen, only the compounds of the
+    /// head — no next-word list (« Proposer des mots après N lettres » with N ≥ 1 never proposes a next word); no effect once a
+    /// letter is typed.</param>
     public IReadOnlyList<Suggestion> PredictAfterHyphen(string head, string typed, IReadOnlyList<string>? context, int k = 8,
-                                                        bool sentenceStart = false, bool headNeutral = false, bool? exactMark = null)
+                                                        bool sentenceStart = false, bool headNeutral = false, bool? exactMark = null,
+                                                        bool compoundsOnly = false)
     {
         var x = _excluded;   // one snapshot for both queries and the safety net
         typed = (typed ?? "").Trim();
         bool on = HyphenCompounds && !string.IsNullOrEmpty(head) && head.Length <= HyphenHeadMax && HyphenMax > 0 && k > 0;
         // after a hyphen the word is already a compound: no « typed-… » name slot for the letters after it
-        var today = typed.Length > 0 ? PredictCore(typed, context, k, sentenceStart, exactMark, x, slot: !on) : PredictNextCore(context, k, x);
+        var today = typed.Length > 0 ? PredictCore(typed, context, k, sentenceStart, exactMark, x, slot: !on)
+                  : compoundsOnly ? Array.Empty<Suggestion>() : PredictNextCore(context, k, x);
         if (!on) return Net(today, x);
         bool capHead = char.IsUpper(head[0]) && !headNeutral;
         var pre = head + "-";
@@ -2686,6 +2708,15 @@ public sealed partial class PredictionEngine : IDisposable
     {
         if (ElisionBoost == 1.0) return 0;
         return Elision.IsBare(p1) ? WLm * Math.Log10(ElisionBoost) : 0;
+    }
+
+    /// <summary>0.12.0 (D36, I3 review): read and cache the n-grams of <paramref name="context"/> (the same maps a query after
+    /// it reads), with no prediction. Called idle at a space when « Proposer des mots après N lettres » shows no next word, so
+    /// the first letter does not pay a cold read. Same thread as the queries.</summary>
+    public void WarmContext(IReadOnlyList<string>? context)
+    {
+        var (c1, c2, c3) = PrevWords(context);
+        ContextMaps(c1, c2, c3);
     }
 
     private Ctx ContextMaps(string? p1, string? p2, string? p3)

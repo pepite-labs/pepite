@@ -24,6 +24,10 @@
       <!-- plan 10B: the spelling marker (✓ ≈ ?) left of the words, built in code (BarBuilder.MakeMarker) -->
       <ContentControl x:Name="MarkerHost" Focusable="False" Visibility="Collapsed" VerticalAlignment="Center"/>
       <StackPanel x:Name="Bar" Orientation="Horizontal"/>
+      <!-- 0.12.0 (I6, D39): the arrows ◀ ▶ of the same-sound pages, one fixed group right of the words (BarBuilder.MakePager);
+           counted in the bar's fixed width, never trimmed -->
+      <ContentControl x:Name="PagerHost" Focusable="False" Visibility="Collapsed" VerticalAlignment="Stretch"
+                      VerticalContentAlignment="Stretch" AutomationProperties.AutomationId="Pager"/>
       <!-- plan 07: reading mode (tiles of the selected text), built in code (ReadingView) -->
       <ContentControl x:Name="ReadingHost" Visibility="Collapsed" Focusable="False" AutomationProperties.AutomationId="Reading"/>
     </StackPanel>

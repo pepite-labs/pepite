@@ -39,6 +39,10 @@ public partial class SuggestionWindow : Window
     public event Action<SpellingMark>? MarkerClicked;
     /// <summary>The user dropped the bar at a new place (physical px, top-left). UI thread.</summary>
     public event Action<int, int>? FreeMoved;
+    /// <summary>0.12.0 (I6, D39): a mouse click on an arrow of the same-sound pages: +1 ▶ (next), −1 ◀ (previous). UI thread.</summary>
+    public event Action<int>? PagerClicked;
+    /// <summary>0.12.0 (I6): a UI Automation Invoke on an arrow (+1 / −1), never a mouse click. UI thread.</summary>
+    public event Action<int>? PagerInvoked;
 
     private IntPtr _hwnd;
     private Native.RECT _rect;
@@ -83,6 +87,8 @@ public partial class SuggestionWindow : Window
         _last = Array.Empty<Suggestion>();
         _slots.Clear();
         Bar.Children.Clear();
+        HidePager(remark: false);   // 0.12.0 (I6, review): the reading view has no arrows
+        ClearWidthLock();
         SetMarker(SpellingMark.None, null);
         var look = (Look ?? BarLook.Default(new FontCatalog(null, null))) with { Pictures = pictures && Pictures != null };
         var wa = WorkArea(caret);                                         // physical px of the bar's monitor
@@ -195,7 +201,13 @@ public partial class SuggestionWindow : Window
         FreePos = free;
         Grip.Visibility = position == BarPosition.Free ? Visibility.Visible : Visibility.Collapsed;
         if (!IsVisible || _last.Count == 0 && _mark == SpellingMark.None) return;
-        if (lookChanged) ShowSuggestions(_last, _mark, _markWord);
+        if (lookChanged)
+        {
+            var pager = _pager;
+            ClearWidthLock();   // page 1's width in the old look means nothing now
+            ShowSuggestions(_last, _mark, _markWord);
+            if (pager is { } pg) SetPager(pg.Index, pg.Count);   // the arrows in the new look, on the same page
+        }
         Place(_lastCaret);
     }
 
@@ -204,13 +216,17 @@ public partial class SuggestionWindow : Window
     /// <param name="markWord">the word the marker is about (right-click says it); never logged.</param>
     /// <param name="groupFirst">0.11.0 (plan negation): the first tile is the « ne » marker's corrected group (its tooltip
     /// says so, not « même son »).</param>
-    public void ShowSuggestions(IReadOnlyList<Suggestion> s, SpellingMark mark = SpellingMark.None, string? markWord = null, bool groupFirst = false)
+    /// <param name="keepPager">0.12.0 (I6): a page flip — the arrows stay (the controller updates them); otherwise a new
+    /// bar has none until the controller shows them.</param>
+    public void ShowSuggestions(IReadOnlyList<Suggestion> s, SpellingMark mark = SpellingMark.None, string? markWord = null, bool groupFirst = false,
+                                bool keepPager = false)
     {
         long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         int gen = _gen = NextPictureGeneration();
         _last = s;
         _slots.Clear();
         Bar.Children.Clear();
+        if (!keepPager) HidePager(remark: false);   // 0.12.0 (I6): the controller shows the arrows again when this bar has more pages
         _listening = null;   // new tiles: the controller rings the pending one again if it is still there
         SetMarker(mark, markWord);
         List<string>? wanted = null;
@@ -232,7 +248,7 @@ public partial class SuggestionWindow : Window
             }
             if (PictureStore.KeyFor(s[i]) is not { } key) continue;   // a name: never the common noun's picture (plan 10A, Q13)
             _slots.Add((key, sl.Slot, sl.Img));
-            if (Pictures!.TryGetCached(key, out var img)) { SetPicture(sl.Slot, sl.Img, img); cached++; }
+            if (Pictures!.TryGetCached(key, out var img)) { SetPicture(sl.Slot, sl.Img, img, Pictures.IsPlural(key)); cached++; }
             else if (Pictures.Has(key)) (wanted ??= new List<string>()).Add(key);
         }
         _shownAt = Environment.TickCount64;
@@ -251,12 +267,16 @@ public partial class SuggestionWindow : Window
         _mark = mark; _markWord = word;
         if (mark == SpellingMark.None) { MarkerHost.Content = null; MarkerHost.Visibility = Visibility.Collapsed; return; }
         var look = (Look ?? BarLook.Default(new FontCatalog(null, null))) with { Pictures = SlotsOn };
-        var b = BarBuilder.MakeMarker(mark, look, (Style)FindResource("Sugg"));
+        var b = BarBuilder.MakeMarker(mark, look, (Style)FindResource("Sugg"), Training, keyLabel: _pager is null);
         b.Click += (_, _) => MarkerClicked?.Invoke(mark);
         b.MouseRightButtonUp += (_, e) => { if (_markWord is { Length: > 0 } w) SpeakRequested?.Invoke(w); e.Handled = true; };
         MarkerHost.Content = b;
         MarkerHost.Visibility = Visibility.Visible;
     }
+
+    /// <summary>0.12.0 (D37): « Mode entraînement » is on (the controller sets it, UI thread): the « ? » marker's tooltip
+    /// says that a click reads the word again (no « Ajouter à mes mots » offer).</summary>
+    internal bool Training { get; set; }
 
     /// <summary>The marker shown with the bar (plan 10B; None when there is none). UI thread.</summary>
     internal SpellingMark Mark => _mark;
@@ -268,17 +288,16 @@ public partial class SuggestionWindow : Window
         if (gen != _gen) return;
         bool set = false;
         foreach (var (key, slot, image) in _slots)
-            if (key == word) { SetPicture(slot, image, img); set = true; }
+            if (key == word) { SetPicture(slot, image, img, Pictures?.IsPlural(key) ?? false); set = true; }
         if (set) Log?.Invoke($"  picto ready gen={gen} word={word} {Environment.TickCount64 - _shownAt} ms");
     }
 
-    private static readonly Brush SlotBackground = BarBuilder.White;
-
-    private static void SetPicture(Border slot, Image image, object? img)
+    /// <param name="plural">0.12.0 (D38): the pack marks the word a plural noun (never for a teacher's or a name's picture):
+    /// drawn as « Pluriel en image » says.</param>
+    private void SetPicture(Border slot, Image image, object? img, bool plural = false)
     {
         if (img is not ImageSource src) return;
-        image.Source = src;
-        slot.Background = SlotBackground;   // ARASAAC's black outlines are unreadable on blue/green/orange
+        BarBuilder.ShowPicture(slot, image, src, plural, Look?.Plural ?? PluralPictures.Twice);
     }
 
     /// <summary>WPF decoder for <see cref="PictureStore"/> (runs on the picto-loader thread). Frozen, so the
@@ -313,6 +332,7 @@ public partial class SuggestionWindow : Window
         Pictures?.GetNow("maison");    // decoded into the cache → set synchronously by ShowSuggestions
         // plan 10B: the marker too (its symbol font's first use is paid here, not at the first finished word)
         ShowSuggestions(WarmWords, SpellingMark.Unknown);
+        SetPager(0, 2);   // 0.12.0 (I6): the arrows' first build and layout (shapes, template) paid here too
         UpdateLayout();
         HideBar();
         _last = Array.Empty<Suggestion>();
@@ -342,6 +362,7 @@ public partial class SuggestionWindow : Window
             root.Children.Add(BarBuilder.MakeMarker(SpellingMark.SoundsLike, look with { Pictures = SlotsOn }, style));   // plan 10B
             var styles = BarStyles.From(this);
             for (int i = 0; i < WarmWords.Length; i++) root.Children.Add(BarBuilder.MakeTile(i, WarmWords[i], look, styles, out _, out _).Root);
+            root.Children.Add(BarBuilder.MakePager(look with { Pictures = SlotsOn }, 0, 2).Group);   // 0.12.0 (I6): the arrows' key / page lines
             var host = new Border { Background = Background, Child = root };
             host.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             host.Arrange(new Rect(host.DesiredSize));
@@ -365,14 +386,17 @@ public partial class SuggestionWindow : Window
     /// <returns>pixel size, DIP size of the bar, and the words that fell back to a TextBlock.</returns>
     /// <param name="mark">plan 10B: the spelling marker drawn left of the words (render sheets of the three states).</param>
     /// <param name="listening">2026-11-25: the tile drawn with the « heard, press again » ring (0-based), or null.</param>
+    /// <param name="pager">0.12.0 (I6, D39): the arrows ◀ ▶ drawn for page <c>Index</c> (0-based) of <c>Count</c>, or null.</param>
     internal static (int W, int H, Size Dip, List<string> Fallbacks) RenderBar(IReadOnlyList<string> words, PictureStore? store,
                                                                               BarLook look, double dpi, string outPng,
-                                                                              SpellingMark mark = SpellingMark.None, int? listening = null)
+                                                                              SpellingMark mark = SpellingMark.None, int? listening = null,
+                                                                              (int Index, int Count)? pager = null)
     {
         var w = new SuggestionWindow { Pictures = store };
         w.Look = look;
         var kinds = new[] { MatchKind.Prefix, MatchKind.Phonetic, MatchKind.Edit };
         if (store != null) foreach (var word in words) store.GetNow(word);
+        if (pager is { } pg) w.SetPager(pg.Index, pg.Count);
         w.SetMarker(mark, null);
         var fallbacks = w.FillBar(words.Select((x, i) => new Suggestion(x, 0, kinds[i % 3])).ToList());
         w.SetListening(listening);
@@ -400,12 +424,87 @@ public partial class SuggestionWindow : Window
         for (int i = 0; i < s.Count; i++)
         {
             Bar.Children.Add(MakeButton(i, s[i], out var slot, fb));
-            if (slot is { } sl && Pictures!.TryGetCached(s[i].Word, out var img)) SetPicture(sl.Slot, sl.Img, img);
+            if (slot is { } sl && Pictures!.TryGetCached(s[i].Word, out var img)) SetPicture(sl.Slot, sl.Img, img, Pictures.IsPlural(s[i].Word));
         }
         return fb;
     }
 
-    public void HideBar() { _shown = false; if (IsVisible) Hide(); }
+    public void HideBar() { _shown = false; HidePager(); ClearWidthLock(); if (IsVisible) Hide(); }
+
+    // ---- 0.12.0 (teacher feedback I6, D39): the arrows ◀ ▶ of the same-sound pages
+
+    private (int Index, int Count)? _pager;                 // UI thread: the page shown and the number of pages
+    private TileButton? _prev, _next;                        // UI thread: the arrows while shown
+
+    /// <summary>The arrows are shown (UI thread).</summary>
+    internal bool PagerShown => _pager is not null;
+
+    /// <summary>Show the arrows for page <paramref name="index"/> (0-based) of <paramref name="count"/> (≥ 2), right of the
+    /// words; the group is built once per bar and only updated on a flip (its width never changes). The marker's « F9 » line
+    /// goes to the arrows. Call <see cref="PlaceAgain"/> after (the bar may need to trim a word). UI thread.</summary>
+    internal void SetPager(int index, int count)
+    {
+        if (count < 2) { HidePager(); return; }
+        bool fresh = _pager is null || _prev is null || _next is null;
+        _pager = (index, count);
+        if (fresh)
+        {
+            var look = (Look ?? BarLook.Default(new FontCatalog(null, null))) with { Pictures = SlotsOn };
+            var (group, prev, next) = BarBuilder.MakePager(look, index, count);
+            _prev = prev; _next = next;
+            prev.Click += (_, _) => PagerClicked?.Invoke(-1);
+            next.Click += (_, _) => PagerClicked?.Invoke(+1);
+            prev.AutomationInvoked += (_, _) => PagerInvoked?.Invoke(-1);
+            next.AutomationInvoked += (_, _) => PagerInvoked?.Invoke(+1);
+            group.MouseRightButtonUp += (_, e) => e.Handled = true;   // a right-click on an arrow does nothing
+            PagerHost.Content = group;
+            PagerHost.Visibility = Visibility.Visible;
+            if (_mark != SpellingMark.None) SetMarker(_mark, _markWord);   // its « F9 » belongs to the arrows now
+        }
+        else BarBuilder.SetPager(_prev!, _next!, index, count);
+    }
+
+    /// <summary>No arrows (a new bar, a hidden bar). The marker gets its « F9 » back. UI thread.</summary>
+    /// <param name="remark">rebuild the marker shown (false when the caller sets a new one).</param>
+    internal void HidePager(bool remark = true)
+    {
+        if (_pager is null && PagerHost.Content is null) return;
+        _pager = null; _prev = null; _next = null;
+        PagerHost.Content = null;
+        PagerHost.Visibility = Visibility.Collapsed;
+        if (remark && _mark != SpellingMark.None) SetMarker(_mark, _markWord);
+    }
+
+    /// <summary>Before showing page 2 or later: the words keep page 1's width, so the arrows never move under the
+    /// pointer or the finger. UI thread.</summary>
+    internal void LockWidth() { if (Bar.MinWidth <= 0 && Bar.ActualWidth > 0) Bar.MinWidth = Bar.ActualWidth; }
+
+    /// <summary>A new bar: the words take their own width again. UI thread.</summary>
+    internal void ClearWidthLock() => Bar.MinWidth = 0;
+
+    /// <summary>Place the bar again where it was last placed (a page flip: no new caret lookup). UI thread.</summary>
+    internal void PlaceAgain() => Place(_lastCaret);
+
+    /// <summary>0.12.0 (I6): after a flip, a polite announcement for screen readers (« Page 2 sur 3 : sain, ceint ») —
+    /// a UI Automation notification on ▶ (WPF on .NET 10), else its live region (polite) changed. UI thread.</summary>
+    internal void AnnouncePage(string text)
+    {
+        if (_next is not { } next) return;
+        var peer = System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(next)
+                   ?? System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(next);
+        if (peer is null) return;
+        try
+        {
+            peer.RaiseNotificationEvent(System.Windows.Automation.AutomationNotificationKind.ActionCompleted,
+                                        System.Windows.Automation.AutomationNotificationProcessing.MostRecent, text, "PepitePage");
+        }
+        catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException or NotSupportedException or EntryPointNotFoundException)
+        {
+            System.Windows.Automation.AutomationProperties.SetLiveSetting(next, System.Windows.Automation.AutomationLiveSetting.Polite);
+            System.Windows.Automation.AutomationProperties.SetItemStatus(next, text);
+            peer.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
+        }
+    }
 
     /// <summary>Owner 2026-11-25: ring tile <paramref name="index"/> (its word was heard, a second press inserts it), or
     /// none. The ring changes no geometry (the template's border is always there, only its brush changes); the word button

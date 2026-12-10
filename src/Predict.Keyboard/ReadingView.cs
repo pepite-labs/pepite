@@ -17,6 +17,7 @@ namespace Predict.Keyboard;
 internal sealed class ReadingPictureSet
 {
     private readonly Dictionary<string, ImageSource> _ready = new();
+    private readonly HashSet<string> _plural = new();   // 0.12.0 (D38): keys whose pack picture is a plural noun's
     private readonly int _gen;
     public event Action<string, ImageSource>? Arrived;
 
@@ -39,6 +40,7 @@ internal sealed class ReadingPictureSet
                 continue;
             }
             if (name || store is null) continue;
+            if (store.IsPlural(k)) _plural.Add(k);   // the pack's picture only (a teacher's picture was taken above)
             if (store.TryGetCached(k, out var img) && img is ImageSource src) _ready[k] = src;
             else if (store.Has(k)) wanted.Add(k);
         }
@@ -52,6 +54,9 @@ internal sealed class ReadingPictureSet
     }
 
     public bool TryGet(string key, out ImageSource? img) => _ready.TryGetValue(key, out img);
+
+    /// <summary>0.12.0 (D38): the key's picture is the pack's picture of a plural noun (« Pluriel en image »).</summary>
+    public bool IsPlural(string key) => _plural.Contains(key);
 }
 
 /// <summary>
@@ -227,7 +232,7 @@ internal sealed class ReadingView
                 RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                 border.Child = img;
                 tile.Img = img;
-                if (t.PictureKey is { } k && _pics!.TryGet(k, out var src)) { img.Source = src; border.Background = White; }
+                if (t.PictureKey is { } k && _pics!.TryGet(k, out var src)) BarBuilder.ShowPicture(border, img, src!, _pics.IsPlural(k), look.Plural);
             }
             sp.Children.Add(border);
             tile.Slot = border;
@@ -265,7 +270,7 @@ internal sealed class ReadingView
     private void OnPicture(string key, ImageSource img)
     {
         foreach (var t in _tiles)
-            if (t.Img != null && t.T.PictureKey == key) { t.Img.Source = img; t.Slot!.Background = White; }
+            if (t.Img != null && t.T.PictureKey == key) BarBuilder.ShowPicture(t.Slot!, t.Img, img, _pics?.IsPlural(key) ?? false, _look?.Plural ?? PluralPictures.Twice);
     }
 
     /// <summary>Highlight one tile (-1 = none) and scroll it into view.</summary>

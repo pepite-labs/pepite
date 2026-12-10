@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.12.0 : le pluriel en image. Un nom au pluriel, comme « sapins », montre deux images : il y en a plusieurs. Trois autres façons au choix.">
+<title>Pépite — le pluriel en image</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.12.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les quatre images « sapins » sont la vraie
+     barre, dessinée par Pepite.exe --render-bar --plural twice|stack|plus|off --dpi 144 avec le pack d'images de la
+     0.12.0 (10 décembre 2026).
+     img/reglages-pluriel.png : vraie capture des Réglages (machine d'essai, version de test 0.12.0, profil neuf,
+     liste « Pluriel en image » ouverte), 11 décembre 2026.
+     Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans les images (Sergio Palao, ARASAAC,
+     Gouvernement d'Aragon, CC BY-NC-SA 4.0). -->
+<!-- 0.12.0 : écrit le 10 décembre 2026 pour une publication le 11 décembre 2026. Ne pas déployer le site avant la
+     publication de la 0.12.0 (l'id « v0-12-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.12.0 n'est pas publiée) ; si la publication glisse, changer la date de la ligne
+     « Page publiée le … ». -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#change">Ce qui change</a></li>
+      <li><a href="#regler">Le réglage</a></li>
+      <li><a href="#quels-mots">Quels mots</a></li>
+      <li><a href="#pack">Le pack d'images</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Le pluriel en image</h1>
+<p class="chapeau" id="v0-12-0">Nouveau dans Pépite 0.12.0&#8239;: un nom au pluriel montre qu'il y en a plusieurs. <q>sapins</q>&#8239;: deux sapins côte à côte.</p>
+<p class="petit">Page publiée le <time datetime="2026-12-11">11 décembre 2026</time>. Pépite 0.12 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="change">Ce qui change</h2>
+<p>La plupart des pictogrammes sont dessinés au singulier. Jusqu'à la version 0.11, <q>des sapins</q> montrait donc un seul sapin&#8239;: l'image disait «&#8239;un&#8239;», le mot disait «&#8239;plusieurs&#8239;». Maintenant, l'image d'un nom au pluriel est marquée, de la façon choisie dans les réglages. La case garde la même taille&#8239;: la barre ne bouge pas.</p>
+<figure class="polices">
+  <img src="img/sapins-deux-images.png" width="154" height="206" alt="La case sapins, avec deux petits sapins côte à côte au-dessus du mot.">
+  <img src="img/sapins-empilees.png" width="154" height="206" alt="La case sapins, avec deux sapins empilés : celui de derrière, plus pâle, dépasse en haut à droite.">
+  <img src="img/sapins-plus.png" width="154" height="206" alt="La case sapins, avec un sapin et, dans le coin en haut à droite, un petit rond blanc avec un signe plus.">
+  <img src="img/sapins-une-image.png" width="154" height="206" alt="La case sapins, avec un seul sapin, comme au singulier.">
+  <figcaption>De gauche à droite&#8239;: <b>Deux images</b> (le choix de départ), <b>Deux images empilées</b>, <b>Une image avec un «&#8239;+&#8239;»</b>, <b>Une seule image</b> (comme avant).<br>Pictogrammes&#8239;: Sergio Palao, ARASAAC, Gouvernement d'Aragon, CC BY-NC-SA 4.0</figcaption>
+</figure>
+<p>C'est actif pour tous les profils, aussi après une mise à jour, dès que les images sont affichées. Le pluriel se voit partout où Pépite montre une image&#8239;: dans la barre, dans la liste ≈, pendant la lecture d'un texte et dans l'aperçu des Réglages.</p>
+
+<h2 id="regler">Le réglage</h2>
+<p>Dans <b>Réglages</b> › onglet <b>Barre et voix</b> › <b>Pluriel en image</b>, quatre choix&#8239;:</p>
+<ul>
+  <li><b>Deux images</b>&#8239;: deux petites images côte à côte (au départ)&#8239;;</li>
+  <li><b>Deux images empilées</b>&#8239;: l'image du singulier, avec une deuxième, plus pâle, derrière&#8239;;</li>
+  <li><b>Une image avec un «&#8239;+&#8239;»</b>&#8239;: un petit rond blanc avec un «&#8239;+&#8239;» dans le coin, lisible sur les cases bleues, vertes et orange&#8239;;</li>
+  <li><b>Une seule image</b>&#8239;: comme au singulier, comme avant la version 0.12.</li>
+</ul>
+<figure class="capture"><img src="img/reglages-pluriel.png" width="616" height="150" alt="Réglages, Barre et voix : la liste Pluriel en image ouverte, avec Deux images, Deux images empilées, Une image avec un « + » et Une seule image."><figcaption>Le choix «&#8239;Pluriel en image&#8239;» dans les Réglages.</figcaption></figure>
+<p>Le réglage se fait pour chaque élève. Fait pour «&#8239;Classe&#8239;», il vaut pour chaque élève qui n'a pas fait son propre choix. Il est grisé quand <b>Afficher les images</b> est décoché. Un établissement peut l'imposer par son fichier de configuration (<samp>words.pluralPictures</samp>, voir <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>).</p>
+
+<h2 id="quels-mots">Quels mots</h2>
+<p>Pépite marque environ 2&#8239;900 noms au pluriel&#8239;: ceux dont l'image est celle du singulier. Mais pas tous les mots qui finissent par «&#8239;s&#8239;»&#8239;:</p>
+<ul>
+  <li>un nom qui ne change pas au pluriel garde une seule image&#8239;: <q>une souris, des souris</q>, <q>un bras, des bras</q>, <q>un nez, des nez</q>. Le mot seul ne dit pas s'il y en a un ou plusieurs&#8239;;</li>
+  <li>un dessin déjà fait pour le pluriel reste tel quel&#8239;: <q>lunettes</q>, <q>ciseaux</q>, <q>enfants</q>, <q>fleurs</q>&#8239;;</li>
+  <li>un mot qui est souvent aussi un verbe n'est pas marqué&#8239;: <q>portes</q> (<q>tu portes</q>), <q>fermes</q>&#8239;;</li>
+  <li>une image qui montre déjà un groupe n'est pas doublée&#8239;: <q>cheveux</q>, <q>familles</q>&#8239;;</li>
+  <li>jamais pour l'image d'un nom propre, ni pour une image ajoutée par l'enseignant.</li>
+</ul>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/comment-ca-marche.html#pluriel">le pluriel en image</a> et <a href="{LATEST}/aide/reglages.html#pluriel-en-image">le réglage</a>.</p>
+
+<h2 id="pack">Le pack d'images</h2>
+<p>La liste des noms au pluriel fait partie du pack d'images installé avec Pépite. La version 0.12.0 installe donc un pack d'images nouveau. Il corrige aussi quelques images&#8239;: <q>souris</q> montre maintenant l'animal, et non plus la souris de l'ordinateur&#8239;; <q>bois</q>, <q>tour</q> et <q>tours</q> n'ont plus d'image, car elle pouvait tromper (une planche pour <q>je bois</q>, une tour pour <q>mon tour</q>).</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

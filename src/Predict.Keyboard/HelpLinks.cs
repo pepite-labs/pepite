@@ -8,7 +8,7 @@ namespace Predict.Keyboard;
 
 /// <summary>A place of the embedded help (<c>aide\</c>, plan « aide intégrée »): what the tray « Aide », the « ? »
 /// buttons and F1 of Réglages, and the welcome windows open.</summary>
-internal enum HelpTopic { Home, Welcome, Settings, SettingsWords, SettingsPosition, SettingsSpeech, SettingsReading, SettingsStart, Pupils, MyWords, Spelling, SettingsSounds }
+internal enum HelpTopic { Home, Welcome, Settings, SettingsWords, SettingsPosition, SettingsSpeech, SettingsReading, SettingsStart, Pupils, MyWords, Spelling, SettingsSounds, SettingsMinLetters, SettingsTraining, SettingsSameSoundPages }
 
 /// <summary>
 /// Where the help entry points lead, and how a page is opened: a <b>file path</b> handed to the shell (the default
@@ -39,6 +39,9 @@ internal static class HelpLinks
         HelpTopic.MyWords => (@"aide\mes-mots.html", null),
         HelpTopic.Spelling => (@"aide\orthographe.html", null),
         HelpTopic.SettingsSounds => (@"aide\reglages.html", @"aide\aller\reglages-sons.html"),
+        HelpTopic.SettingsMinLetters => (@"aide\reglages.html", @"aide\aller\reglages-apres-n-lettres.html"),
+        HelpTopic.SettingsTraining => (@"aide\enseignants.html", @"aide\aller\enseignants-entrainement.html"),   // 0.12.0 (D37)
+        HelpTopic.SettingsSameSoundPages => (@"aide\reglages.html", @"aide\aller\reglages-fleche-meme-son.html"),   // 0.12.0 (D39)
         _ => (HomePage, null),
     };
 
@@ -79,6 +82,9 @@ internal static class HelpLinks
         "orthographe" => HelpTopic.Spelling,
         "mes-mots" => HelpTopic.MyWords,
         "sons" => HelpTopic.SettingsSounds,
+        "apres-n-lettres" => HelpTopic.SettingsMinLetters,   // 0.12.0 (D36)
+        "entrainement" => HelpTopic.SettingsTraining,         // 0.12.0 (D37): « Mode entraînement » (Mots tab)
+        "fleche-meme-son" => HelpTopic.SettingsSameSoundPages,   // 0.12.0 (D39): « Flèches ◀ ▶ : autres mots de même son »
         _ => wordsTab ? HelpTopic.MyWords : HelpTopic.Settings,
     };
 

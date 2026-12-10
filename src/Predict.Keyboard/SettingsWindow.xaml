@@ -81,6 +81,36 @@
         <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="{x:Static local:Strings.WordCountRange}"/>
         <TextBlock x:Name="LockWordCount" Style="{StaticResource Locked}"/>
       </StackPanel>
+      <!-- 0.12.0 (D36): « Proposer des mots après N lettres » — 1–4 offered; a hidden 0 (« dès l'espace ») from a settings
+           file is shown as such, never offered (owner decision 8); its own « ? » and F1 lead to reglages.html#apres-n-lettres -->
+      <StackPanel Style="{StaticResource Row}" Tag="aide:apres-n-lettres">
+        <Label Padding="0" VerticalAlignment="Center" Target="{Binding ElementName=MinLettersBox}" Content="{x:Static local:Strings.MinLettersLabel}"/>
+        <ComboBox x:Name="MinLettersBox" MinWidth="60" Margin="10,0,6,0" AutomationProperties.AutomationId="MinLetters"
+                  AutomationProperties.Name="{x:Static local:Strings.MinLettersTitle}"
+                  AutomationProperties.HelpText="{x:Static local:Strings.MinLettersHint}"/>
+        <TextBlock VerticalAlignment="Center" Text="{x:Static local:Strings.MinLettersUnit}"/>
+        <Button x:Name="HelpMinLetters" Style="{StaticResource HelpButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                Tag="aide:apres-n-lettres" AutomationProperties.AutomationId="HelpMinLetters"/>
+        <TextBlock x:Name="LockMinLetters" Style="{StaticResource Locked}"/>
+        <!-- 0.12.0 (D37): greyed while « Mode entraînement » is on (Mots tab) -->
+        <TextBlock x:Name="MinLettersTrainingNote" Margin="10,0,0,0" VerticalAlignment="Center" FontStyle="Italic" Opacity="0.75"
+                   Visibility="Collapsed" AutomationProperties.AutomationId="MinLettersTrainingNote" Text="{x:Static local:Strings.MinLettersTrainingNote}"/>
+      </StackPanel>
+      <TextBlock x:Name="MinLettersZeroNote" Margin="22,2,0,0" Opacity="0.75" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
+                 Visibility="Collapsed" AutomationProperties.AutomationId="MinLettersZeroNote" Text="{x:Static local:Strings.MinLettersZeroNote}"/>
+      <TextBlock Margin="22,2,0,0" Opacity="0.75" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
+                 AutomationProperties.AutomationId="MinLettersHint" Text="{x:Static local:Strings.MinLettersHint}"/>
+      <!-- 0.12.0 (I6, D39): the arrows ◀ ▶ of the same-sound pages (not greyed in training: the ≈ list pages too) -->
+      <StackPanel Style="{StaticResource Row}" Tag="aide:fleche-meme-son">
+        <CheckBox x:Name="SameSoundPagesBox" VerticalAlignment="Center" AutomationProperties.AutomationId="SameSoundPages"
+                  AutomationProperties.HelpText="{x:Static local:Strings.SameSoundPagesHint}"
+                  Content="{x:Static local:Strings.SameSoundPagesLabel}"/>
+        <Button x:Name="HelpSameSoundPages" Style="{StaticResource HelpButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                Tag="aide:fleche-meme-son" AutomationProperties.AutomationId="HelpSameSoundPages"/>
+        <TextBlock x:Name="LockSameSoundPages" Style="{StaticResource Locked}"/>
+      </StackPanel>
+      <TextBlock Margin="22,2,0,0" Opacity="0.75" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
+                 AutomationProperties.AutomationId="SameSoundPagesHint" Text="{x:Static local:Strings.SameSoundPagesHint}"/>
       <StackPanel Style="{StaticResource Row}">
         <TextBlock VerticalAlignment="Center" Margin="0,0,10,0" Text="{x:Static local:Strings.SizeLabel}"/>
         <RadioButton x:Name="SizeS" GroupName="Size" AutomationProperties.AutomationId="SizeS" Content="{x:Static local:Strings.SizeS}"/>
@@ -106,6 +136,16 @@
         <TextBlock x:Name="PicturesMissing" Margin="8,0,0,0" Opacity="0.7" VerticalAlignment="Center" Visibility="Collapsed" Text="{x:Static local:Strings.PicturesMissing}"/>
         <TextBlock x:Name="LockPictures" Style="{StaticResource Locked}"/>
       </StackPanel>
+      <!-- 0.12.0 (D38, owner decision 6): « Pluriel en image » — two pictures (default), stacked, « + », or one; greyed
+           while the pictures are off or the pack is absent; F1 / « ? » lead to the « Mots » section of reglages.html -->
+      <StackPanel Style="{StaticResource Row}">
+        <Label Padding="0" VerticalAlignment="Center" Target="{Binding ElementName=PluralBox}" Content="{x:Static local:Strings.PluralLabel}"/>
+        <ComboBox x:Name="PluralBox" Width="230" Margin="10,0,0,0" AutomationProperties.AutomationId="PluralPictures"
+                  AutomationProperties.HelpText="{x:Static local:Strings.PluralHint}"/>
+        <TextBlock x:Name="LockPlural" Style="{StaticResource Locked}"/>
+      </StackPanel>
+      <TextBlock Margin="22,2,0,0" Opacity="0.75" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
+                 AutomationProperties.AutomationId="PluralHint" Text="{x:Static local:Strings.PluralHint}"/>
       <StackPanel Style="{StaticResource Row}">
         <CheckBox x:Name="Keys" VerticalAlignment="Center" AutomationProperties.AutomationId="Keys" Content="{x:Static local:Strings.KeysOn}"/>
         <TextBlock x:Name="LockKeys" Style="{StaticResource Locked}"/>
@@ -185,6 +225,9 @@
       <StackPanel Style="{StaticResource Row}">
         <CheckBox x:Name="SpeakWords" AutomationProperties.AutomationId="SpeakWords" Content="{x:Static local:Strings.SpeakWords}"/>
         <TextBlock x:Name="LockSpeakWords" Style="{StaticResource Locked}"/>
+        <!-- 0.12.0 (D37): checked and greyed while « Mode entraînement » is on (the profile's own value is kept) -->
+        <TextBlock x:Name="SpeakWordsTrainingNote" Margin="10,0,0,0" VerticalAlignment="Center" FontStyle="Italic" Opacity="0.75"
+                   Visibility="Collapsed" AutomationProperties.AutomationId="SpeakWordsTrainingNote" Text="{x:Static local:Strings.SpeakWordsTrainingNote}"/>
       </StackPanel>
       <StackPanel Style="{StaticResource Row}">
         <CheckBox x:Name="SpeakSentences" AutomationProperties.AutomationId="SpeakSentences" Content="{x:Static local:Strings.SpeakSentences}"/>

@@ -1,0 +1,369 @@
+[
+  {
+    "category": "min-group",
+    "context": "le mois de",
+    "typed": "mai",
+    "intended": "mai",
+    "minLetters": 4,
+    "never": [
+      "même",
+      "maison",
+      "maintenant"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "je",
+    "typed": "mai",
+    "intended": "mets",
+    "minLetters": 4,
+    "never": [
+      "même"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "il",
+    "typed": "mai",
+    "intended": "met",
+    "minLetters": 4,
+    "never": [
+      "même",
+      "maison"
+    ]
+  },
+  {
+    "category": "min-group",
+    "typed": "mai",
+    "intended": "mais",
+    "minLetters": 4,
+    "never": [
+      "même",
+      "maintenant"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "Il pleut.",
+    "typed": "Mai",
+    "intended": "mais",
+    "minLetters": 4,
+    "never": [
+      "même"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "un",
+    "typed": "so",
+    "intended": "seau",
+    "also": "saut",
+    "minLetters": 3,
+    "never": [
+      "sauce",
+      "sol",
+      "soleil"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "il est",
+    "typed": "so",
+    "intended": "sot",
+    "minLetters": 3,
+    "never": [
+      "sauce",
+      "sous"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "le",
+    "typed": "so",
+    "intended": "saut",
+    "minLetters": 3,
+    "never": [
+      "solide",
+      "sortie"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "un verre d",
+    "typed": "o",
+    "intended": "eau",
+    "minLetters": 2,
+    "never": [
+      "oiseau",
+      "or"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "il va",
+    "typed": "o",
+    "intended": "au",
+    "also": "eau",
+    "minLetters": 2,
+    "never": [
+      "ou",
+      "on"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "le",
+    "typed": "sin",
+    "intended": "sein",
+    "also": "saint",
+    "minLetters": 4,
+    "never": [
+      "singe",
+      "sinon",
+      "cinq"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "un",
+    "typed": "sin",
+    "intended": "saint",
+    "minLetters": 4,
+    "never": [
+      "singe"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "il est",
+    "typed": "sin",
+    "intended": "sain",
+    "minLetters": 4,
+    "never": [
+      "sinistre"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "il",
+    "typed": "a",
+    "intended": "a",
+    "also": "à",
+    "minLetters": 2,
+    "never": [
+      "avec",
+      "avait"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "je vais",
+    "typed": "a",
+    "intended": "à",
+    "minLetters": 2,
+    "never": [
+      "avec"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "il",
+    "typed": "é",
+    "intended": "est",
+    "also": "et",
+    "minLetters": 2,
+    "never": [
+      "école",
+      "été"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "le chat",
+    "typed": "et",
+    "intended": "et",
+    "also": "est",
+    "minLetters": 3,
+    "never": [
+      "être",
+      "était"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "un",
+    "typed": "ver",
+    "intended": "verre",
+    "also": "vert",
+    "minLetters": 4,
+    "never": [
+      "verbe",
+      "version"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "le",
+    "typed": "cou",
+    "intended": "cou",
+    "also": "coup",
+    "minLetters": 4,
+    "never": [
+      "couteau",
+      "courage"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "le",
+    "typed": "po",
+    "intended": "pot",
+    "minLetters": 3,
+    "never": [
+      "pomme",
+      "porte"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "du",
+    "typed": "san",
+    "intended": "sang",
+    "minLetters": 4,
+    "never": [
+      "santé"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "ma",
+    "typed": "mer",
+    "intended": "mère",
+    "minLetters": 4,
+    "never": [
+      "merci"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "un",
+    "typed": "pain",
+    "intended": "pin",
+    "also": "pain",
+    "minLetters": 5,
+    "never": [
+      "peinture"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "le",
+    "typed": "lait",
+    "intended": "lait",
+    "minLetters": 5,
+    "never": [
+      "laisser"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "je sais",
+    "typed": "ou",
+    "intended": "où",
+    "also": "ou",
+    "minLetters": 3,
+    "never": [
+      "ouvrir",
+      "oui"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "il ne vient",
+    "typed": "pa",
+    "intended": "pas",
+    "minLetters": 3,
+    "never": [
+      "papa",
+      "parce"
+    ]
+  },
+  {
+    "category": "min-group",
+    "context": "je sais",
+    "typed": "ki",
+    "intended": "qui",
+    "minLetters": 3,
+    "never": [
+      "kilo"
+    ]
+  },
+  {
+    "category": "min-guard",
+    "context": "avec",
+    "typed": "Lé",
+    "intended": "",
+    "minLetters": 3,
+    "never": [
+      "les",
+      "lait"
+    ]
+  },
+  {
+    "category": "min-guard",
+    "typed": "j",
+    "intended": "",
+    "minLetters": 2,
+    "never": [
+      "je",
+      "jamais"
+    ]
+  },
+  {
+    "category": "min-guard",
+    "context": "et",
+    "typed": "j",
+    "intended": "",
+    "minLetters": 2,
+    "never": [
+      "je"
+    ]
+  },
+  {
+    "category": "min-guard",
+    "context": "il mange",
+    "typed": "l",
+    "intended": "",
+    "minLetters": 3,
+    "never": [
+      "le",
+      "la",
+      "les"
+    ]
+  },
+  {
+    "category": "min-guard",
+    "context": "le chat",
+    "typed": "",
+    "intended": "",
+    "minLetters": 1
+  },
+  {
+    "category": "min-guard",
+    "context": "il",
+    "typed": "",
+    "intended": "",
+    "minLetters": 2
+  },
+  {
+    "category": "min-guard",
+    "context": "un",
+    "typed": "b",
+    "intended": "",
+    "minLetters": 2,
+    "never": [
+      "bébé",
+      "beau"
+    ]
+  }
+]

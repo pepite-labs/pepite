@@ -43,13 +43,15 @@
 <main id="contenu">
 <h1>Les réglages</h1>
 <p class="chapeau">Pour que Pépite soit à ta taille. Clique sur le biscuit près de l'horloge, puis sur <b>Réglages…</b></p>
-<figure><img src="img/capture-reglages-barre-et-voix.png" alt="La fenêtre Réglages, onglet Barre et voix : les parties Mots, Position, Aperçu, Voix, Lecture, Démarrage et Plusieurs élèves, chacune avec un bouton point d'interrogation sauf Aperçu ; en bas, Enregistrer et Annuler." width="720" height="636"></figure>
+<figure><img src="img/capture-reglages-barre-et-voix.png" alt="La fenêtre Réglages, onglet Barre et voix, vue du haut : dans la partie Mots, Nombre de mots proposés 8, Proposer des mots après 1 lettre(s), Flèches ◀ ▶ : autres mots de même son cochée, la taille du texte, la police, l'espacement, Afficher les images cochée, Pluriel en image : Deux images, Touches F1 à F8 pour insérer, Clic sur un mot, Touches F1–F8 ; puis Position et l'Aperçu ; la suite (Voix, Lecture, Démarrage, Plusieurs élèves) en faisant défiler ; en bas, Enregistrer et Annuler." width="970" height="1032"></figure>
 <p>La fenêtre a deux onglets : <b>Barre et voix</b> et <b>Mots</b>.</p>
 <div class="astuce"><p>Le bouton <b>?</b> d'une partie ouvre l'aide de cette partie. La touche <kbd>F1</kbd> aussi, quand la fenêtre Réglages est devant.</p></div>
 
 <h2 id="mots">Mots</h2>
 <dl class="reglages">
   <dt>Nombre de mots proposés</dt><dd>De 1 à 8. Moins de mots, c'est plus facile à lire.</dd>
+  <dt>Proposer des mots après … lettre(s)</dt><dd>De 1 à 4. <b>1</b> au départ. Voir <a href="#apres-n-lettres">plus bas</a>.</dd>
+  <dt id="fleche-meme-son">Flèches ◀ ▶ : autres mots de même son</dt><dd>Cochée au départ. Quand la barre ne peut pas montrer tous les mots qui se prononcent pareil, la flèche <b>▶</b> (<kbd>F9</kbd>) montre les suivants et <b>◀</b> (<kbd>Maj</kbd>+<kbd>F9</kbd>) revient en arrière ; sur la dernière page, ▶ devient <b>⟲</b> et revient au début. Décochée : pas de flèches ; <kbd>F9</kbd> fait comme avant (le rond ≈ ou ?, sinon le programme où tu écris). Voir <a href="comment-ca-marche.html#fleche">Les flèches</a>.</dd>
   <dt>Taille du texte</dt><dd><b>Petit</b>, <b>Moyen</b>, <b>Grand</b> ou <b>Très grand</b>. Les images grandissent aussi.</dd>
   <dt>Police</dt><dd>La forme des lettres : <b>Segoe UI</b>, <b>OpenDyslexic</b>, <b>Lexend</b> ou <b>Andika</b>. Essaie, garde celle qui te va.</dd>
 </dl>
@@ -65,6 +67,7 @@
 <figure><img src="img/barre-espacement-tres-large.png" alt="Le mot maison en OpenDyslexic, avec un espacement très large entre les lettres." width="238" height="116"><figcaption>OpenDyslexic, espacement « Très large ».</figcaption></figure>
 <dl class="reglages">
   <dt>Afficher les images</dt><dd>Avec ou sans images au-dessus des mots.</dd>
+  <dt id="pluriel-en-image">Pluriel en image</dt><dd>Pour un nom au pluriel (<q>des sapins</q>), Pépite montre l'image du singulier d'une autre façon. Au départ : <b>Deux images</b> côte à côte. Autres choix : <b>Deux images empilées</b>, <b>Une image avec un « + »</b> (un petit rond blanc avec un « + » dans le coin), ou <b>Une seule image</b> (comme au singulier). Un nom qui ne change pas (<q>une souris, des souris</q>) garde une seule image ; un dessin fait pour le pluriel (<q>lunettes</q>, <q>ciseaux</q>, <q>enfants</q>) reste tel quel. Un mot qui est souvent aussi un verbe (<q>tu portes</q>) n'est pas marqué. Jamais pour l'image d'un nom propre ou celle de l'enseignant. Grisé quand les images sont décochées. Voir <a href="comment-ca-marche.html#pluriel">Le pluriel en image</a>.</dd>
   <dt>Touches F1 à F8 pour insérer</dt><dd>Décoche si tu as besoin des touches F pour autre chose. Le clic marche toujours.</dd>
   <dt>Clic sur un mot</dt><dd>Au départ : <b>Clic : écouter ; double-clic ou clic droit : insérer</b>. C'est la convention habituelle d'autres outils de prédiction de mots (un clic écoute, un double-clic insère). Autres choix : <b>1er clic : écouter, 2e clic : insérer</b> (un cadre blanc montre le mot entendu), ou <b>Insérer tout de suite</b> (le clic droit fait écouter). Un toucher compte comme un clic. Grisé quand le bouton haut-parleur est coché : un clic sur le mot l'écrit alors tout de suite. Voir <a href="comment-ca-marche.html#ecouter">Écouter avant d'écrire</a>.</dd>
   <dt>Touches F1–F8</dt><dd>Au départ : <b>1er appui : écouter, 2e : insérer</b> (un cadre blanc entoure le mot entendu). Ou <b>Insérer tout de suite</b>. Ce choix ne change pas le clic, et le clic ne change pas les touches.</dd>
@@ -72,6 +75,20 @@
   <dt>Bouton haut-parleur sous chaque mot</dt><dd>Décochée au départ. Un clic sur le haut-parleur dit le mot. Un clic sur le mot l'écrit tout de suite. La barre devient un peu plus haute.</dd>
   <dt>Espace avant ; : ! ?</dt><dd><b>Française (espace fine)</b> : après un mot choisi dans la barre, Pépite met une petite espace avant ces signes, comme dans les livres. <b>Aucune</b> n'en met pas.</dd>
 </dl>
+
+<h2 id="apres-n-lettres">Proposer des mots après N lettres</h2>
+<p>Ce réglage dit quand la barre propose des mots.</p>
+<ul>
+  <li>Avant ta première lettre, la barre ne propose rien. Après une espace, tu commences toi-même le mot suivant.</li>
+  <li>Tant que tu as écrit moins de lettres que ce nombre, la barre montre seulement les mots qui se prononcent comme tes lettres. Avec 4 : <q>mai</q> donne <b>mai</b>, <b>mais</b>, <b>mets</b>, jamais <b>même</b> ; <q>sin</q> donne <b>saint</b>, <b>sein</b>, <b>sain</b>.</li>
+  <li>À partir de ce nombre de lettres, la barre propose tous les mots, comme d'habitude.</li>
+</ul>
+<p>Un exemple avec 4 : tu tapes <q>mai</q>, la barre montre seulement <b>mai</b>, <b>mets</b>, <b>mais</b>. À partir de <q>mais</q> (4 lettres), les mots habituels. Avec 3, c'est <q>ma</q> qui donne seulement <b>ma</b>, <b>mât</b>, <b>mas</b> ; <q>mai</q> a déjà 3 lettres et donne les mots habituels.</p>
+<figure><img src="img/capture-reglages-apres-3-lettres.png" alt="Réglages, Barre et voix : Nombre de mots proposés 8, Proposer des mots après 3 lettre(s), avec la phrase Avant : seulement les mots qui se prononcent comme tes lettres." width="616" height="80"></figure>
+<figure><img src="img/apres-4-lettres-mai.png" alt="Avec 4 lettres, après mai : le rond ✓, puis mai sur F1, mets sur F2, mais sur F3, maie sur F4." width="442" height="137"><figcaption>Pictogrammes : Sergio Palao, ARASAAC, Gouvernement d'Aragon, CC BY-NC-SA 4.0</figcaption></figure>
+<p>En <a href="enseignants.html#entrainement">mode entraînement</a>, ce réglage est sans effet : la barre ne propose aucun mot pendant que tu écris.</p>
+<p>Avec <b>1</b> (au départ), la barre propose tous les mots dès la première lettre. Après une apostrophe, on compte les lettres écrites après : <q>l'é</q>, c'est 1 lettre. Un mot avec un trait d'union compte en entier : <q>peut-ê</q>, c'est 5 lettres. Juste après le trait d'union, la barre propose seulement les mots composés (<q>peut-</q> donne <b>peut-être</b>), jamais le mot suivant.</p>
+<div class="astuce"><p>C'est un réglage pour les adultes. Un nombre plus grand laisse l'élève chercher lui-même comment s'écrivent les sons, mais il tape plus de lettres. Le choix fait pour la <b>Classe</b> vaut pour chaque élève qui n'a pas fait son propre choix. Dans un fichier de réglages (déploiement à l'école), la valeur <b>0</b> garde l'ancienne façon : des mots proposés dès l'espace, mot suivant compris.</p></div>
 
 <h2 id="position">Position</h2>
 <p>Où la barre apparaît : <b>À côté du curseur</b> (là où tu écris), <b>En haut de l'écran</b>, <b>En bas de l'écran</b>, ou <b>Position libre (poignée)</b> : tu la déplaces avec sa poignée à pointillés.</p>
@@ -103,8 +120,9 @@
 <p>Pour une classe : un profil par élève. C'est un réglage pour les adultes : voir <a href="enseignants.html">Enseignants et parents</a>.</p>
 
 <h2 id="onglet-mots">L'onglet Mots</h2>
-<figure><img src="img/capture-reglages-mots.png" alt="La fenêtre Réglages, onglet Mots : Indicateur d'orthographe, Images pour les noms propres, Sons que l'élève confond avec ses cinq cases (ch / j cochée), puis les listes Mes mots, Mes fautes et Mots de la classe, avec leurs boutons." width="620" height="834"></figure>
+<figure><img src="img/capture-reglages-mots.png" alt="La fenêtre Réglages, onglet Mots : Mode entraînement (non cochée), Indicateur d'orthographe, Images pour les noms propres, Sons que l'élève confond avec ses cinq cases (ch / j cochée), puis les listes Mes mots, Mes fautes et Mots de la classe, avec leurs boutons." width="740" height="1031"></figure>
 <dl class="reglages">
+  <dt>Mode entraînement : pas de mots pendant que l'élève écrit</dt><dd>Décoché au départ. C'est un réglage pour les adultes : la barre ne propose aucun mot pendant que tu écris ; à la fin du mot, Pépite le lit et montre seulement le rond ✓, ≈ ou ?. Voir <a href="enseignants.html#entrainement">le mode entraînement</a>.</dd>
   <dt>Indicateur d'orthographe</dt><dd>Le petit rond ✓, ≈ ou ? à gauche des mots. Voir <a href="orthographe.html">le rond d'orthographe</a>.</dd>
   <dt>Images pour les noms propres</dt><dd>Le drapeau d'un pays ou l'image donnée par l'enseignant, au-dessus d'un nom propre. Un nom avec un trait d'union est proposé en entier, avec sa majuscule : <q>saint-n</q> propose <b>Saint-Nicolas</b>.</dd>
   <dt>Sons que l'élève confond</dt><dd>Pour un élève qui mélange deux sons proches. Voir <a href="#sons">plus bas</a>.</dd>

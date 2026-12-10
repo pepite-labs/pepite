@@ -732,6 +732,21 @@ public class LibreOfficeTextTests
     }
 
     [Fact]
+    public void An_Empty_Paragraph_Reads_Ok_At_A_Sentence_Start()
+    {
+        // fix-first-word (owner 2026-12-10): an empty document is a successful read (empty prefix, start of the text), not
+        // « cannot be read » — the tracker is seeded and the first word typed is marked
+        var p = _b.New("", caret: 0);
+        _b.OnEvent = () => p;
+        Focus();
+        var r = _lo.Read(Fg);
+        Assert.Equal(ReadStatus.Ok, r.Status);
+        Assert.Equal("", r.Ctx.Prefix);
+        Assert.Empty(r.Ctx.Context);
+        Assert.True(r.Ctx.AtSentenceStart);
+    }
+
+    [Fact]
     public void CaretPoint_Outside_The_Window_Is_Null()
     {
         Focus();

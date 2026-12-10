@@ -164,6 +164,19 @@ internal static class Strings
     public const string SecSpeech = "Voix";
     public const string WordCountLabel = "_Nombre de mots proposés";
     public const string WordCountRange = "(1–8)";
+    // 0.12.0 (D36): « Proposer des mots après N lettres » (1–4; 0 = « dès l'espace », from a settings file only)
+    // access key è (Alt+7 on a French / Belgian AZERTY): every other letter of the label is taken on « Barre et voix »
+    public const string MinLettersLabel = "Proposer des mots apr_ès";
+    public const string MinLettersUnit = "lettre(s)";
+    public const string MinLettersTitle = "Proposer des mots après N lettres";
+    public const string MinLettersHint = "Avant : seulement les mots qui se prononcent comme tes lettres.";
+    public const string MinLettersZero = "0 — dès l'espace (réglé dans le fichier de réglages)";
+    // 0.12.0 (I6, D39): the arrows of the same-sound pages (no access key: every letter of the label is taken on this tab)
+    public const string SameSoundPagesLabel = "Flèches ◀ ▶ : autres mots de même son";
+    public const string SameSoundPagesTitle = "Flèches ◀ ▶ des mots de même son";
+    public const string SameSoundPagesHint =
+        "Quand la barre ne peut pas montrer tous les mots qui se prononcent pareil, ▶ (F9) montre les suivants et ◀ (Maj+F9) revient en arrière.";
+    public const string MinLettersZeroNote = "0 : dès l'espace, comme avant la version 0.12 (réglé dans le fichier de réglages).";
     public const string SizeLabel = "Taille du texte";
     public const string SizeS = "_Petit";
     public const string SizeM = "_Moyen";
@@ -181,6 +194,16 @@ internal static class Strings
     public const string SpacingWidest = "_Très large";
     public const string ShowPictures = "Afficher les im_ages";
     public const string PicturesMissing = "(pack d'images absent)";
+    /// <summary>0.12.0 (D38, owner decision 6): « Pluriel en image » — how the picture of a plural noun is drawn.</summary>
+    public const string PluralLabel = "Pluriel en image :";
+    public const string PluralTwice = "Deux images";
+    public const string PluralStack = "Deux images empilées";
+    public const string PluralPlus = "Une image avec un « + »";
+    public const string PluralOff = "Une seule image";
+    public const string PluralHint =
+        "Pour un nom au pluriel (« des sapins »), l'image du singulier est montrée deux fois, empilée ou avec un « + ». " +
+        "Jamais pour un nom qui ne change pas (« une souris, des souris »), un dessin fait pour le pluriel (« lunettes »), " +
+        "ni pour l'image d'un nom propre ou celle de l'enseignant.";
     public const string KeysOn = "Touches _F1 à F8 pour insérer";
     /// <summary>D22: space before ; : ! ? typed after an inserted word (Alt+ç: a key of its own on AZERTY).</summary>
     public const string PunctLabel = "Espace avant ; : ! ?";
@@ -229,14 +252,15 @@ internal static class Strings
     }
     /// <summary>The tray tooltip (NotifyIcon text, at most 127 characters): paused, loading the configured voice, or
     /// the normal one.</summary>
-    public static string TrayText(bool paused, string? loadingVoiceId, string? profileName = null)
+    /// <param name="training">0.12.0 (D37): « Mode entraînement » — said instead of « F1–F8 pour insérer » (no word to insert).</param>
+    public static string TrayText(bool paused, string? loadingVoiceId, string? profileName = null, bool training = false)
     {
         bool loading = loadingVoiceId is { } id && id.StartsWith("piper:", System.StringComparison.Ordinal);
         string voice = loading ? PiperShortName(loadingVoiceId!.Substring(6)) : "";
         var t = profileName is null
-            ? (paused ? TrayPaused : loading ? string.Format(TrayLoading, voice) : TrayActive)
+            ? (paused ? TrayPaused : loading ? string.Format(TrayLoading, voice) : training ? TrayTraining : TrayActive)
             : (paused ? string.Format(TrayPausedFor, profileName) : loading ? string.Format(TrayLoadingFor, profileName, voice)
-                                                                            : string.Format(TrayActiveFor, profileName));
+                                                                            : string.Format(training ? TrayTrainingFor : TrayActiveFor, profileName));
         return t.Length <= 127 ? t : t.Substring(0, 127);
     }
     /// <summary>The name of a Piper voice id in the voice list.</summary>
@@ -296,6 +320,8 @@ internal static class Strings
     public const string Cancel = "Annuler";
     /// <summary>Words of the settings preview and of the bar warm-up (one with an accent: glyph cache).</summary>
     public static readonly string[] PreviewWords = { "maison", "chat", "été" };
+    /// <summary>0.12.0 (D38): the settings preview shows a plural noun, so that « Pluriel en image » is seen as it is chosen.</summary>
+    public static readonly string[] SettingsPreviewWords = { "maison", "chats", "été" };
     /// <summary>Glyph coverage test of the render sheets: every French letter (+ capitals via ToUpper).</summary>
     public const string GlyphTest = "aàâäbcçdeéèêëfghiîïjklmnoôöœpqrstuùûüvwxyÿz";
 
@@ -368,6 +394,9 @@ internal static class Strings
     public const string MenuSwitchProfile = "Changer de profil…";
     public const string MenuTeacher = "Espace enseignant…";
     public const string TrayActiveFor = "Pépite ({0}) — F1–F8 pour insérer";
+    /// <summary>0.12.0 (D37): the tooltip while « Mode entraînement » is on (with teacher management: the pupil's name).</summary>
+    public const string TrayTrainingFor = "Pépite ({0}) — mode entraînement";
+    public const string TrayTraining = "Pépite — mode entraînement";
     public const string TrayPausedFor = "Pépite ({0}) — en pause";
     public const string TrayLoadingFor = "Pépite ({0}) — chargement de la voix {1}…";
 
@@ -709,19 +738,45 @@ internal static class Strings
     public const string SpellUnknownName = "Orthographe : mot inconnu";
     public const string SpellSoundsAction = "clic : voir les mots qui se prononcent pareil";
     public const string SpellUnknownAction = "clic : ajouter ce mot à mes mots";
+    /// <summary>0.12.0 (D37, owner decision 4): « Mode entraînement » — « ? » offers no « Ajouter à mes mots », it reads the word again.</summary>
+    public const string SpellUnknownTrainingAction = "clic : réécouter le mot";
     // 0.11.0 (plan negation, owner Q3/Q4): « il veut pas » → « il ne veut pas »
     public const string SpellNegationName = "Négation : il manque peut-être « ne »";
     public const string SpellNegationAction = "clic : voir la phrase avec « ne »";
     public const string SpellActionSep = " — ";
     public const string SpellKeyF9 = " (F9)";
     public const string SpellListen = " — clic droit : écouter";
+    // 0.12.0 (I6, D39): the arrows ◀ ▶ of the same-sound pages, right of the words (F9 next, Maj+F9 previous)
+    public const string PagerKeyNext = "F9";
+    public const string PagerKeyPrev = "Maj+F9";
+    public const string PagerPrevName = "Page précédente";
+    public static string PagerNextName(int page, int count) => $"Page suivante, {page} sur {count}";
+    public const string PagerNextHelp = "afficher les autres mots de même son";
+    /// <summary>Owner 2026-12-10: ▶ on the last page is ⟲ — back to the first page.</summary>
+    public static string PagerFirstName(int page, int count) => $"Revenir à la première page, {page} sur {count}";
+    public const string PagerFirstHelp = "revenir aux premiers mots";
+    public const string PagerPrevHelp = "revenir aux mots d'avant";
+    public const string PagerKeyNextHint = " (F9)";
+    public const string PagerKeyPrevHint = " (Maj+F9)";
+    public static string PagerLabel(int page, int count) => $"{page}/{count}";
+    public static string PagerAnnouncement(int page, int count, string words) => $"Page {page} sur {count} : {words}";
+    public const string PagerWordSep = ", ";
     public static string AddSpelledTitle(string word) => $"Ajouter « {word} » à mes mots ?";
     public const string AddSpelledOk = "_Oui";
     public const string AddSpelledNo = "Non";
+    // 0.12.0 (teacher feedback, D37): « Mode entraînement » (Mots tab, above the indicator; access key m: free on that tab)
+    public const string TrainingLabel = "_Mode entraînement : pas de mots pendant que l'élève écrit";
+    public const string TrainingTitle = "Mode entraînement";
+    public const string TrainingHint = "À la fin du mot : ✓, ≈ ou ?, et le mot est lu.";
+    /// <summary>Next to « Proposer des mots après N lettres » and « Lire chaque mot après une espace » while training is on.</summary>
+    public const string MinLettersTrainingNote = "Sans effet en mode entraînement";
+    public const string SpeakWordsTrainingNote = "Inclus dans le mode entraînement";
+    /// <summary>The Aperçu of Réglages while training is ticked: no tile is ever shown then.</summary>
+    public const string PreviewTrainingNote = "Mode entraînement : aucun mot pendant que l'élève écrit, le rond à la fin du mot.";
     public const string SpellingIndicatorLabel = "_Indicateur d'orthographe";
     public const string SpellingIndicatorHint =
-        "Un rond à gauche des mots proposés : ✓ vert = mot connu, ≈ bleu = s'écrit peut-être autrement (clic : les mots qui se " +
-        "prononcent pareil), ? rouge = mot inconnu (clic : l'ajouter à mes mots). Rien de ce qui est écrit n'est enregistré.";
+        "Un rond à gauche des mots proposés, qui parle des lettres tapées : ✓ = mot qui existe, ≈ = s'écrit peut-être autrement (clic : " +
+        "les mots qui se prononcent pareil), ? = mot inconnu (clic : l'ajouter à mes mots). Rien de ce qui est écrit n'est enregistré.";
 
     // proper names (plan 10C): the « Noms propres » pack, pictures of names, the teacher's names databases
     public const string NamePicturesLabel = "Images pour les noms propres";

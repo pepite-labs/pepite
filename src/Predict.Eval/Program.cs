@@ -112,6 +112,22 @@ using Predict.Core;
 //                               (« je vais à Saint- ») is asked as after « head- » (PredictAfterHyphen)
 //        Predict.Eval <db> <heldout.txt> --hyphen-report [--max N]   each hyphen of the text's hyphenated words: the part after
 //                               it with 0–3 letters typed, compounds off → on (top-1, hit@8), all and the pronoun subset
+//        0.12.0, « Proposer des mots après N lettres » (plan teacher-feedback-0.12 I2):
+//        [--min-letters N]      held-out and cases: with fewer than N letters typed the bar is PredictSameSoundOnly (the
+//                               words that sound exactly like the letters), with none it is empty (no next word); from N
+//                               letters as without the flag (0 = off, the default: the run is the one without it)
+//        [--min-letters-probe]  held-out: every word of a below-N bar must have the letters' sound key (or be the typed word),
+//                               with a vowel and no dropped final /s/ unless the letters end in s / ce; [--user <mots.json>] adds personal words;
+//                               the violations are counted (target 0), the first ones printed
+//        cases: an optional "minLetters" (the case's own N) and "never" (words that must not be in its bar); an empty
+//                               "intended" = the bar must be empty (Predict.Eval/cases-min-letters.json)
+//        0.12.0, the « page suivante » arrow of the same-sound words (plan teacher-feedback-0.12 I6, D39):
+//        Predict.Eval <db> <cases.json> --same-sound-pages [--min-letters N]   at bars of 2 / 3 / 4 / 8 words (ExactBar), each
+//                               case's page 1 (the bar as before) and its next pages (≥ N: SameSoundMore of the page-1 words;
+//                               below N: the rest of PredictSameSoundOnly), page size = the bar, at most 3 pages: hit@page1,
+//                               hit@pages≤3, the bars with an arrow, words repeated from page 1 and excluded words (target 0)
+//        Predict.Eval <db> <heldout.txt> --same-sound-pages [--max N]   SameSoundMore timed after each Predict bar of 8 (3–6
+//                               letters): p50 / p99 / max, the bars with an arrow, excluded or repeated words (target 0)
 //        Predict.Eval <db> <heldout.txt> --slot-report [--max N]   the compound name slot on clean words typed with 4–8 letters:
 //                               fire rate, hit@8 off → on, targets displaced / brought
 
@@ -275,6 +291,7 @@ Console.WriteLine(FormattableString.Invariant($"loaded {engine.Count} words; con
 GrammarLexicon NeedGrammar() => grammar ?? throw new ArgumentException("this mode needs --grammar <grammar.sqlite>");
 if (args.Contains("--probe-exclusions"))
     Environment.ExitCode = PredictEval.ExclusionProbe.Run(engine, db, ArgS("--forms") ?? "Data.Build/exclusions/forms.tsv", args.Contains("--edits"));
+else if (args.Contains("--same-sound-pages")) RunSameSoundPages(engine, target);
 else if (args.Contains("--grammar-predict"))
 {
     if (target.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase)) PredictEval.GrammarEval.RunJsonl(engine, target, ArgS("--json"));
@@ -313,6 +330,99 @@ else RunCases(engine, target);
 if (!engine.Excluded.IsEmpty) Console.WriteLine($"excluded: late drops {engine.ExcludedLate}");
 // 0.11.0 (plan hyphen-names): the bars the compound name slot changed (only when it did: the output is otherwise as before)
 if (engine.CompoundSlotFired > 0) Console.WriteLine($"compound name slot: {engine.CompoundSlotFired} bars");
+
+// ------------------------------------------------------------------ 0.12.0: the « page suivante » arrow (plan teacher-feedback-0.12 I6)
+// cases: each case's page 1 and next pages at ExactBar 2 / 3 / 4 / 8, as the keyboard pages them (no trimming); held-out:
+// SameSoundMore timed after each bar of 8
+void RunSameSoundPages(PredictionEngine eng, string path)
+{
+    const int MaxPages = 3;
+    int keepBar = eng.ExactBar;
+    var excl = eng.Excluded;
+    if (path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase))
+    {
+        var tok = new Regex("[a-zà-ÿœ]+", RegexOptions.Compiled);
+        int max = Arg("--max", 2000);
+        eng.ExactBar = 8;
+        var times = new List<double>();
+        long words = 0, arrows = 0, bad = 0;
+        foreach (var line in File.ReadLines(path))
+        {
+            var toks = Tokens(tok, line);
+            for (int j = 1; j < toks.Count && words < max; j++)
+            {
+                var tgt = toks[j];
+                if (tgt.Length < 3 || !eng.Knows(tgt)) continue;
+                var ctx = toks.GetRange(0, j);
+                words++;
+                for (int p = 3; p <= Math.Min(6, tgt.Length); p++)
+                {
+                    var pre = tgt[..p];
+                    var page1 = Elision.Apply(eng.Predict(pre, ctx, 8)).Take(8).Select(x => x.Word).ToList();
+                    long t0 = Stopwatch.GetTimestamp();
+                    var more = eng.SameSoundMore(pre, ctx, page1, false);
+                    times.Add((Stopwatch.GetTimestamp() - t0) * 1e6 / Stopwatch.Frequency);
+                    if (more.Count > 0) arrows++;
+                    foreach (var m in more) if (excl.IsExcluded(m.Word) || page1.Contains(m.Word, StringComparer.OrdinalIgnoreCase)) bad++;
+                }
+            }
+            if (words >= max) break;
+        }
+        eng.ExactBar = keepBar;
+        times.Sort();
+        double Q(double q) => times.Count == 0 ? 0 : times[Math.Min(times.Count - 1, (int)(q * times.Count))];
+        Console.WriteLine(FormattableString.Invariant(
+            $"same-sound pages (held-out): {words} words, {times.Count} bars (3–6 letters, bar of 8); arrow on {arrows} = {arrows / (double)Math.Max(1, times.Count):0.0000}; excluded or repeated words {bad} (target 0)"));
+        Console.WriteLine(FormattableString.Invariant($"  SameSoundMore: p50 {Q(0.5):0.0} µs, p99 {Q(0.99):0.0} µs, max {(times.Count > 0 ? times[^1] : 0):0.0} µs (target p99 ≤ 50 µs)"));
+        return;
+    }
+    var cases = JsonSerializer.Deserialize<List<Case>>(File.ReadAllText(path), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+    int minAll = Arg("--min-letters", 0);
+    Console.WriteLine($"same-sound pages: {cases.Count} cases, --min-letters {minAll} (or the case's own), at most {MaxPages} pages\n");
+    Console.WriteLine($"{"bar",4} {"paged",6} {"hit@page1",10} {"hit@pages≤3",12} {"arrows",7} {"repeated",9} {"excluded",9}");
+    foreach (var bar in new[] { 2, 3, 4, 8 })
+    {
+        eng.ExactBar = bar;
+        int n = 0, h1 = 0, h3 = 0, arrows = 0, rep = 0, ex = 0;
+        var gained = new List<string>();
+        foreach (var c in cases)
+        {
+            var typed = (c.Typed ?? "").Trim();
+            if (typed.Length == 0 || c.Intended.Length == 0 || HyphenOf(c.Context) is not null) continue;   // never paged
+            var ctxArr = c.Context is null ? null : new[] { c.Context };
+            bool start = AtStart(c.Context);
+            int minN = c.MinLetters ?? minAll;
+            List<string> page1, rest;
+            if (minN > 0 && typed.Length < minN)
+            {
+                // below N: the same-sound list itself, cut into pages (the keyboard asks for k + 12)
+                var all = Elision.Apply(eng.PredictSameSoundOnly(typed, ctxArr, bar + 3 + 12, start)).Select(x => x.Word).ToList();
+                page1 = all.Take(bar).ToList();
+                rest = all.Skip(bar).ToList();
+            }
+            else
+            {
+                page1 = Elision.Apply(eng.Predict(typed, ctxArr, bar + 3, start)).Take(bar).Select(x => x.Word).ToList();
+                rest = Elision.Apply(eng.SameSoundMore(typed, ctxArr, page1, start)).Select(x => x.Word).ToList();
+            }
+            rest = rest.Take((MaxPages - 1) * bar).ToList();
+            n++;
+            if (rest.Count > 0) arrows++;
+            foreach (var w in rest)
+            {
+                if (page1.Contains(w, StringComparer.OrdinalIgnoreCase)) rep++;
+                if (excl.IsExcluded(w)) ex++;
+            }
+            bool in1 = page1.Any(w => Eq(w, c.Intended)), in3 = in1 || rest.Any(w => Eq(w, c.Intended));
+            if (in1) h1++;
+            if (in3) h3++;
+            if (!in1 && in3 && gained.Count < 12) gained.Add($"{c.Context} {typed} → {c.Intended}");
+        }
+        Console.WriteLine(FormattableString.Invariant($"{bar,4} {n,6} {h1 / (double)Math.Max(1, n),10:0.00} {h3 / (double)Math.Max(1, n),12:0.00} {arrows,7} {rep,9} {ex,9}"));
+        foreach (var gl in gained) Console.WriteLine($"       page ≥ 2: {gl.Trim()}");
+    }
+    eng.ExactBar = keepBar;
+}
 
 // ------------------------------------------------------------------ 0.11.0: words after a typed hyphen (plan hyphen-names)
 // --slot-report: the compound name slot on clean held-out words (lower case, lexicon words of 4 letters or more, the line's
@@ -685,11 +795,26 @@ void RunCases(PredictionEngine eng, string casesPath)
     Console.WriteLine($"{cases.Count} curated cases\n");
     var agg = new Dictionary<string, Stat>();
     var also = new SortedDictionary<string, (int N, int Hit)>(StringComparer.Ordinal);   // 0.10.2: the « also » words, per category
+    // 0.12.0 (plan teacher-feedback-0.12 I2): the case's own « minLetters », else --min-letters (0 = the bar as before)
+    int minAll = Arg("--min-letters", 0);
+    bool minReport = minAll > 0 || cases.Any(c => c.MinLetters is not null || c.Never is { Length: > 0 });
+    int neverN = 0, neverBad = 0, emptyN = 0, emptyOk = 0;
     foreach (var c in cases)
     {
         // empty "typed" = next-word prediction; the list is shown as the bar shows it (elisions with their apostrophe)
-        var sugg = CaseBar(eng, c.Context, c.Typed, DEEP);
-        int rank = RankInBar(sugg, c.Intended, c.Context);
+        int minN = c.MinLetters ?? minAll;
+        var sugg = minN > 0 && (c.Typed ?? "").Trim().Length < minN && HyphenOf(c.Context) is null
+            ? MinBar(eng, c.Context, c.Typed, DEEP) : CaseBar(eng, c.Context, c.Typed, DEEP);
+        // an empty "intended": the bar must be empty (a guard of the below-N bar)
+        int rank = c.Intended.Length == 0 ? (sugg.Count == 0 ? 1 : 0) : RankInBar(sugg, c.Intended, c.Context);
+        if (c.Intended.Length == 0) { emptyN++; if (sugg.Count == 0) emptyOk++; }
+        string neverMark = "";
+        if (c.Never is { Length: > 0 } nv)
+            foreach (var w in nv)
+            {
+                neverN++;
+                if (RankOf(sugg.Take(K).ToList(), w) > 0) { neverBad++; neverMark += $"   NEVER {w} offered"; }
+            }
         Bump(agg, c.Category, rank, K); Bump(agg, "overall", rank, K);
         var mark = rank == 1 ? "✓1" : rank is > 0 and <= K ? $"✓{rank}" : "✗ ";
         var shown = string.IsNullOrEmpty(c.Typed) ? $"[{c.Context}] ∅" : c.Typed;
@@ -701,7 +826,7 @@ void RunCases(PredictionEngine eng, string casesPath)
             also[c.Category] = (an + 1, ah + (ra is > 0 and <= K ? 1 : 0));
             alsoMark = $"   (also {a}: {(ra is > 0 and <= K ? "✓" + ra : "✗")})";
         }
-        Console.WriteLine($"  {mark} {shown,-11} → {c.Intended,-12} | {Trunc(string.Join(", ", sugg.Take(K).Select(x => x.Word)), 64)}{alsoMark}");
+        Console.WriteLine($"  {mark} {shown,-11} → {(c.Intended.Length == 0 ? "(nothing)" : c.Intended),-12} | {Trunc(string.Join(", ", sugg.Take(K).Select(x => x.Word)), 64)}{alsoMark}{neverMark}");
     }
     Console.WriteLine($"\n=== Quality by category (hit@{K}) ===\n{"category",-14} {"cases",5} {"top1",7} {"hit@" + K,7} {"MRR",7}");
     foreach (var k in agg.Keys.Where(k => k != "overall").OrderBy(k => k).Append("overall"))
@@ -712,6 +837,8 @@ void RunCases(PredictionEngine eng, string casesPath)
     }
     foreach (var (cat, (an, ah)) in also)
         Console.WriteLine(FormattableString.Invariant($"also words ({cat}): hit@{K} {ah}/{an} = {ah / (double)an:0.00}"));
+    if (minReport)
+        Console.WriteLine($"min letters (--min-letters {minAll}, or the case's own): never-words offered {neverBad} of {neverN} checked (target 0); empty bars {emptyOk}/{emptyN}");
     if (cases.Any(c => c.Category.StartsWith("fautes", StringComparison.Ordinal)))
     {
         var (w2, fa) = PersonalScores(eng, cases);
@@ -737,6 +864,36 @@ void RunHeldout(PredictionEngine eng, string path, int maxWords)
     // 2026-11-25 --select-cost: the letters typed when choosing a word costs c keystrokes (c = 0 is the headline KSS)
     int selCost = Arg("--select-cost", -1);
     var selUsed = new long[Math.Max(3, selCost + 1)];
+    // 0.12.0 (plan teacher-feedback-0.12 I2): below N letters the bar is the same-sound words only, with none it is empty;
+    // --min-letters-probe checks each below-N word's sound key (target 0 violations)
+    int minLetters = Arg("--min-letters", 0);
+    bool minProbe = args.Contains("--min-letters-probe");
+    long probeQueries = 0, probeWords = 0, probeBad = 0, probeExcluded = 0;
+    var probeShown = new List<string>();
+    IReadOnlyList<Suggestion> Bar(List<string> c, string typedT, int p, int k, bool start)
+    {
+        if (minLetters <= 0 || p >= minLetters) return p == 0 ? eng.PredictNext(c, k) : eng.Predict(typedT.Substring(0, p), c, k, start);
+        if (p == 0) return Array.Empty<Suggestion>();
+        var pre = typedT.Substring(0, p);
+        var s = eng.PredictSameSoundOnly(pre, c, k, start);
+        if (minProbe)
+        {
+            probeQueries++;
+            var (key, fold) = eng.SameSoundOnlyKeys(pre, start);
+            foreach (var x in s)
+            {
+                probeWords++;
+                if (eng.Excluded.IsExcluded(x.Word)) probeExcluded++;
+                if (string.Equals(x.Word, pre, StringComparison.OrdinalIgnoreCase)) continue;   // the typed word (the ✓ rule)
+                // the letters' key (or fold), with a vowel, and no dropped final /s/ unless the letters sound it
+                bool ok = false, sounded = pre.EndsWith('s') || pre.EndsWith("ce", StringComparison.Ordinal);
+                foreach (var (sk, endsS) in eng.SoundKeysOf(x.Word))
+                    if ((sk == key || sk == fold) && PhoneticKey.HasVowel(sk) && (sounded || !endsS)) { ok = true; break; }
+                if (!ok) { probeBad++; if (probeShown.Count < 10) probeShown.Add($"{pre} -> {x.Word}"); }
+            }
+        }
+        return s;
+    }
     var sw = Stopwatch.StartNew();
     // --dump <file>: one line per evaluated word (index, last 3 context words, the word, letters typed): diff two builds
     using var dump = ArgS("--dump") is { } dp ? new StreamWriter(dp, false, new UTF8Encoding(false)) : null;
@@ -772,11 +929,11 @@ void RunHeldout(PredictionEngine eng, string path, int maxWords)
                 // (Elision.Apply merges them), so the target is its displayed form; spares as the keyboard asks for
                 var shownTgt = Elision.Display(tgt);
                 int Shown(IReadOnlyList<Suggestion> s) => RankOf(Elision.Apply(s).Take(8).ToList(), shownTgt);
-                int r1 = Shown(eng.Predict(typedT.Substring(0, 1), c0, 11, atStart || j == 0));
+                int r1 = Shown(Bar(c0, typedT, 1, 11, atStart || j == 0));
                 if (j == 0) { elStart[0]++; if (r1 == 1) elStart[1]++; if (r1 is > 0 and <= 8) elStart[2]++; }
                 else
                 {
-                    int r0 = Shown(eng.PredictNext(c0, 11));
+                    int r0 = Shown(Bar(c0, typedT, 0, 11, false));
                     elf[0]++; if (r0 == 1) elf[1]++; if (r0 is > 0 and <= 8) elf[2]++; if (r1 == 1) elf[3]++; if (r1 is > 0 and <= 8) elf[4]++;
                 }
             }
@@ -800,14 +957,14 @@ void RunHeldout(PredictionEngine eng, string path, int maxWords)
             foreach (var p in P)
             {
                 if (p > tgt.Length) continue;
-                var sugg = p == 0 ? eng.PredictNext(ctx, 8) : eng.Predict(typedT.Substring(0, p), ctx, 8, atStart);
+                var sugg = Bar(ctx, typedT, p, 8, atStart);
                 int r = RankOf(sugg, tgt);
                 n[p]++; if (r == 1) t1[p]++; if (r is > 0 and <= 3) t3[p]++; if (r is > 0 and <= 8) h8[p]++; if (r > 0) mrr[p] += 1.0 / r;
             }
             int used = tgt.Length;              // keystroke savings: first prefix length that makes it top-1
             for (int p = 0; p <= Math.Min(tgt.Length, 8); p++)
             {
-                var sugg = p == 0 ? eng.PredictNext(ctx, 1) : eng.Predict(typedT.Substring(0, p), ctx, 1, atStart);
+                var sugg = Bar(ctx, typedT, p, 1, atStart);
                 if (sugg.Count > 0 && Eq(sugg[0].Word, tgt)) { used = p; break; }
             }
             ksUsed += used; ksLen += tgt.Length;
@@ -842,6 +999,13 @@ done:
     if (elLen > 0)
         Console.WriteLine($"  after an elision: {elWords} words, KSS {100.0 * (1.0 - elUsed / (double)elLen):0.0}% " +
                           $"(typed {elUsed} of {elLen}), top-1 within 1 letter {elTop1 / (double)elWords:0.000}");
+    if (minLetters > 0)
+        Console.WriteLine($"  min letters {minLetters}: below it the same-sound words only, with no letter nothing");
+    if (minProbe)
+    {
+        Console.WriteLine($"  min-letters probe: {probeQueries} below-{minLetters} bars, {probeWords} words, violations {probeBad} (target 0), excluded words {probeExcluded} (target 0)");
+        foreach (var v in probeShown) Console.WriteLine($"    violation: {v}");
+    }
     if (exactReport && exw[0] > 0)
     {
         Console.WriteLine(FormattableString.Invariant(
@@ -1278,6 +1442,14 @@ static IReadOnlyList<Suggestion> CaseBar(PredictionEngine eng, string? context, 
         return Elision.Apply(eng.PredictAfterHyphen(h.Head, typed ?? "", ctxArr, k, false, h.Neutral), afterHyphen: true);
     return Elision.Apply(string.IsNullOrEmpty(typed) ? eng.PredictNext(ctxArr, k) : eng.Predict(typed, ctxArr, k, AtStart(context)));
 }
+// 0.12.0 (plan teacher-feedback-0.12 I2): a curated case's bar below « Proposer des mots après N lettres »: nothing with no
+// letter typed, else the same-sound words only (as the bar shows them)
+static IReadOnlyList<Suggestion> MinBar(PredictionEngine eng, string? context, string? typed, int k)
+{
+    var t = (typed ?? "").Trim();
+    if (t.Length == 0) return Array.Empty<Suggestion>();
+    return Elision.Apply(eng.PredictSameSoundOnly(t, context is null ? null : new[] { context }, k, AtStart(context)));
+}
 // 0.11.0: the head before a context's final « - » (HyphenHead, as the keyboard's tracker finds it) and whether its capital
 // says nothing about a name
 static (string Head, bool Neutral)? HyphenOf(string? context)
@@ -1322,7 +1494,10 @@ static string Trunc(string s, int n) => s.Length <= n ? s : s[..n] + "…";
 /// <param name="Also">0.10.2: a second word that must be in the 8 as well (exact-not-first: the typed word behind the
 /// agreeing homophone).</param>
 /// <param name="Id">0.11.0: the case's number in a generated set (even = dev, odd = test, <c>--split</c>).</param>
-record Case(string Category, string? Context, string Typed, string Intended, string? Also = null, int? Id = null);
+/// <param name="MinLetters">0.12.0: the case is asked as below « Proposer des mots après N lettres » with this N.</param>
+/// <param name="Never">0.12.0: words that must not be in the case's bar (« mai » → never « même »).</param>
+record Case(string Category, string? Context, string Typed, string Intended, string? Also = null, int? Id = null,
+            int? MinLetters = null, string[]? Never = null);
 /// <param name="Among">0.10.2 (glued words): a correction that must be among the ≈ candidates (not necessarily first).</param>
 record SpellCase(string Cat, string Text, string Expect, string? Target, string? Among = null, int? Id = null);
 struct Stat

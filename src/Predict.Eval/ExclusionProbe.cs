@@ -11,7 +11,8 @@ namespace PredictEval;
 /// context and after « le », « la », « un », « il est », « c'est », with ch/j and with all five sound pairs; its edit-1
 /// variants and its fold checked (<see cref="PredictionEngine.Check"/>; <c>--edits</c> also predicts them); the next word after
 /// its 20 most frequent corpus predecessors (bigrams and trigrams); 0.11.0: glued after a clitic and a subject + clitic (bar and ≈); the same prefixes with every listed form as a personal
-/// word and a « Mes fautes » target. A failure is a listed form in a top-8 / ≈ list, or a word the safety net had to drop
+/// word and a « Mes fautes » target; 0.12.0 (I6): from <see cref="PredictionEngine.SameSoundFrom"/> letters each prefix also
+/// asks <see cref="PredictionEngine.SameSoundMore"/> (the arrow's next pages). A failure is a listed form in a top-8 / ≈ list, or a word the safety net had to drop
 /// (<see cref="PredictionEngine.ExcludedLate"/> grew: a source that does not filter). <b>Ids and counts only</b>: a form is
 /// named by its <c>forms.tsv</c> id (<c>F00012</c>), a grammar form by its rank in ordinal order (<c>G0003</c>).
 /// </summary>
@@ -75,6 +76,9 @@ internal static class ExclusionProbe
                         var ctx = Contexts[c];
                         var pre = f[..p];
                         Bar(fid, $"{tag} prefix {p} ctx {c}", () => eng.Predict(pre, ctx.Length == 0 ? null : ctx, 8, ctx.Length == 0));
+                        // 0.12.0 (I6, D39): the arrow's next pages (nothing visible: the whole group but the typed word)
+                        if (p >= eng.SameSoundFrom)
+                            Bar(fid, $"{tag} same-sound pages {p} ctx {c}", () => eng.SameSoundMore(pre, ctx.Length == 0 ? null : ctx, Array.Empty<string>(), ctx.Length == 0));
                     }
                 Check(fid, $"{tag} check", f);
                 foreach (var v in Edits1(f.ToLowerInvariant()))
@@ -121,7 +125,12 @@ internal static class ExclusionProbe
         foreach (var f in forms)
         {
             var fid = id[f];
-            for (int p = 1; p <= f.Length; p++) { var pre = f[..p]; Bar(fid, $"personal prefix {p}", () => eng.Predict(pre, new[] { "le" }, 8)); }
+            for (int p = 1; p <= f.Length; p++)
+            {
+                var pre = f[..p];
+                Bar(fid, $"personal prefix {p}", () => eng.Predict(pre, new[] { "le" }, 8));
+                if (p >= eng.SameSoundFrom) Bar(fid, $"personal same-sound pages {p}", () => eng.SameSoundMore(pre, new[] { "le" }, Array.Empty<string>(), false));   // I6
+            }
             var typo = PhoneticKey.StripLower(f) + "x";
             Bar(fid, "« Mes fautes » spelling", () => eng.Predict(typo, null, 8, true));
             Check(fid, "« Mes fautes » check", typo);

@@ -16,6 +16,24 @@ internal static class KeyboardPolicy
     public static bool ShouldApply(long reqVersion, long curVersion, IntPtr reqFg, IntPtr curFg, long ms)
         => reqVersion == curVersion && reqFg == curFg && ms <= ReadTimeoutMs;
 
+    /// <summary>Read reasons that only re-seed the tracker where the caret already is: Esc (plan 10B), Reprendre after
+    /// Pause and the start of Pépite (fix-first-word, 2026-12-10: else the first word typed has an unknown start, a
+    /// fragment never marked, D12).</summary>
+    public const string ReasonEsc = "esc", ReasonResume = "resume", ReasonStart = "start";
+
+    /// <summary>A read for <paramref name="reason"/> only seeds: the caret did not move, so no bar pop-up, no D23 begin /
+    /// landing and no selection decision (a selection dismissed with Esc stays dismissed).</summary>
+    public static bool SeedOnly(string reason) => reason is ReasonEsc or ReasonResume or ReasonStart;
+
+    /// <summary>The tracker version a click's button-up read must still match. A foreground or focus jump between
+    /// button-down and button-up (the click that brings a window to the front) bumps the version and asks its own read,
+    /// which the button-up request replaces in the single-slot queue: with the button-down version that read came back
+    /// stale and the first word typed after the click had an unknown start (fix-first-word). So when no key was typed
+    /// during the click (<paramref name="clickKeySeq"/> = <paramref name="keySeq"/>), the current version is used; a key
+    /// typed during the click keeps the button-down version (that read is stale, as before).</summary>
+    public static long ClickReadVersion(long clickVersion, long clickKeySeq, long keySeq, long currentVersion)
+        => clickKeySeq == keySeq ? currentVersion : clickVersion;
+
     /// <summary>Budget of a read used by the D23 re-read (begin / landing of an edit session). The 150 ms tracker budget
     /// guards against a caret the user moved meanwhile; for the session the version check does that (any key, click or
     /// jump changes the tracker version), so a slower read of a long Word paragraph (158 ms in the owner's run) is still
@@ -121,6 +139,97 @@ internal static class KeyboardPolicy
         context.Count > 0 && string.Equals(context[^1], finished, StringComparison.OrdinalIgnoreCase)
             ? context.Take(context.Count - 1).ToArray() : context;
 
+    /// <summary>
+    /// 0.12.0 (teacher feedback, D36): which bar « Proposer des mots après <paramref name="minLetters"/> lettres » allows for
+    /// the word being typed (<paramref name="typed"/> = the tracker's current word, the part before the caret). N ≤ 0 (« dès
+    /// l'espace », settings file only): <see cref="BelowN.Normal"/> always — the bar before 0.12.0, next word included. Else the
+    /// letters are counted (a digit is no letter): N or more → <see cref="BelowN.Normal"/>; fewer and none in
+    /// <paramref name="typed"/> → <see cref="BelowN.Nothing"/> (no next-word bar after a space, nothing right after « l' »);
+    /// fewer with some → <see cref="BelowN.SameSoundOnly"/> (<see cref="PredictionEngine.PredictSameSoundOnly"/>). The tracker
+    /// cuts a word at an apostrophe, so « l'é » = 1. A hyphenated word counts as one word (owner, 2026-12-10): the letters of
+    /// <paramref name="hyphenHead"/> (the word before a typed hyphen) are added — « peut-ê » = 5 and « peut- » = 4, so with
+    /// N = 4 the compounds of the head come as before; « au- » with N = 4 (2 letters, none after the hyphen) → nothing. A
+    /// capital inside a sentence is the engine's business (no lexicon group, only same-sound personal words). Pure.
+    /// </summary>
+    public static BelowN Below(int minLetters, string? typed, string? hyphenHead = null)
+    {
+        if (minLetters <= 0) return BelowN.Normal;
+        int own = Letters(typed);
+        return own + Letters(hyphenHead) >= minLetters ? BelowN.Normal : own == 0 ? BelowN.Nothing : BelowN.SameSoundOnly;
+    }
+
+    private static int Letters(string? s)
+    {
+        int n = 0;
+        foreach (var c in s ?? "") if (char.IsLetter(c)) n++;
+        return n;
+    }
+
+    /// <summary>The engine query of <c>KeyboardController.Update</c> for the tracker's state: <paramref name="below"/>
+    /// (<see cref="Below"/>) first — Nothing asks nothing, SameSoundOnly the same-sound words; then, as before 0.12.0, the
+    /// compounds after « head- » (<paramref name="hasHead"/>: letters typed, or a next word after the hyphen), the typed
+    /// letters, or the next word after a separator with a context. Pure.</summary>
+    /// <remarks>0.12.0 (D37): in « Mode entraînement » (<paramref name="training"/>) never a query — no word while the pupil
+    /// writes, no next word, no compound after « head- »; only the marker of the finished word (<see cref="MarkShownAlone"/>).</remarks>
+    public static BarQuery QueryFor(BelowN below, string cur, bool afterSeparator, int contextCount, bool hasHead, bool training = false) => below switch
+    {
+        _ when training => BarQuery.None,
+        BelowN.Nothing => BarQuery.None,
+        BelowN.SameSoundOnly => BarQuery.SameSoundOnly,
+        _ when hasHead && (cur.Length > 0 || afterSeparator && contextCount > 0) => BarQuery.AfterHyphen,
+        _ when cur.Length > 0 => BarQuery.Predict,
+        _ when afterSeparator && contextCount > 0 => BarQuery.Next,
+        _ => BarQuery.None,
+    };
+
+    /// <summary>0.12.0 (I6, D39): may a list have the arrows ◀ ▶ at all — « Flèches ◀ ▶ » on (<paramref name="setting"/>),
+    /// the same-sound step on (<paramref name="sameSoundOn"/>: <see cref="PredictionEngine.SameSoundMode"/> not Off), not in
+    /// the reading view. The ≈ and « ne » lists follow this alone (in « Mode entraînement » too, owner Q-C). Pure.</summary>
+    public static bool ListPages(bool setting, bool sameSoundOn, bool reading) => setting && sameSoundOn && !reading;
+
+    /// <summary>0.12.0 (I6, D39): may the bar of <paramref name="query"/> have the arrows — <see cref="ListPages"/>, a bar
+    /// with words (<paramref name="shown"/>), the same-sound words of the typed letters (<see cref="BarQuery.Predict"/> from N
+    /// letters, <see cref="BarQuery.SameSoundOnly"/> below N, owner Q-A); never a next word, never after « head- » or a typed
+    /// hyphen, never in « Mode entraînement » while typing (its query is <see cref="BarQuery.None"/>). Pure.</summary>
+    public static bool BarPagesFor(BarQuery query, bool afterHead, bool hyphen, bool setting, bool sameSoundOn, bool reading, int shown) =>
+        ListPages(setting, sameSoundOn, reading) && shown > 0 && !afterHead && !hyphen && query is BarQuery.Predict or BarQuery.SameSoundOnly;
+
+    /// <summary>0.12.0 (I6, review): the words page 1 of a ≈ / « ne » list shows — at most the bar's
+    /// <paramref name="slots"/>, and never more than the marker's own candidates (<paramref name="baseCount"/>: the list as
+    /// before 0.12.0), so page 1 is unchanged; the extra candidates of the arrows start on page 2. Pure.</summary>
+    public static int SoundAlikePageOne(int slots, int baseCount) => Math.Max(0, Math.Min(slots, baseCount));
+
+    /// <summary>A marker with an action (click / F9): ≈, ?, and 0.11.0 the « ne » marker. Pure.</summary>
+    public static bool MarkActs(SpellingMark mark) => mark is SpellingMark.SoundsLike or SpellingMark.Unknown or SpellingMark.Grammar;
+
+    /// <summary>
+    /// Plan 10B Q10 (D12): with no word to propose, is the bar shown for <paramref name="mark"/> alone? ≈, ? and « ne » yes,
+    /// ✓ never — except in « Mode entraînement » (0.12.0, D37: D12 amended for that mode only), where the finished word's ✓
+    /// shows alone too: the pupil writes the whole word and the round says whether its letters form a word. Pure.
+    /// </summary>
+    public static bool MarkShownAlone(SpellingMark mark, bool training) =>
+        MarkActs(mark) || training && mark == SpellingMark.Known;
+
+    /// <summary>0.12.0 (D37): the words the marker judges (<c>KeyboardController.SpellingMarkOf</c>: the word being typed
+    /// first, else the word just finished). In « Mode entraînement » nothing while a word is being typed — no ✓ while typing,
+    /// and never the finished word's marker either (the next letter clears it) — the round speaks only once the word is
+    /// finished. Pure.</summary>
+    public static (Predict.Core.FinishedWord? Typing, Predict.Core.FinishedWord? Finished) MarkSubject(
+        Predict.Core.FinishedWord? typing, Predict.Core.FinishedWord? finished, bool training) =>
+        training && typing is not null ? (null, null) : (typing, finished);
+
+    /// <summary>
+    /// 0.12.0 (D37, owner decision 4): what a click or F9 on the « ? » marker does. Normally the offer « Ajouter « … » à mes
+    /// mots ? »; in « Mode entraînement » never that offer (the pupil is practising the spelling, not collecting words): the
+    /// word is read again instead, so the pupil hears what was written (the same guarded speech as an inserted word). Pure.
+    /// </summary>
+    public static UnknownMarkAction OnUnknownMarker(bool training) => training ? UnknownMarkAction.ReadAgain : UnknownMarkAction.OfferAdd;
+
+    /// <summary>0.12.0 (D37): « Lire chaque mot après une espace » is part of « Mode entraînement » — on while training,
+    /// whatever the box says (the D7 privacy rules still apply: the echo guard, password fields, terminals), unless the
+    /// machine file locks it off (<paramref name="lockedOff"/>, owner 2026-12-10: the lock wins). Pure.</summary>
+    public static bool SpeakWords(bool setting, bool training, bool lockedOff = false) => setting || training && !lockedOff;
+
     /// <summary>U+202F NARROW NO-BREAK SPACE: French typography before <c>; : ! ?</c>.</summary>
     public const char NarrowNbsp = (char)0x202F;
     /// <summary>U+00A0 NO-BREAK SPACE: the fallback for apps / fonts that draw U+202F badly (hidden setting).</summary>
@@ -185,6 +294,21 @@ internal static class KeyboardPolicy
         if (!word || ctrl || alt) return FKeyAct.Pass;
         if (shift) return listenShift ? FKeyAct.Listen : FKeyAct.Pass;
         return keysListenFirst ? FKeyAct.Press : FKeyAct.Insert;
+    }
+
+    /// <summary>
+    /// 0.12.0 (I6, D39): F9 in the hook (« F9 = the thing at the edge of the bar »). Ctrl or Alt, or the F-keys off
+    /// (<paramref name="keysOn"/> false): <see cref="F9Act.Pass"/> (the application's F9: Word's field update). While the
+    /// arrows ◀ ▶ are shown (<paramref name="pagerShown"/>) they own F9 — <see cref="F9Act.Page"/> (next), with Shift
+    /// <see cref="F9Act.PrevPage"/> — Maj+F9 even on page 1 where nothing moves, F9 on the last page goes back to page 1 (⟲) (the key is always swallowed: one
+    /// rule, predictable); they win over the marker. Without arrows: the ≈ / ? / « ne » marker
+    /// (<paramref name="markAction"/>) takes plain F9; Shift+F9 passes, as before 0.12.0. Pure, O(1).
+    /// </summary>
+    public static F9Act F9Action(bool pagerShown, bool markAction, bool keysOn, bool ctrl, bool alt, bool shift)
+    {
+        if (!keysOn || ctrl || alt) return F9Act.Pass;
+        if (pagerShown) return shift ? F9Act.PrevPage : F9Act.Page;
+        return !shift && markAction ? F9Act.Marker : F9Act.Pass;
     }
 
     /// <summary>
@@ -272,6 +396,21 @@ internal static class KeyboardPolicy
 /// activated from outside (not a jump); <c>Own</c>: our other windows or the taskbar / tray (Keep, bar hidden);
 /// <c>Other</c>: another application (a leave).</summary>
 internal enum ForegroundMove { Same, Bar, Own, Other }
+
+/// <summary>See <see cref="KeyboardPolicy.Below"/>. <c>Nothing</c>: no bar (a ≈ / ? marker may still show alone, D12);
+/// <c>SameSoundOnly</c>: only the words that sound exactly like the letters; <c>Normal</c>: the bar as before 0.12.0.</summary>
+internal enum BelowN { Nothing, SameSoundOnly, Normal }
+
+/// <summary>See <see cref="KeyboardPolicy.QueryFor"/>: <c>PredictSameSoundOnly</c>, <c>PredictAfterHyphen</c>,
+/// <c>Predict</c>, <c>PredictNext</c>, or no query (an empty bar).</summary>
+internal enum BarQuery { None, SameSoundOnly, AfterHyphen, Predict, Next }
+
+/// <summary>See <see cref="KeyboardPolicy.F9Action"/>: to the application, the spelling marker, the next or the previous
+/// page of the same-sound words (0.12.0, D39).</summary>
+internal enum F9Act { Pass, Marker, Page, PrevPage }
+
+/// <summary>See <see cref="KeyboardPolicy.OnUnknownMarker"/>.</summary>
+internal enum UnknownMarkAction { OfferAdd, ReadAgain }
 
 /// <summary>See <see cref="KeyboardPolicy.AfterAutoSpace"/>.</summary>
 internal enum AutoSpaceFix { Keep, Absorb, Replace }

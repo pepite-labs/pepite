@@ -1,0 +1,93 @@
+CE QUI CHANGE POUR TOUS : LA BARRE ATTEND TA PREMIÈRE LETTRE
+  - Après une espace, la barre ne propose plus le mot suivant :
+    tu commences toi-même chaque mot. Dès ta première lettre, elle
+    propose les mots, comme avant.
+  - C'est le nouveau réglage « Proposer des mots après N lettres »,
+    réglé sur 1 au départ, aussi quand tu mets à jour une ancienne
+    version. Avec 2, 3 ou 4, la barre montre d'abord seulement les
+    mots qui se prononcent exactement comme tes lettres. Avec 4 :
+    « mai » donne « mai », « mais », « mets », jamais « même ».
+  - Pour les adultes : Réglages -> Barre et voix -> « Proposer des
+    mots après » (de 1 à 4). L'ancienne façon (des mots dès
+    l'espace, mot suivant compris) reste possible seulement dans un
+    fichier de réglages : « words.minLetters » à 0, voir
+    DEPLOIEMENT.txt.
+
+LE ROND ✓ ≈ ? A UNE SEULE COULEUR
+  - Le petit rond à gauche des mots est maintenant gris clair pour
+    tout le monde : c'est le signe dedans qui compte. ✓ veut dire
+    que tes lettres forment un mot qui existe, pas forcément le mot
+    que tu veux. Le rond « ne » reste ambre.
+  - Les cases gardent leurs couleurs : bleu, le mot commence par tes
+    lettres ; vert, son début se prononce comme tes lettres ; orange,
+    des lettres inversées ou oubliées.
+  - Corrigé : le ✓ manquait parfois sur le premier mot écrit (au
+    démarrage, après « Reprendre », ou après un clic dans le texte).
+
+NOUVEAU : LES FLÈCHES ◀ ▶ DES MOTS QUI SE DISENT PAREIL
+  - Tu écris « sin » et la barre n'a pas la place pour « saint »,
+    « sein », « sain » et « ceint » ? Une flèche ▶ apparaît à droite
+    des mots : clique dessus, ou appuie sur F9, pour voir les
+    autres. La flèche ◀ (ou Maj+F9) revient en arrière. Sur la
+    dernière page, ▶ devient ⟲ et revient aux premiers mots.
+  - La liste ≈ et la liste « ne » ont aussi leurs flèches quand
+    elles sont trop longues.
+  - Pour les adultes : Réglages -> Barre et voix -> « Flèches ◀ ▶ :
+    autres mots de même son » (cochée au départ).
+
+NOUVEAU : LE PLURIEL EN IMAGE
+  - Un nom au pluriel, comme « sapins », montre deux images côte à
+    côte : il y en a plusieurs. Un mot qui ne change pas, comme
+    « souris », garde une seule image.
+  - Pour les adultes : Réglages -> Barre et voix -> « Pluriel en
+    image » : « Deux images » (au départ), « Deux images empilées »,
+    « Une image avec un « + » » ou « Une seule image ».
+  - Le pack d'images installé avec cette version est nouveau : c'est
+    lui qui sait quels mots sont au pluriel. « souris » montre
+    maintenant l'animal, et « bois », « tour », « tours » n'ont plus
+    d'image (elle pouvait tromper).
+
+NOUVEAU POUR LES ADULTES : LE MODE ENTRAÎNEMENT
+  - Pour les exercices où l'élève écrit seul chaque mot : la barre
+    ne propose aucun mot pendant qu'il écrit. À la fin du mot,
+    Pépite lit le mot écrit et montre seulement le rond ✓, ≈ ou ?.
+  - ≈ : F9 ou un clic montre les mots qui se prononcent pareil ; le
+    mot choisi remplace le mot écrit. ? : F9 ou un clic relit le
+    mot.
+  - Réglages -> Mots -> « Mode entraînement : pas de mots pendant
+    que l'élève écrit » (décoché au départ, réglable pour chaque
+    élève).
+
+POUR LES ADULTES
+  - Toutes les nouveautés de la 0.12.0 expliquées, avec des images :
+    https://pepite-labs.github.io/pepite/nouveautes/
+
+À TESTER (merci de noter ce qui ne va pas)
+  T1. Dans le Bloc-notes, tape « le chat » puis une espace : la
+      barre reste-t-elle vide ? Tape « m » : les mots reviennent-ils ?
+  T2. Réglages -> Barre et voix -> « Proposer des mots après » 3.
+      Tape « ma » : la barre montre-t-elle seulement des mots qui se
+      disent « ma » (« ma », « mas », « mât ») ? Puis « mai » : les
+      mots habituels reviennent-ils ?
+  T3. Tape « maison » sans espace : le rond ✓ est-il gris clair ?
+      Puis tape « maizon » et « xqzt », chacun suivi d'une espace :
+      le rond est-il gris clair, avec ≈, puis avec « ? » ? Le rond
+      « ne » de « il veut pas » est-il toujours ambre ?
+  T4. Réglages -> Barre et voix -> « Nombre de mots proposés » 3.
+      Tape « le sin » : une flèche ▶ apparaît-elle à droite des mots ?
+      F9 montre-t-il d'autres mots qui se disent « sin » ? Maj+F9
+      revient-il en arrière ? Sur la dernière page, ⟲ ramène-t-il aux
+      premiers mots ? Dans Word, F9 marche-t-il encore quand il n'y a
+      pas de flèche ?
+  T5. Tape « des sapins » : vois-tu deux sapins ? Essaie les autres
+      choix de « Pluriel en image ». « des souris » montre-t-il une
+      seule souris (l'animal) ?
+  T6. Coche « Mode entraînement » pour un élève. Écris « la maizon »
+      puis une espace : Pépite lit-il « maizon », sans mots dans la
+      barre, avec seulement le rond ≈ ? F9 propose-t-il « maison »,
+      qui remplace « maizon » ?
+  T7. Installe la 0.12.0 par-dessus la 0.11.4 : l'installation dit-
+      elle « Pépite 0.11.4 est déjà installé : il sera mis à jour en
+      0.12.0 » ? Les réglages, les profils et les mots des élèves
+      sont-ils gardés ? La barre attend-elle bien la première lettre
+      (T1) ?

@@ -20,6 +20,10 @@ internal enum LetterSpacing { Normal, Wider, Widest }
 /// narrow no-break space (default), none, or — hidden, JSON only — a plain no-break space for apps or fonts that
 /// draw the narrow one badly.</summary>
 internal enum PunctuationSpacing { French, None, FrenchNbsp }
+/// <summary>0.12.0 (teacher feedback I5, D38): how the picture of a plural noun (« sapins ») is drawn — the singular's picture
+/// twice side by side (A, default), two overlapping copies (B), or once with a white « + » disc (E); <c>Off</c> = the
+/// singular's picture alone (as before 0.12.0). Only pictures of the pack, never a teacher's or a name's picture.</summary>
+internal enum PluralPictures { Twice, Stack, Plus, Off }
 
 /// <param name="Rate">SAPI rate −10..10.</param>
 /// <param name="Volume">SAPI volume 0..100.</param>
@@ -71,12 +75,26 @@ internal sealed record AppSettings(
     SpeechSettings? Speech = null, LockSettings? Lock = null, PunctuationSpacing Punctuation = PunctuationSpacing.French,
     ReadingSettings? Reading = null, bool Welcome = true, bool SpellingIndicator = true, bool NamePictures = true,
     ClickMode Click = ClickMode.ListenDouble, bool KeysListenFirst = true, bool ListenShiftKeys = false, bool ListenButton = false,
-    SoundPairSettings? Sounds = null)
+    SoundPairSettings? Sounds = null, int MinLetters = AppSettings.DefaultMinLetters, bool Training = false,
+    PluralPictures Plural = PluralPictures.Twice, bool SameSoundPages = true)
 {
     public const int Schema = 1;
     public const int MinWords = 1, MaxWords = 8;
+    /// <summary>0.12.0 (teacher feedback, D36): « Proposer des mots après N lettres ». Below N letters the bar holds only the
+    /// words that sound exactly like the letters, with none it is empty (no next word after a space). Default 1 for everyone,
+    /// upgraders included (owner decisions 1, 8); the window offers 1–4; 0 = « dès l'espace » (the bar before 0.12.0, next word
+    /// included) is valid only in a settings or machine file (school deployments), never offered in the window.</summary>
+    public const int DefaultMinLetters = 1, MinMinLetters = 0, MaxMinLetters = 4, FirstOfferedMinLetters = 1;
+    // 0.12.0 (teacher feedback I6, D39): « Flèches ◀ ▶ : autres mots de même son » (SameSoundPages, on by default, per
+    // profile, lockable): when the bar cannot show every same-sound word, the arrows page through them (F9 / Maj+F9)
+    // 0.12.0 (teacher feedback, D37): « Mode entraînement » (Training, off by default, per profile, lockable): no word while the
+    // pupil writes, the marker alone (✓ included) on the finished word and the word read; see KeyboardController.Update
 
     public SpeechSettings Speech { get; init; } = Speech ?? new SpeechSettings();
+    /// <summary>0.12.0 (D37, owner 2026-12-10, decision A): the machine file locks « Lire chaque mot » (<c>speech.speakWords</c>)
+    /// to false — then « Mode entraînement » does not read the finished word (the lock wins). Derived from the locks by
+    /// <see cref="SettingsLayering.TrainingRule"/>, never written to a file.</summary>
+    public bool SpeakWordsLockedOff { get; init; }
     public LockSettings Lock { get; init; } = Lock ?? new LockSettings();
     public ReadingSettings Reading { get; init; } = Reading ?? new ReadingSettings();
     public SoundPairSettings Sounds { get; init; } = Sounds ?? new SoundPairSettings();
@@ -87,6 +105,7 @@ internal sealed record AppSettings(
     public AppSettings Validated() => this with
     {
         WordCount = Math.Clamp(WordCount, MinWords, MaxWords),
+        MinLetters = Math.Clamp(MinLetters, MinMinLetters, MaxMinLetters),
         Size = Enum.IsDefined(Size) ? Size : BarSize.M,
         Keys = Enum.IsDefined(Keys) ? Keys : KeyMode.F1F8,
         Click = Enum.IsDefined(Click) ? Click : ClickMode.ListenDouble,
@@ -94,6 +113,7 @@ internal sealed record AppSettings(
         Spacing = Enum.IsDefined(Spacing) ? Spacing : LetterSpacing.Normal,
         Position = Enum.IsDefined(Position) ? Position : BarPosition.Caret,
         Punctuation = Enum.IsDefined(Punctuation) ? Punctuation : PunctuationSpacing.French,
+        Plural = Enum.IsDefined(Plural) ? Plural : PluralPictures.Twice,
         FreeX = FreeX.HasValue && FreeY.HasValue ? FreeX : null,
         FreeY = FreeX.HasValue && FreeY.HasValue ? FreeY : null,
         Speech = Speech with
@@ -123,6 +143,8 @@ internal sealed record AppSettings(
     { [BarPosition.Caret] = "caret", [BarPosition.Top] = "top", [BarPosition.Bottom] = "bottom", [BarPosition.Free] = "free" };
     public static readonly IReadOnlyDictionary<PunctuationSpacing, string> PunctuationNames = new Dictionary<PunctuationSpacing, string>
     { [PunctuationSpacing.French] = "french", [PunctuationSpacing.None] = "none", [PunctuationSpacing.FrenchNbsp] = "french-nbsp" };
+    public static readonly IReadOnlyDictionary<PluralPictures, string> PluralNames = new Dictionary<PluralPictures, string>
+    { [PluralPictures.Twice] = "twice", [PluralPictures.Stack] = "stack", [PluralPictures.Plus] = "plus", [PluralPictures.Off] = "off" };
 
     /// <summary>The settings as the <c>words / bar / text / speech / lock</c> part of settings.json (no schema, no state).</summary>
     public JsonObject ToJson()
@@ -133,12 +155,21 @@ internal sealed record AppSettings(
         {
             ["words"] = new JsonObject
             {
-                ["count"] = WordCount, ["size"] = SizeNames[Size], ["pictures"] = Pictures, ["keys"] = KeyNames[Keys],
+                ["count"] = WordCount,
+                // 0.12.0 (D36): « Proposer des mots après N lettres » (1–4 in the window, 0 hidden = « dès l'espace »)
+                ["minLetters"] = MinLetters,
+                // 0.12.0 (D37): « Mode entraînement » (off by default)
+                ["training"] = Training,
+                ["size"] = SizeNames[Size], ["pictures"] = Pictures, ["keys"] = KeyNames[Keys],
                 ["font"] = FontNames[Font], ["spacing"] = SpacingNames[Spacing],
                 // plan 10B (D12, Q7): the round marker ✓ ≈ ? left of the words; on by default, per profile, lockable
                 ["spellingIndicator"] = SpellingIndicator,
                 // plan 10C: flags and the teacher's pictures above proper names; on by default, per profile, lockable
                 ["namePictures"] = NamePictures,
+                // 0.12.0 (D38): « Pluriel en image » — twice (default) | stack | plus | off; per profile, lockable
+                ["pluralPictures"] = PluralNames[Plural],
+                // 0.12.0 (D39): the arrows ◀ ▶ of the same-sound pages; on by default, per profile, lockable
+                ["sameSoundPages"] = SameSoundPages,
                 // 2026-11-25 owner: listen before inserting — the click mode (default listenDouble: a click listens, a
                 // double click or a right-click inserts) and the F-keys mode (default: 1st press listens, 2nd inserts),
                 // independent, also for users who never set them; A (Shift+F1…F8 speaks; off), D (speaker band; off)
@@ -223,7 +254,15 @@ internal sealed record AppSettings(
             ListenShiftKeys: Bool(w?["listenShiftKeys"]) ?? d.ListenShiftKeys,
             ListenButton: Bool(w?["listenButton"]) ?? d.ListenButton,
             Sounds: new SoundPairSettings(Bool(sp?["chj"]) ?? spd.ChJ, Bool(sp?["fv"]) ?? spd.FV, Bool(sp?["kg"]) ?? spd.KG,
-                                          Bool(sp?["td"]) ?? spd.TD, Bool(sp?["pb"]) ?? spd.PB)).Validated();
+                                          Bool(sp?["td"]) ?? spd.TD, Bool(sp?["pb"]) ?? spd.PB),
+            // 0.12.0 (D36): absent (every file before 0.12.0) = the default 1, no schema bump; out of range clamped by Validated
+            MinLetters: Int(w?["minLetters"]) ?? d.MinLetters,
+            // 0.12.0 (D37): absent (every file before 0.12.0) = off
+            Training: Bool(w?["training"]) ?? d.Training,
+            // 0.12.0 (D38): absent (every file before 0.12.0) = twice, the default for everyone
+            Plural: ParseEnum(w?["pluralPictures"], PluralNames, d.Plural),
+            // 0.12.0 (D39): absent (every file before 0.12.0) = on
+            SameSoundPages: Bool(w?["sameSoundPages"]) ?? d.SameSoundPages).Validated();
     }
 
     private static T ParseEnum<T>(JsonNode? n, IReadOnlyDictionary<T, string> names, T def) where T : struct

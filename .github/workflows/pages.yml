@@ -23,7 +23,7 @@ on:
       minor:
         description: 'Minor version folder built from this branch (x.y, the Version of src/Directory.Build.props)'
         type: string
-        default: '0.11'
+        default: '0.12'
       help:
         description: 'Help folder of that minor: from its latest release tag (release) or from this branch (main)'
         type: choice

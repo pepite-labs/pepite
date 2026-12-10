@@ -11,7 +11,9 @@ namespace Predict.Keyboard;
 
 /// <summary>
 /// Read-only access to the offline ARASAAC pack <c>pictos.sqlite</c> (built by Data.Build/build_pictos.py:
-/// <c>picto(id, png)</c>, <c>word_picto(form, picto_id)</c>, <c>meta(key, value)</c>, schema 1).
+/// <c>picto(id, png)</c>, <c>word_picto(form, picto_id)</c>, <c>meta(key, value)</c>, schema 1). 0.12.0 (D38): the optional
+/// table <c>plural_picto(form)</c> lists the plural nouns pictured through their singular (<see cref="IsPlural"/>); a pack
+/// without it (before 0.12.0) marks no plural, and the schema stays 1 (an older app ignores the table).
 ///
 /// Threading: the word → picture-id map is loaded on a background task (<see cref="Has"/> is false until
 /// then); PNGs are read and decoded on one dedicated <c>picto-loader</c> thread with its own read-only
@@ -30,6 +32,7 @@ internal sealed class PictureStore : IDisposable
     private readonly Action<string>? _log;
     private readonly Dictionary<string, string> _meta;
     private volatile Dictionary<string, int>? _words;                 // null until loaded
+    private volatile HashSet<string>? _plural;                         // null until loaded, or no plural_picto table
     private readonly BlockingCollection<Job> _jobs = new();
     private readonly Thread _loader;
     private readonly Lru _cache;
@@ -44,6 +47,8 @@ internal sealed class PictureStore : IDisposable
     public string? BuildDate => _meta.TryGetValue("build_date", out var v) ? v : null;
     public int PictureCount { get; }
     public int WordCount => _words?.Count ?? 0;
+    /// <summary>Forms marked plural by the pack (0 before the word list is loaded, or with a pack before 0.12.0).</summary>
+    public int PluralCount => _plural?.Count ?? 0;
     public Task Loaded { get; }
 
     private PictureStore(string path, Dictionary<string, string> meta, int pictures, Func<byte[], object> decode,
@@ -118,10 +123,25 @@ internal sealed class PictureStore : IDisposable
             var d = new Dictionary<string, int>(40000, StringComparer.Ordinal);
             using var r = cmd.ExecuteReader();
             while (r.Read()) d[r.GetString(0)] = r.GetInt32(1);
+            r.Close();
+            _plural = LoadPlural(con);   // before _words: a reader that sees the words sees the plural set too
             _words = d;
-            _log?.Invoke($"pictos: {d.Count} words, {PictureCount} pictures, loaded in {sw.ElapsedMilliseconds} ms");
+            _log?.Invoke($"pictos: {d.Count} words, {PictureCount} pictures, loaded in {sw.ElapsedMilliseconds} ms ({(_plural is { } p ? $"{p.Count} plural forms" : "no plural table")})");
         }
         catch (Exception ex) { _log?.Invoke($"pictos: word list failed: {ex.Message}"); }
+    }
+
+    /// <summary>0.12.0 (D38): the optional <c>plural_picto</c> table, or null when the pack has none.</summary>
+    private static HashSet<string>? LoadPlural(SqliteConnection con)
+    {
+        using var cmd = con.CreateCommand();
+        cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'plural_picto'";
+        if (cmd.ExecuteScalar() is null) return null;
+        cmd.CommandText = "SELECT form FROM plural_picto";
+        var set = new HashSet<string>(4000, StringComparer.Ordinal);
+        using var r = cmd.ExecuteReader();
+        while (r.Read()) set.Add(r.GetString(0));
+        return set;
     }
 
     private static string Key(string word) => word.ToLowerInvariant();
@@ -145,6 +165,11 @@ internal sealed class PictureStore : IDisposable
             return s.Kind == Predict.Core.MatchKind.Phonetic && Predict.Core.Elision.IsJoined(s.Word[(sp + 1)..], out _, out var last) ? last : s.Word;
         return Predict.Core.Elision.IsJoined(s.Word, out _, out var main) ? main : s.Word;
     }
+
+    /// <summary>0.12.0 (D38): is this pack picture the picture of a plural noun shown through its singular (« sapins »)? Any
+    /// thread; false until the word list is loaded and with a pack that has no <c>plural_picto</c> table. Only for the pack's
+    /// own pictures: the caller never asks it for a teacher's or a name's picture.</summary>
+    public bool IsPlural(string word) => _plural is { } p && p.Contains(Key(word));
 
     /// <summary>Is there a picture for this word? Any thread; false until the word list is loaded.</summary>
     public bool Has(string word) => _words is { } w && w.ContainsKey(Key(word));

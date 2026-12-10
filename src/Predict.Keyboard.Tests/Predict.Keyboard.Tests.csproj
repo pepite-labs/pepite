@@ -15,6 +15,7 @@
     <Compile Include="..\Predict.Keyboard\ForegroundEvents.cs" Link="ForegroundEvents.cs" />
     <!-- 2026-11-25 owner: listen before inserting (pure state of the pending tile) -->
     <Compile Include="..\Predict.Keyboard\ListenFirst.cs" Link="ListenFirst.cs" />
+    <Compile Include="..\Predict.Keyboard\BarPages.cs" Link="BarPages.cs" />
     <Compile Include="..\Predict.Keyboard\Inserter.cs" Link="Inserter.cs" />
     <Compile Include="..\Predict.Keyboard\SoundAlikeCorrection.cs" Link="SoundAlikeCorrection.cs" />
     <Compile Include="..\Predict.Keyboard\HostApps.cs" Link="HostApps.cs" />
@@ -55,6 +56,7 @@
     <Compile Include="..\Predict.Keyboard\SingleInstance.cs" Link="SingleInstance.cs" />
     <!-- plan « aide intégrée »: help targets, the fallback chain, the tray menu order -->
     <Compile Include="..\Predict.Keyboard\HelpLinks.cs" Link="HelpLinks.cs" />
+    <Compile Include="..\Predict.Keyboard\TrainingControls.cs" Link="TrainingControls.cs" />
     <!-- plan 09: profiles, teacher PIN (pure parts) -->
     <Compile Include="..\Predict.Keyboard\JsonFileStore.cs" Link="JsonFileStore.cs" />
     <Compile Include="..\Predict.Keyboard\AppPaths.cs" Link="AppPaths.cs" />

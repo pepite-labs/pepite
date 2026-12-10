@@ -122,8 +122,10 @@ Pepite.exe --render-bar <out.png> [--dpi 96|144|192] [--pictos <p>] [--no-pictur
   the lists (on / off), **« Nouvelle leçon… »** (paste the lesson or open a .txt, « Chercher les mots », tick; only
   the ticked words are kept, never the text), « Importer / Exporter une liste (.txt) » (one word per line). Lists
   travel in `.pepite` exports (« Inclure les listes de mots », version 2). Design: [keyboard-design.md §6g](../design/keyboard-design.md).
-- **Spelling indicator (plan 10B, 0.8.1, D12)**: a round marker left of the words — **✓ green** known word, **≈ blue**
-  « s'écrit peut-être autrement » (« maizon », « ecole »), **? red** unknown word; never a ✗. While typing it is only ✓
+- **Spelling indicator (plan 10B, 0.8.1, D12)**: a round marker left of the words — **✓** known word, **≈**
+  « s'écrit peut-être autrement » (« maizon », « ecole »), **?** unknown word; never a ✗. Green / blue / red discs until
+  0.11.x; **0.12.0**: one neutral light-grey ring and symbol for all three (D12 amended 2026-12-10: the colours read as the
+  tiles'); the « ne » marker stays amber. While typing it is only ✓
   (the letters already form a word: « mai », « mais »); once the word is finished (space, punctuation) it shows the
   final state until the next letter. With nothing to propose the bar shows the ≈ / ? marker alone, never a ✓ alone.
   **Click or F9** on ≈: the words that sound the same; choosing one (click or F-key) **replaces the misspelled word**
@@ -1214,6 +1216,90 @@ Phase 2 change, `--audio null`, classic Notepad; driver `pds.ps1`; results and k
 | D7 | Mots tab at 1366 × 768 (VM display) | the window fits the 720-pixel work area, the tab scrolls; the five boxes and the hint are visible without scrolling |
 
 Not verified: audio (the VM has no sound device), Narrator / voice access on the new boxes.
+
+## « Proposer des mots après N lettres » — tested (plan teacher-feedback-0.12 I3, 0.12.0, VM predict-test-win11, 2026-12-10)
+
+Test VM `predict-test-win11` from the `clean` checkpoint (restored after, VM off), self-contained build of HEAD + I3,
+`--audio null`, classic Notepad started from the desktop session; driver `i3.ps1`; results, log and key screenshots on
+the build disk under `pepite\build\i3\vm\`.
+
+| # | Scenario | Result |
+|---|---|---|
+| T1 | fresh profile (N = 1 default): « la␣ », then « ma » | after the space no bar (`(below 1: nothing)`); « ma » → the usual bar (maison, main, marque…) |
+| T2 | Réglages → « Proposer des mots après » = 4, Enregistrer | the list offers 1–4; the profile holds `"words":{"minLetters":4}` only |
+| T2 | « le mai »; F2 F2 | mai, mets, mais, maie (`(below 4: same sound)`, never « même »; mai / mais / maie blue, mets green) with ✓; F2 listens, F2 again inserts « mets » → « le mets␣ » |
+| T2 | « un sin »; « le mais »; « le maison l' », « é » | saint, sein, sain, ceint; 4 letters → the full bar; nothing right after « l' », « l'é » = 1 letter → est, ai, et… |
+| T3 | machine file `defaults.words.minLetters = 0` (owned by Administrators), fresh profile: « la␣ »; Réglages | the next-word bar as before 0.12.0 (ville, première…); Réglages shows « 0 » with its note; choosing 2 removes 0 from the list (Annuler keeps the file's 0) |
+
+The first run of T2b / T2c failed on driver timing (the cold first letter below, 1.8 s, outlasted the script's wait);
+re-run warm, both passed. After the review (rebuild, driver `i3b.ps1`, results under `pepite\build\i3\vm-b\`):
+
+| # | Scenario | Result |
+|---|---|---|
+| C1 | N = 1, « le␣ » (cold context), wait, « m » | `warm-up: context n-grams read in 95.9 ms` at idle after the space; the first letter 16 ms (was 1.8 s cold) |
+| C2 | N = 4, « du␣ », wait, « m », « ma » | warm-up 68.4 ms; « m » 0 ms (empty group, early return), « ma » → ma, mât, mas, 0 ms |
+| H3 | N = 1, « il mange- » | mange-tout, mange-disque, mange-disques only — no next word (owner 2026-12-10) |
+| H1 | N = 4, « il peut- » (4 letters, the word counts whole) | peut-être only |
+| H2 | N = 4, « il peut-ê » (5 letters) | the normal bar: être, êtes, êtres, être-là (« être » after « peut- » writes « peut-être », as before); `results.txt` says FAIL only because the driver expected the word « peut-être » — the bar is right by design |
+| K1 | Réglages, Alt+7 (« è » on AZERTY) | focuses « Proposer des mots après » (access key on « è »: every other letter of the label is taken on « Barre et voix ») |
+| T1a, T1b, T2b | quick re-run | pass |
+
+Not verified: audio (no sound device), a mouse click / double click on a below-N tile (the F-keys were), Narrator on the
+new row, « Classe » inheritance and a machine lock in the window (unit tests only), Alt+è on a non-AZERTY layout.
+
+## « Mode entraînement » — tested (plan teacher-feedback-0.12 I4, 0.12.0, VM predict-test-win11, 2026-12-10)
+
+Test VM `predict-test-win11` from the `clean` checkpoint (restored after, VM off), self-contained build of HEAD + I4,
+`--log --audio null`, classic Notepad started from the desktop session; driver `i4.ps1` (on top of `i3.ps1` / `p10b.ps1`);
+results, log and key screenshots on the build disk under `pepite\build\i4\vm\`.
+
+| # | Scenario | Result |
+|---|---|---|
+| S1–S3 | Réglages: « Lire chaque mot » unticked, then « Mots » tab → « Mode entraînement » ticked, Enregistrer | the box is on the « Mots » tab, enabled; « Barre et voix » shows « Proposer des mots après » greyed « Sans effet en mode entraînement » and « Lire chaque mot » ticked + greyed « Inclus dans le mode entraînement »; the profile holds `"speech":{"speakWords":false},"words":{"training":true}` |
+| S4 | tray icon (UIA name) | `Pépite — mode entraînement` (the Windows 11 tray prefixes the first tooltip of the session to the current one — « en pause » shows the same way, a shell artefact) |
+| T1 | « la maiz » | no bar, no mark (`(training)`) |
+| T1 | « la maizon␣ » | ≈ alone, no tile; `speak Word 'maizon'` although « Lire chaque mot » is unticked (forced) |
+| T1 | F9, then F1 F1 | the same-sound list (maison, maisons, méson, mésons, `may replace`); F1 listens, F1 again → « la maison␣ » (`correction: … the document agrees, replaced`), then ✓ alone |
+| T2 | « la maison␣ »; F1 | ✓ alone (« Orthographe : mot connu »); F1 `-> Pass` (to Notepad) |
+| T3 | « la zorglub␣ »; F9; click on the marker | ? alone, tooltip « clic : réécouter le mot (F9) »; F9 and the click → `spelling: ? read again, no add offer (training, F9 / click)` + `speak Manual`, no « Ajouter … à mes mots ? » window |
+| T4 | « la mai » + F5 (no bar) | `F5 down … -> Pass`; Notepad inserts the time and date |
+| T5 | « le chat » + Enter | `spelling: line end mark=Known` → ✓ alone on the new line |
+| T6 | training unticked, Enregistrer; « la ma » | N and « Lire chaque mot » enabled again (unticked: the profile's value), the full bar, tooltip back to « F1–F8 pour insérer » |
+
+After the owner's decision A (2026-12-10; driver `i4b.ps1`, results under `pepite\build\i4\vm-b\`): machine file
+`defaults.words.training = true`, `locked.speech.speakWords = false` (owned by Administrators) — A1 Réglages shows « Lire
+chaque mot » unticked, greyed, « Réglé par l'administrateur », no training note, training ticked, N greyed: pass; A2 « la
+maison␣ » → ✓ alone, no `speak Word`: pass. The help images of `enseignants.html#exemple-entrainement` and
+`reglages.html#apres-n-lettres` are crops of these VM runs (and of I3's `vm-b`).
+
+The first T3 run reported FAIL only because the driver's check matched « no add offer » as « add offer »; re-run with the
+check fixed, pass. Not verified: audio (no sound device), Narrator on the new box, « Classe » inheritance and the machine
+locks in the window (`words.training`, `words.spellingIndicator` false — unit tests only), a click on a ≈ list tile
+(the F-keys were), the tooltip as drawn on hover (UIA name only).
+
+## Flèches ◀ ▶ des mots de même son — to test (plan teacher-feedback-0.12 I6, 0.12.0, D39)
+
+Rows for the test VM `predict-test-win11` (not run yet: the I6 implementation was checked by unit tests, Predict.Eval and
+render sheets only). Bar of 3 words unless said; classic Notepad from the desktop session; `--log` for the decisions.
+
+| # | Scenario | Expected |
+|---|---|---|
+| P1 | words.count 3, « le sin » | page 1 as before; ◀ dimmed, ▶ with « F9 » / « 1/2 »; log `pages: 2 (same sound, 3 per page, …)` |
+| P2 | P1, F9 | page 2 (sain, ceint…), the arrows did not move; ◀ enabled, ▶ shows ⟲ « 2/2 »; log `page 2/2 (F9) build+show x.x ms` (≤ 5 ms mean, ≤ 16 ms max) |
+| P3 | P2, F1 (twice with « 1er appui : écouter ») | the page-2 word goes in (« le sain␣ ») |
+| P4 | P2, Shift+F9 | back to page 1; Shift+F9 again on page 1: nothing moves, Notepad gets no key (down and up swallowed) |
+| P5 | P2, F9 on the last page (⟲); held F9 | back to page 1 (Narrator: « Page 1 sur 2 : … »), nothing reaches Notepad; an auto-repeat flips at most once |
+| P6 | double click on ▶ | one flip only (`arrow click ignored (second click of a double click)`); right-click on an arrow: nothing |
+| P7 | « Clic sur un mot » listenFirst: click a tile (ring), then F9 | the ring is cancelled (`listen cancelled (page)`); the page-2 tile is not inserted by a second click on the old index |
+| P8 | Word: a field, F9 with no arrow | Word updates the field; with the arrows shown: swallowed (key-up too); Shift+F9 with no arrow reaches Word |
+| P9 | Writer (IAccessible2) and `--no-ia2` | P1–P3 the same |
+| P10 | bar docked at the bottom; XL with 8 long words (trimmed); « le ver » at XL 4 words | the arrows stay right of the words, never trimmed; the same-sound words trimmed off page 1 (« ver » included) are on page 2; a page 2 wider than page 1: its trimmed words on page 3 (`page 2 trimmed to fit the screen`) |
+| P11 | « la maizon␣ », ≈, F9 (list longer than the bar: words.count 2) | the list with the arrows; F9 → page 2; a page-2 word replaces « maizon » |
+| P12 | « il veut pas␣ », « ne » marker, F9 with a long ≈ list | the group tile on page 1 only; a page-2 word replaces « pas » |
+| P13 | « Mode entraînement »: typing, then ≈ list | no bar while typing; the ≈ list gets the arrows |
+| P14 | N = 4: « le si » (below N) with words.count 2 | the same-sound list pages; after « head- » (« peut- ») never an arrow |
+| P15 | Narrator: the arrows, F9 | names « Page précédente », « Page suivante, 1 sur 2 »; after a flip « Page 2 sur 2 : … » is read (notification, else live region); UIA Invoke on both arrows flips |
+| P16 | Réglages « Flèches ◀ ▶ » off; machine lock `words.sameSoundPages=false` | no arrows, F9 to Notepad; the box disabled with « Réglé par l'administrateur »; not greyed in training mode |
 
 ## Listen before inserting — to test (owner request 2026-11-25)
 

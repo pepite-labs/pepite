@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.12.0 : le réglage « Proposer des mots après N lettres ». Au départ, la barre attend la première lettre : après une espace, elle ne propose plus le mot suivant.">
+<title>Pépite — proposer des mots après N lettres</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.12.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les images sont les vraies captures de l'aide
+     (machine d'essai, 10 décembre 2026), sans données d'élève. Les mesures viennent de development/evaluation.md
+     (I2 du lot 0.12.0 : KSS_0 moyen sur E1/E2/E3/W/S-unseen).
+     Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans une capture (Sergio Palao, ARASAAC,
+     Gouvernement d'Aragon, CC BY-NC-SA 4.0). -->
+<!-- 0.12.0 : écrit le 10 décembre 2026 pour une publication le 11 décembre 2026. Ne pas déployer le site avant la
+     publication de la 0.12.0 (l'id « v0-12-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.12.0 n'est pas publiée) ; si la publication glisse, changer la date de la ligne
+     « Page publiée le … ». -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#change">Ce qui change</a></li>
+      <li><a href="#regler">Le réglage</a></li>
+      <li><a href="#pourquoi">Pourquoi</a></li>
+      <li><a href="#avant">L'ancienne façon</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Proposer des mots après N lettres</h1>
+<p class="chapeau" id="v0-12-0">Nouveau dans Pépite 0.12.0&#8239;: un réglage dit à partir de combien de lettres la barre propose des mots. Au départ, elle attend la première lettre&#8239;: après une espace, elle ne propose plus le mot suivant.</p>
+<p class="petit">Page publiée le <time datetime="2026-12-11">11 décembre 2026</time>. Pépite 0.12 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<div class="attention"><p><b>Un changement pour tous, aussi après une mise à jour.</b> Jusqu'à la version 0.11, après une espace, la barre proposait déjà le mot suivant (après <q>il fait</q>, par exemple). Depuis la 0.12.0, elle reste vide jusqu'à la première lettre du mot suivant, pour tous les profils, même quand vous installez la 0.12.0 par-dessus une ancienne version. Dès la première lettre, elle propose les mots comme avant. Pour retrouver l'ancienne façon, voir <a href="#avant">plus bas</a>.</p></div>
+
+<h2 id="change">Ce qui change</h2>
+<ul>
+  <li>Avant la première lettre d'un mot, la barre ne propose rien. L'élève commence lui-même chaque mot.</li>
+  <li>Tant que l'élève a tapé moins de lettres que le nombre choisi, la barre montre seulement les mots qui se prononcent <em>exactement</em> comme ses lettres.</li>
+  <li>À partir de ce nombre de lettres, la barre propose tous les mots, comme d'habitude.</li>
+</ul>
+<p>Avec <b>1</b>, le choix de départ, la barre propose donc tous les mots dès la première lettre, comme dans la version 0.11&#8239;; seuls les mots proposés avant la première lettre (après une espace ou une apostrophe) ont disparu.</p>
+
+<h2 id="regler">Le réglage</h2>
+<p>Dans <b>Réglages</b> › onglet <b>Barre et voix</b> › partie <b>Mots</b>&#8239;: <b>Proposer des mots après … lettre(s)</b>, de 1 à 4.</p>
+<figure class="capture"><img src="{LATEST}/aide/img/capture-reglages-apres-3-lettres.png" width="616" height="80" alt="Réglages, Barre et voix : Nombre de mots proposés 8, Proposer des mots après 3 lettre(s), avec la phrase Avant : seulement les mots qui se prononcent comme tes lettres."><figcaption>Le réglage sur 3 lettres.</figcaption></figure>
+<p>Avec 2, 3 ou 4, l'élève cherche lui-même comment s'écrit le son&#8239;: la barre ne lui donne pas un mot qu'il n'a pas encore commencé à écrire. Un exemple avec 4&#8239;: <q>mai</q> donne seulement des mots qui se disent «&#8239;mai&#8239;» (<b>mai</b>, <b>mets</b>, <b>mais</b>…), jamais <b>même</b>&#8239;; à partir de <q>mais</q> (4 lettres), les mots habituels. Avec 3, c'est <q>ma</q> qui donne seulement <b>ma</b>, <b>mât</b>, <b>mas</b>.</p>
+<figure class="capture"><img src="{LATEST}/aide/img/apres-4-lettres-mai.png" width="442" height="137" alt="Avec 4 lettres, après mai : le rond ✓, puis mai sur F1, mets sur F2, mais sur F3, maie sur F4."><figcaption>Réglage sur 4&#8239;: après <q>mai</q>, seulement les mots qui se disent «&#8239;mai&#8239;».<br>Pictogrammes&#8239;: Sergio Palao, ARASAAC, Gouvernement d'Aragon, CC BY-NC-SA 4.0</figcaption></figure>
+<ul>
+  <li>Un mot qui commence par les lettres tapées est en <span class="mot bleu">bleu</span>, les autres en <span class="mot vert">vert</span>.</li>
+  <li>Les mots de <b>Mes mots</b> et les mots d'une leçon ne viennent avant ce nombre de lettres que s'ils se prononcent comme les lettres tapées.</li>
+  <li>Après une apostrophe, on compte les lettres écrites après&#8239;: <q>l'é</q>, c'est 1 lettre. Un mot avec un trait d'union compte en entier&#8239;: <q>peut-ê</q>, c'est 5 lettres. Juste après le trait d'union, la barre propose seulement les mots composés (<q>peut-</q> donne <b>peut-être</b>).</li>
+  <li>Le réglage se fait pour chaque élève. Fait pour «&#8239;Classe&#8239;», il vaut pour chaque élève qui n'a pas fait son propre choix. Avec la gestion enseignant, les réglages demandent le code enseignant, et un établissement peut imposer une valeur par son fichier de configuration (<samp>words.minLetters</samp>).</li>
+  <li>En <a href="../mode-entrainement/index.html">mode entraînement</a>, ce réglage est sans effet&#8239;: la barre ne propose aucun mot pendant que l'élève écrit.</li>
+</ul>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/reglages.html#apres-n-lettres">Proposer des mots après N lettres</a>, et <a href="{LATEST}/aide/enseignants.html#reeducation">les conseils pour la rééducation</a>.</p>
+
+<h2 id="pourquoi">Pourquoi</h2>
+<p>Pour un élève qui apprend à passer des sons aux lettres, une barre qui propose le mot entier dès l'espace fait le travail à sa place&#8239;: il choisit un mot sans l'avoir cherché. En attendant sa première lettre, ou plus, Pépite le laisse chercher d'abord, puis l'aide.</p>
+<p>Le prix&#8239;: l'élève tape un peu plus de lettres. Sur nos textes d'essai, la part des frappes économisées par Pépite baisse en moyenne d'environ 3 points avec 1 (sans le mot suivant), de 11 points avec 2, de 18,5 avec 3 et de 24,5 avec 4. C'est pourquoi le réglage de départ est 1&#8239;: dès la première lettre, la barre aide autant qu'avant.</p>
+
+<h2 id="avant">L'ancienne façon (des mots dès l'espace)</h2>
+<p>La fenêtre Réglages propose seulement 1 à 4. L'ancienne façon, avec des mots dès l'espace et le mot suivant, reste possible dans un fichier de réglages&#8239;: la valeur <samp>"words.minLetters": 0</samp>, par exemple dans le fichier de configuration de l'établissement. La marche à suivre est dans <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>. Les Réglages affichent alors 0, avec la note <q>0 : dès l'espace, comme avant la version 0.12 (réglé dans le fichier de réglages).</q>, jusqu'à ce qu'une autre valeur soit choisie.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

@@ -95,6 +95,7 @@ internal sealed class KeyboardController : IDisposable
     private IntPtr _focusHook;                           // hook thread only: EVENT_OBJECT_FOCUS (plan 06 review)
     private readonly FocusFilter _focusFilter = new();   // hook thread only
     private long _clickVersion;                          // hook thread only: tracker version at button-down
+    private long _clickKeySeq;                           // hook thread only: _keySeq at button-down (fix-first-word)
     private volatile bool _suppress;                     // a password field is focused
     private volatile bool _privateHost;                  // 0.8.3: a terminal or remote / VM window is in front: nothing tracked, read, shown or said
     private const int FieldUnknown = 0, FieldClear = 2;
@@ -140,7 +141,13 @@ internal sealed class KeyboardController : IDisposable
         {
             _enabled = value; _speaker?.PauseRereads(!value); if (!value) ExitReadingSoon("paused");
             Interlocked.Increment(ref _fKeysGeneration);   // a key-up during Pause is not seen: no stale F-key record
-            lock (_sync) _tracker.Reset();   // keys typed while paused were not followed: pause and resume start afresh
+            long v;
+            lock (_sync) { _tracker.Reset(); v = _tracker.Version; }   // keys typed while paused were not followed: pause and resume start afresh
+            if (!value) return;
+            // fix-first-word (2026-12-10): on Reprendre, re-seed where the caret is (seed only, like Esc) — else the first
+            // word typed has an unknown start, a fragment D12 never marks (« Ma » without ✓). Asked on the hook thread
+            // (OnSeedRead), so every read request comes from one thread
+            PostSeedRead(SeedResume, v);
         }
     }
     public Action<string>? Log { get; set; }
@@ -160,7 +167,24 @@ internal sealed class KeyboardController : IDisposable
     private readonly ListenFirst _listen = new();           // UI thread
     private volatile int _punct = (int)PunctuationSpacing.French;
     private volatile bool _spellingOn = true;              // plan 10B: « Indicateur d'orthographe »
+    private int _minLetters = AppSettings.DefaultMinLetters;   // 0.12.0 (D36): « Proposer des mots après N lettres » (UI thread)
+    private volatile bool _training;                       // 0.12.0 (D37): « Mode entraînement » (UI thread writes, the hook reads at Enter)
+    /// <summary>0.12.0 (D37): markers on finished words — « Indicateur d'orthographe », or « Mode entraînement », which shows
+    /// them whatever the box says (a machine lock of the indicator to false turns training off: SettingsLayering.TrainingRule).
+    /// The « ne » marker stays with the indicator alone.</summary>
+    private bool MarksOn => _spellingOn || _training;
     private volatile bool _markAction;                     // plan 10B: a ≈ / ? marker is shown: F9 acts on it (hook reads)
+    // 0.12.0 (teacher feedback I6, D39): the pages of the same-sound words behind the arrows ◀ ▶ (UI thread), the arrows are
+    // shown (F9 / Maj+F9 belong to them: the hook reads it), the setting, the ≈ list's correction bound to page 1, the last
+    // click on an arrow (double-click guard)
+    private BarPages? _pages;
+    private volatile bool _pageAction;
+    private bool _sameSoundPages = true;
+    private SoundAlikeCorrection.Target? _pageFix;
+    private TileClick? _lastPagerClick;
+    /// <summary>0.12.0 (I6): the ≈ list asks <see cref="PredictionEngine.Check"/> for this many candidates for its next pages
+    /// (page 1 keeps the 6 of the marker's check, ranked as before); the same-sound bars ask the engine for this many more.</summary>
+    private const int PageMore = 12;
     private string? _markWord;                             // UI thread: the word the marker is about (never logged)
     private SpellingCheck _markCheck = SpellingCheck.Unknown;   // UI thread: its check (≈: the sound-alike words)
     // 0.8.3: the ≈ list shown by the marker and the finished word it may replace (UI thread; null once the bar changed)
@@ -196,7 +220,8 @@ internal sealed class KeyboardController : IDisposable
     private long _lineEndProbeId = -1;                     // (_sync) the field probe asked for a line-end marker
     private long _lineEndAccepted = -1;                    // (_sync) tracker version whose line-end word LineEndMark accepted
     public const int LineEndDelayMs = 130;                 // after Enter: the app has handled it (a dialog closed, a field changed)
-    private const string ReasonEsc = "esc";
+    private const string ReasonEsc = KeyboardPolicy.ReasonEsc;
+    private const string ReasonResume = KeyboardPolicy.ReasonResume, ReasonStart = KeyboardPolicy.ReasonStart;   // seed only
 
     /// <summary>Plan 10B: the « ? » marker was clicked (or F9): offer to add this word to the active profile's words (the app
     /// applies the PIN rule of Q3). UI thread.</summary>
@@ -250,6 +275,8 @@ internal sealed class KeyboardController : IDisposable
         _win.Invoked += InvokedByAutomation;
         _win.TrackedForeground = () => Volatile.Read(ref _lastFg);   // BUG-1: where the bar gives an activation back
         _win.MarkerClicked += _ => OnMarker("click");
+        _win.PagerClicked += OnPagerClicked;      // 0.12.0 (I6, D39)
+        _win.PagerInvoked += OnPagerInvoked;
         _win.ListenRequested += OnListenRequested;
     }
 
@@ -272,13 +299,27 @@ internal sealed class KeyboardController : IDisposable
         _keysOn = s.Keys == KeyMode.F1F8;
         _punct = (int)s.Punctuation;
         _speakInserted = s.Speech.SpeakInserted;
-        _echo.SpeakWords = s.Speech.SpeakWords;
+        // 0.12.0 (D37): « Mode entraînement » reads every finished word (D7 privacy rules unchanged: the echo guard decides)
+        _echo.SpeakWords = KeyboardPolicy.SpeakWords(s.Speech.SpeakWords, s.Training, s.SpeakWordsLockedOff);   // a machine lock off wins
         _echo.SpeakSentences = s.Speech.SpeakSentences;
         _reread = s.Speech.RereadEdits;
         if (!_reread) lock (_sync) _session = null;
         _readingOn = s.Reading.Enabled;
         _clipboardFallback = s.Reading.ClipboardFallback is bool cf ? (cf ? 1 : 0) : -1;
         _spellingOn = s.SpellingIndicator;
+        _minLetters = s.MinLetters;
+        _sameSoundPages = s.SameSoundPages;   // 0.12.0 (D39)
+        if (!_sameSoundPages && _pages != null)
+        {
+            // turned off while a page shows: the bar goes (the next key rebuilds it without arrows)
+            DropPages();
+            _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; _correction = null; _group = null;
+            CancelListen("setting");
+            _win.HideBar();
+        }
+        if (s.Training != _training) Log?.Invoke($"training: {(s.Training ? "on" : "off")}");
+        _training = s.Training;
+        _win.Training = s.Training;
         if (!_readingOn) _reading?.Exit("setting off");
         _keysListenFirst = s.KeysListenFirst;
         _clickMode = s.Click;
@@ -302,6 +343,7 @@ internal sealed class KeyboardController : IDisposable
     /// count, not trimmed, tells nothing). One slot: the engine applies no rule. UI thread.</summary>
     private void SyncExactBar()
     {
+        if (_win.PagerShown) return;   // 0.12.0 (I6): a page or the arrows' room says nothing about the screen
         int shown = _win.VisibleCount;
         if (_sugg.Count > 0 && shown < _sugg.Count) _barFits = Math.Max(1, shown);   // trimmed to fit the screen
         else if (shown >= _wordCount) _barFits = _wordCount;                       // the full bar fits
@@ -324,7 +366,7 @@ internal sealed class KeyboardController : IDisposable
     {
         lock (_sync) { _tracker.Reset(); _echo.Reset(); _session = null; _gate.Drop(); _autoSpace.Disarm(); }
         _reading?.Exit("profile switch");
-        _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; _markWord = null;
+        _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; _markWord = null; DropPages();
         CancelListen("switch");
         _win.HideBar();
     }
@@ -423,6 +465,7 @@ internal sealed class KeyboardController : IDisposable
             while (Native.GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
             {
                 if (msg.hwnd == IntPtr.Zero && msg.message == WmForegroundRecheck) { OnForegroundRecheck((long)msg.wParam); continue; }
+                if (msg.hwnd == IntPtr.Zero && msg.message == WmSeedRead) { OnSeedRead((int)msg.wParam, (long)msg.lParam); continue; }
                 Native.TranslateMessage(ref msg);
                 Native.DispatchMessage(ref msg);
             }
@@ -436,6 +479,43 @@ internal sealed class KeyboardController : IDisposable
         ready.Wait();
         if (error != null) throw error;
         Log?.Invoke($"hooks installed on a dedicated thread (foreground WinEvent {(_winEvtHook != IntPtr.Zero ? "on" : "FAILED")}, focus WinEvent {(_focusHook != IntPtr.Zero ? "on" : "FAILED")})");
+        // fix-first-word (2026-12-10): the window already in front was never jumped to, so nothing seeded the tracker — the
+        // first word typed had an unknown start (no ✓ on « Ma »). One seed-only read there, asked on the hook thread
+        long v0;
+        lock (_sync) v0 = _tracker.Version;
+        PostSeedRead(SeedStart, v0);
+    }
+
+    private const uint WmSeedRead = 0x8000 + 0x52;   // WM_APP + n, a thread message of the hook loop (fix-first-word)
+    private const int SeedResume = 0, SeedStart = 1;
+
+    /// <summary>Fix-first-word (review): hand a seed-only read (Reprendre, start) to the hook thread, where every other
+    /// read request is made — a request from another thread could replace a newer jump read in the single-slot queue.
+    /// <paramref name="version"/>: the tracker version when it was decided. Any thread; nothing before <see cref="Start"/>.</summary>
+    private void PostSeedRead(int kind, long version)
+    {
+        uint t = _hookThreadId;
+        if (t != 0) Native.PostThreadMessage(t, WmSeedRead, (IntPtr)kind, (IntPtr)version);
+    }
+
+    /// <summary>Hook thread: the seed-only read of <see cref="PostSeedRead"/>, unless anything happened since it was decided
+    /// (a key, a jump — which asked its own read — or a Pause: the version moved), or the window in front is not the one
+    /// the hook tracks (its foreground jump reads it; the private-host check belongs to <see cref="_lastFg"/>), or it is the
+    /// taskbar / one of our windows (after the tray menu: its return to the text window is a jump or a click, which read).</summary>
+    private void OnSeedRead(int kind, long version)
+    {
+        try
+        {
+            if (!Enabled) return;
+            long cur;
+            lock (_sync) cur = _tracker.Version;
+            if (cur != version) return;
+            var fg = Native.GetForegroundWindow();
+            if (fg == IntPtr.Zero || fg != _lastFg || Native.IsShellOrOwn(fg)) return;
+            if (kind == SeedStart) RequestRead(cur, fg, 0, ReasonStart);
+            else RequestRead(cur, fg, 50, ReasonResume);
+        }
+        catch (Exception ex) { Log?.Invoke("hook error: " + ex.Message); }
     }
 
     // ---------------------------------------------------------------- hooks (hook thread)
@@ -495,6 +575,7 @@ internal sealed class KeyboardController : IDisposable
                         // the taskbar, the tray icon or our own windows: the text is not left (D23), nothing to read there
                         _mouseDownShell = Native.IsShellOrOwn(Native.GetAncestor(Native.WindowFromPoint(ms.pt), Native.GA_ROOT));
                         _clickVersion = Jump("click", -1, move: _mouseDownShell ? SessionMove.Keep : SessionMove.Leave);   // caret probably moved
+                        _clickKeySeq = Volatile.Read(ref _keySeq);
                         _mouseDownOutside = true;
                     }
                 }
@@ -502,8 +583,18 @@ internal sealed class KeyboardController : IDisposable
                 {
                     _mouseDownOutside = false;   // read once the app has placed the caret (the hook sees the click first)
                     if (m == Native.WM_LBUTTONUP) SelectionGesture(Marshal.PtrToStructure<Native.MSLLHOOKSTRUCT>(lParam).pt);
-                    // version of the button-down reset: anything typed during the click makes the read stale
-                    if (Enabled && !_mouseDownShell) RequestRead(_clickVersion, Native.GetForegroundWindow(), 50, "click");
+                    // version of the button-down reset: anything typed during the click makes the read stale; nothing typed →
+                    // the current version, so a foreground / focus jump during the click (its read replaced by this one in
+                    // the single-slot queue) does not make it stale (fix-first-word). OnRead still checks the window in front
+                    if (Enabled && !_mouseDownShell)
+                    {
+                        long cur;
+                        lock (_sync) cur = _tracker.Version;
+                        long v = KeyboardPolicy.ClickReadVersion(_clickVersion, _clickKeySeq, Volatile.Read(ref _keySeq), cur);
+                        // a drag / double click recorded at the button-down version: the read it waits for is this one
+                        if (Interlocked.Read(ref _selGesture) == _clickVersion) Interlocked.Exchange(ref _selGesture, v);
+                        RequestRead(v, Native.GetForegroundWindow(), 50, "click");
+                    }
                 }
             }
             catch (Exception ex) { Log?.Invoke("hook error: " + ex.Message); }
@@ -573,10 +664,17 @@ internal sealed class KeyboardController : IDisposable
         if (ClipboardCopy.IsCopyChord(vk, ctrl, shift, alt)) Interlocked.Exchange(ref ClipboardCopy.LastUserCopyTick, Environment.TickCount64);
         if (_reading is { Active: true } && ReadingKey(vk, fg, ctrl, alt, shift)) return true;
 
-        if (vk == 0x78 && _markAction && _keysOn && !ctrl && !alt && !shift && _win.Shown)   // F9: the ≈ / ? marker (plan 10B)
+        // F9: the arrows ◀ ▶ of the same-sound pages (0.12.0, D39: F9 next, Maj+F9 previous, swallowed while they are shown,
+        // Maj+F9 even on page 1, F9 on the last page = ⟲ back to page 1), else the ≈ / ? / « ne » marker (plan 10B); O(1)
+        var f9 = vk == 0x78 && _win.Shown ? KeyboardPolicy.F9Action(_pageAction, _markAction, _keysOn, ctrl, alt, shift) : F9Act.Pass;
+        if (f9 != F9Act.Pass)
         {
             // an auto-repeated F9 (held down) acts once: the first down is consumed until its key-up, as in ReadingKey
-            if (_consumed.Add(vk)) _ui.BeginInvoke(() => OnMarker("F9"));
+            if (_consumed.Add(vk))
+            {
+                if (f9 == F9Act.Marker) _ui.BeginInvoke(() => OnMarker("F9"));
+                else { int dir = f9 == F9Act.Page ? +1 : -1; _ui.BeginInvoke(() => OnPage(dir, dir > 0 ? "F9" : "Shift+F9")); }
+            }
             return true;
         }
         if (vk >= 0x70 && vk <= 0x77)   // F1..F8
@@ -664,7 +762,7 @@ internal sealed class KeyboardController : IDisposable
                 HideSoon();
                 // the last word of the line gets its mark (owner, 2026-11-14), but only once the app has handled Enter: a
                 // one-shot timer re-checks then that nothing moved (same window, same focused control, no key / jump)
-                if (lineEnd is { } le && fieldWasClear && _spellingOn)
+                if (lineEnd is { } le && fieldWasClear && MarksOn)
                 {
                     long gen = Interlocked.Read(ref _lineEndGen);
                     var (focus, caret, top) = FocusOf(fg);   // before the app handles Enter (the hook runs first)
@@ -1286,10 +1384,12 @@ internal sealed class KeyboardController : IDisposable
         Log?.Invoke($"read {q.Reason} src={r.Source} status={status} {r.Ms} ms" + (agrees ? " agrees with the keys (kept)" : "") +
             (applied ? $" prefix='{r.Ctx.Prefix}' suffix='{r.Ctx.Suffix}' next={Show(r.Ctx.NextChar)} ctx=[{string.Join(" ", r.Ctx.Context)}] sep={r.Ctx.Separators}" +
                        (r.Ctx.AtSentenceStart ? " start" : "") : " -> keys" + (late ? " (used by the re-read)" : "")));
-        // Esc only seeds (plan 10B final re-review): the bar Esc hid stays hidden until the next key
-        if (applied && q.Reason != ReasonEsc) ScheduleUpdate();
-        // not a caret move (Backspace, Esc): no D23 begin / landing, no selection decision
-        if (q.Reason is ReasonBackspace or ReasonEsc) return;
+        // Esc, Reprendre and the start only seed (plan 10B final re-review; fix-first-word): the bar Esc hid stays hidden
+        // until the next key, and resuming or starting pops nothing up
+        bool seedOnly = KeyboardPolicy.SeedOnly(q.Reason);
+        if (applied && !seedOnly) ScheduleUpdate();
+        // not a caret move (Backspace, Esc, Reprendre, start): no D23 begin / landing, no selection decision
+        if (q.Reason == ReasonBackspace || seedOnly) return;
         try { Reread(q, r, applied || late, seeded); }
         catch (Exception ex) { Log?.Invoke($"reread error: {ex.GetType().Name}: {ex.Message}"); lock (_sync) _session = null; }
         try { AfterCaretRead(q, r); }
@@ -1361,6 +1461,7 @@ internal sealed class KeyboardController : IDisposable
             if (!current || !Enabled || !_readingOn || _suppress || Native.GetForegroundWindow() != q.Fg)
             { Log?.Invoke("selection read: overtaken, not shown"); return; }
             _suggCount = 0;
+            DropPages();   // 0.12.0 (I6, review): the reading view replaces the bar and its arrows
             CancelListen("reading");
             _reading.OnSelection(q.Fg, text, trigger, r.Source, r.Ms, r.TailAt, r.Cut, r.Partial);
         });
@@ -1550,6 +1651,7 @@ internal sealed class KeyboardController : IDisposable
     private void HideSoon() => _ui.BeginInvoke(() =>
     {
         _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; _correction = null; _group = null; _negation = null;
+        DropPages();
         _compound = null;
         CancelListen("hidden");   // a jump (click, focus, window switch, navigation) or a password field
         if (_reading is { Active: true }) return;
@@ -1560,6 +1662,7 @@ internal sealed class KeyboardController : IDisposable
     {
         Interlocked.Exchange(ref _updatePending, 0);
         _markAction = false;
+        DropPages();   // 0.12.0 (I6): a rebuilt bar starts on page 1
         _correction = null;   // 0.8.3: the bar is rebuilt — a ≈ list shown before it no longer corrects
         _group = null; _negation = null;   // 0.11.0: the same for the « ne » group tile
         _compound = null;                  // 0.11.0: and for the compound tiles after a hyphen
@@ -1595,20 +1698,39 @@ internal sealed class KeyboardController : IDisposable
         }
 
         IReadOnlyList<Suggestion> s = Array.Empty<Suggestion>();
+        IReadOnlyList<Suggestion>? sFull = null;   // 0.12.0 (I6): below N, the same-sound list with the words of its next pages
+        bool pagesOn = PagesOn;
+        var below = KeyboardPolicy.Below(_minLetters, cur, head);   // a hyphenated word counts whole (« peut-ê » = 5)
+        // 0.12.0 (D37): « Mode entraînement » — no word while typing (nor a next word or a compound), no ✓ while typing
+        bool training = _training;
+        var query = KeyboardPolicy.QueryFor(below, cur, after, ctx.Count, head is not null, training);
+        (typing, finished) = KeyboardPolicy.MarkSubject(typing, finished, training);
         var t0 = Environment.TickCount64;
         try
         {
             // one spare: the display step may drop a pseudo-word
             // 0.10.2: the exact typed word rule follows the ✓ while typing exactly — the tracker's own sentence start, not
             // « start || neutral » — and also when the marker setting is off
-            bool tick = typing is { } jw && SpellingIndicator.Typing(jw, w => _engine.KnowsForMark(w, jw.SentenceStart)) == SpellingMark.Known;
-            // 0.11.0: after « head- » the compounds of the head first, then the same list as below
-            if (head is not null && (cur.Length > 0 || after && ctx.Count > 0))
-                s = _engine.PredictAfterHyphen(head, cur, ctx, cur.Length > 0 ? _wordCount + 3 : _wordCount + 1, start || neutral, headNeutral, tick);
-            else if (cur.Length > 0) s = _engine.Predict(cur, ctx, _wordCount + 3, start || neutral, tick);   // spares: the display step may drop a pseudo-word or merge « Pierre » + « pierre »
-            else if (after && ctx.Count > 0) s = _engine.PredictNext(ctx, _wordCount + 1);
+            bool tick = query != BarQuery.None && typing is { } jw && SpellingIndicator.Typing(jw, w => _engine.KnowsForMark(w, jw.SentenceStart)) == SpellingMark.Known;
+            s = query switch
+            {
+                // 0.12.0 (D36): below « Proposer des mots après N lettres » only the words that sound exactly like the letters
+                // (blue when they begin with them, green otherwise); with no letter nothing (no next word, nor after « head- »)
+                // 0.12.0 (I6, D39): asked with the next pages' words too — fewer words are the first ones of more, so the bar
+                // (its first _wordCount + 3) is the one asked without them
+                BarQuery.SameSoundOnly => (sFull = _engine.PredictSameSoundOnly(cur, ctx, _wordCount + 3 + (pagesOn ? PageMore : 0), start || neutral))
+                                          .Take(_wordCount + 3).ToList(),
+                // 0.11.0: after « head- » the compounds of the head first, then the same list as below
+                // 0.12.0 (D36, owner 2026-12-10): with N ≥ 1 and nothing after the hyphen, the compounds only (no next word)
+                BarQuery.AfterHyphen => _engine.PredictAfterHyphen(head!, cur, ctx, cur.Length > 0 ? _wordCount + 3 : _wordCount + 1, start || neutral, headNeutral, tick,
+                                                                   compoundsOnly: _minLetters > 0),
+                BarQuery.Predict => _engine.Predict(cur, ctx, _wordCount + 3, start || neutral, tick),   // spares: the display step may drop a pseudo-word or merge « Pierre » + « pierre »
+                BarQuery.Next => _engine.PredictNext(ctx, _wordCount + 1),
+                _ => s,
+            };
         }
         catch (Exception ex) { Log?.Invoke("predict error: " + ex.Message); }
+        if (below == BelowN.Nothing && !training && after && ctx.Count > 0) WarmSoon(ctx);
 
         // D22: elisions with their apostrophe (l'), capital at the start of a sentence
         // plan 10A: a capitalised personal word and the cased lexicon word with the same text make one tile
@@ -1637,17 +1759,154 @@ internal sealed class KeyboardController : IDisposable
         }
         _markWord = markWord; _markCheck = check;
         string marked = mark == SpellingMark.None ? "" : FormattableString.Invariant($" mark={mark}{negLog} ({checkMs:0.00} ms)");
-        if (loggable) Log?.Invoke($"typed='{cur}' ctx=[{string.Join(" ", ctx)}]{(start ? " start" : "")} src={origin} suffix='{suffix}' -> {string.Join(", ", _sugg.Select(x => x.Word))}  ({Environment.TickCount64 - t0} ms){marked}");
-        else Log?.Invoke($"typed=(pending field probe) -> {_sugg.Count} words{marked}");
+        // 0.12.0 (D36): which bar the N-letters setting allowed (only when it changed something)
+        string belowLog = training ? " (training)"
+                          : below == BelowN.Normal || below == BelowN.Nothing && !after ? "" : below == BelowN.Nothing ? $" (below {_minLetters}: nothing)" : $" (below {_minLetters}: same sound)";
+        if (loggable) Log?.Invoke($"typed='{cur}' ctx=[{string.Join(" ", ctx)}]{(start ? " start" : "")} src={origin} suffix='{suffix}' -> {string.Join(", ", _sugg.Select(x => x.Word))}  ({Environment.TickCount64 - t0} ms){belowLog}{marked}");
+        else Log?.Invoke($"typed=(pending field probe) -> {_sugg.Count} words{belowLog}{marked}");
         // Q10: with no word to propose the bar shows the marker alone for ≈ and ?, never for ✓ alone. While typing, a ✓ word
         // is itself a tile with the exact typed word rule (0.10.2), so this hides the ✓ alone of a finished word (owner Q5)
-        if (_sugg.Count == 0 && !MarkActs(mark)) { CancelListen("hidden"); _win.HideBar(); return; }
+        // 0.12.0 (D37): in « Mode entraînement » the finished word's ✓ shows alone too (D12 amended for that mode)
+        if (_sugg.Count == 0 && !KeyboardPolicy.MarkShownAlone(mark, training)) { CancelListen("hidden"); _win.HideBar(); return; }
         ShowBar(mark);
+        // 0.12.0 (I6, D39): the arrows ◀ ▶ when the bar cannot show every same-sound word — below N the rest of the same-sound
+        // list, from N letters the other words of the group (SameSoundMore of the words really shown: owner Q-B, the group
+        // words trimmed off page 1 go to page 2); never after « head- », a hyphen or for a next word
+        if (KeyboardPolicy.BarPagesFor(query, head is not null, hyphen, _sameSoundPages, _engine.SameSoundMode != SameSoundPlacement.Off,
+                                       _reading is { Active: true }, _sugg.Count))
+        {
+            if (query == BarQuery.SameSoundOnly && sFull is not null)
+            {
+                var full = KeyboardPolicy.Shown(sFull, hyphen, apostrophe, cur, start, _wordCount + 3 + PageMore, head);
+                ShowPages(vis => full.Skip(vis).ToList(), null, "same-sound only");
+            }
+            else if (query == BarQuery.Predict)
+                ShowPages(vis => KeyboardPolicy.Shown(_engine.SameSoundMore(cur, ctx, _sugg.Take(vis).Select(x => x.Word).ToList(), start || neutral, PageMore),
+                                                      false, apostrophe, cur, start, PageMore), null, "same sound");
+        }
         KeepListen();   // same word still at the ringed index: ringed again, else cancelled
     }
 
+    /// <summary>0.12.0 (I6, D39): the arrows may be shown — « Flèches ◀ ▶ » on, the same-sound step on, not reading. UI thread.</summary>
+    private bool PagesOn => KeyboardPolicy.ListPages(_sameSoundPages, _engine.SameSoundMode != SameSoundPlacement.Off, _reading is { Active: true });
+
+    /// <summary>0.12.0 (I6): no pages (a new or hidden bar); the arrows' F9 goes back to the marker / the application.</summary>
+    private void DropPages() { _pages = null; _pageAction = false; _pageFix = null; }
+
+    /// <summary>
+    /// 0.12.0 (teacher feedback I6, D39): after <see cref="ShowBar"/>, the pages of the bar just shown — page 1 is
+    /// <see cref="_sugg"/> as placed; <paramref name="restFor"/> gives the candidates of the next pages for the number of
+    /// tiles really shown. More than one page: the arrows ◀ ▶ right of the words, then the bar placed again; if they took a
+    /// word's room (one more tile trimmed), the pages are built once more for the tiles now shown. <paramref name="fix"/>: the
+    /// ≈ list's correction (rebound to each page). Logs counts and times, never words. UI thread.
+    /// </summary>
+    private void ShowPages(Func<int, IReadOnlyList<Suggestion>> restFor, SoundAlikeCorrection.Target? fix, string what)
+    {
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        int vis = Math.Min(_sugg.Count, _win.VisibleCount);
+        if (vis < 1) return;
+        BarPages? pages;
+        try { pages = BarPages.Build(_sugg, vis, restFor(vis), vis); }
+        catch (Exception ex) { Log?.Invoke("pages error: " + ex.GetType().Name); return; }
+        if (pages is null) return;
+        _win.SetPager(0, pages.Count);
+        _win.PlaceAgain();
+        int now = Math.Min(_sugg.Count, _win.VisibleCount);
+        if (now >= 1 && now < vis)
+        {
+            // the arrows took a word's room: once more for the tiles now shown (the trimmed word goes to page 2)
+            try { pages = BarPages.Build(_sugg, now, restFor(now), now) ?? pages; }
+            catch (Exception ex) { Log?.Invoke("pages error: " + ex.GetType().Name); }
+            _win.SetPager(0, pages.Count);
+        }
+        _pages = pages; _pageFix = fix; _pageAction = true;
+        _suggCount = Math.Min(_sugg.Count, _win.VisibleCount);
+        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        Log?.Invoke(FormattableString.Invariant($"  pages: {pages.Count} ({what}, {_suggCount} per page{(now < vis ? ", one word trimmed for the arrows" : "")}, {ms:0.00} ms)"));
+    }
+
+    /// <summary>
+    /// 0.12.0 (teacher feedback I6, D39): show the next (<paramref name="dir"/> +1: ▶, F9) or previous (−1: ◀, Maj+F9) page
+    /// of the same-sound words — ▶ on the last page (⟲) goes back to page 1; ◀ on page 1 does nothing (the key was still
+    /// swallowed). The words keep
+    /// page 1's width (the arrows never move), the bar is placed again where it was (no caret lookup), a ringed tile is
+    /// dropped (a flip never confirms a listen), the ≈ list's correction follows the page, and the bar is not learnt from
+    /// (<see cref="SyncExactBar"/>). A screen reader hears « Page 2 sur 3 : … ». Logs the page and the time, never words.
+    /// </summary>
+    private void OnPage(int dir, string how)
+    {
+        if (_pages is not { } pg || !_win.Shown || !_win.PagerShown) return;
+        long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (!(dir > 0 ? pg.Next() : pg.Prev()))
+        {
+            Log?.Invoke($"page {pg.Index + 1}/{pg.Count} ({how}): no page that way");
+            return;
+        }
+        CancelListen("page");
+        _win.LockWidth();
+        _sugg = pg.Current;
+        _correction = pg.Rebind(_pageFix);
+        _win.ShowSuggestions(_sugg, _win.Mark, _markWord, groupFirst: _group is { } g && ReferenceEquals(g.List, _sugg), keepPager: true);
+        _win.SetPager(pg.Index, pg.Count);
+        _win.PlaceAgain();
+        // review I6: a page wider than page 1 trimmed to fit the screen — its trimmed words go to the next page, never lost
+        if (_win.VisibleCount < _sugg.Count && pg.Retrim(_win.VisibleCount))
+        {
+            _sugg = pg.Current;
+            _correction = pg.Rebind(_pageFix);
+            _win.SetPager(pg.Index, pg.Count);
+            Log?.Invoke($"  page {pg.Index + 1} trimmed to fit the screen: now {pg.Count} pages");
+        }
+        _suggCount = Math.Min(_sugg.Count, _win.VisibleCount);
+        double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        Log?.Invoke(FormattableString.Invariant($"page {pg.Index + 1}/{pg.Count} ({how}) build+show {ms:0.0} ms"));
+        _win.AnnouncePage(pg.Announcement(_suggCount));
+    }
+
+    /// <summary>0.12.0 (I6): a mouse click on ◀ / ▶ — one click, one flip; the second click of a double click is ignored (the
+    /// tiles' rule, Windows' double-click time and rectangle); a tile click after it is never its second half.</summary>
+    private void OnPagerClicked(int dir)
+    {
+        uint pos = Native.GetMessagePos();
+        var click = new TileClick(Native.GetMessageTime(), dir > 0 ? -2 : -3, (short)(pos & 0xFFFF), (short)(pos >> 16));
+        _lastTileClick = null;
+        _dblClickMs = Native.GetDoubleClickTime();
+        bool second = _lastPagerClick is { } prev && KeyboardPolicy.IsSecondClickOfDouble(prev, click, _dblClickMs,
+                          Native.GetSystemMetrics(Native.SM_CXDOUBLECLK), Native.GetSystemMetrics(Native.SM_CYDOUBLECLK));
+        _lastPagerClick = second ? null : click;
+        if (second) { Log?.Invoke("  arrow click ignored (second click of a double click)"); return; }
+        OnPage(dir, "click");
+    }
+
+    /// <summary>0.12.0 (I6): a UI Automation Invoke on ◀ / ▶ (Narrateur, Accès vocal): flips at once; the bar gives the
+    /// foreground back (BUG-1), never a mouse path.</summary>
+    private void OnPagerInvoked(int dir)
+    {
+        _lastTileClick = null; _lastPagerClick = null;
+        _win.GiveBackForeground();
+        OnPage(dir, "uia");
+    }
+
+    /// <summary>0.12.0 (D36, I3 review): a space with no next-word bar (N ≥ 1) leaves the context's n-grams unread, so the
+    /// first letter paid the cold read (1.8 s in the test VM). Read them when the UI is idle (same thread as the queries,
+    /// once per context); logs the time, never the words.</summary>
+    private void WarmSoon(List<string> ctx)
+    {
+        var key = string.Join(" ", ctx.Skip(Math.Max(0, ctx.Count - 3)));
+        if (key == _warmedCtx) return;
+        _warmedCtx = key;
+        _ui.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            long w0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            try { _engine.WarmContext(ctx); }
+            catch (Exception ex) { Log?.Invoke("warm-up error: " + ex.GetType().Name); return; }
+            Log?.Invoke(FormattableString.Invariant($"warm-up: context n-grams read in {(System.Diagnostics.Stopwatch.GetTimestamp() - w0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.0} ms"));
+        }));
+    }
+    private string? _warmedCtx;   // UI thread: the last context warmed (its last three words)
+
     /// <summary>A marker with an action (click / F9): ≈, ?, and 0.11.0 the « ne » marker.</summary>
-    private static bool MarkActs(SpellingMark mark) => mark is SpellingMark.SoundsLike or SpellingMark.Unknown or SpellingMark.Grammar;
+    private static bool MarkActs(SpellingMark mark) => KeyboardPolicy.MarkActs(mark);
 
     /// <summary>
     /// 0.11.0 (plan negation): the « ne » fix for the clause the finished word ends (<see cref="PredictionEngine.MissingNe"/>
@@ -1675,7 +1934,7 @@ internal sealed class KeyboardController : IDisposable
     /// engine's <see cref="PredictionEngine.Check"/> is a few lookups). Off by the setting → none.</summary>
     private (SpellingMark Mark, string? Word, SpellingCheck Check, double Ms) SpellingMarkOf(FinishedWord? typing, FinishedWord? finished)
     {
-        if (!_spellingOn || typing is null && finished is null) return (SpellingMark.None, null, SpellingCheck.Unknown, 0);
+        if (!MarksOn || typing is null && finished is null) return (SpellingMark.None, null, SpellingCheck.Unknown, 0);
         long c0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var check = SpellingCheck.Unknown;
         SpellingMark mark;
@@ -1694,6 +1953,8 @@ internal sealed class KeyboardController : IDisposable
     private void ShowBar(SpellingMark mark)
     {
         var t1 = Environment.TickCount64;
+        DropPages();             // review I6: a new bar has no pages until ShowPages builds them (F9 never swallowed for nothing)
+        _win.ClearWidthLock();   // 0.12.0 (I6): a new bar takes its own width (page 1's is locked only while paging)
         _win.ShowSuggestions(_sugg, mark, _markWord, groupFirst: _group is { } g && ReferenceEquals(g.List, _sugg));
         var t2 = Environment.TickCount64;
         string src = AppSettings.PositionNames[_win.Position];
@@ -1780,13 +2041,15 @@ internal sealed class KeyboardController : IDisposable
         lock (_sync) v = _tracker.Version;
         var now = FocusOf(fg);
         string? why = Interlocked.Read(ref _lineEndGen) != gen ? "key or jump" : v != version ? "typed" : Native.GetForegroundWindow() != fg ? "window"
-                    : now.Focus != focus ? "focus moved" : !Enabled || _suppress || !_spellingOn || _reading is { Active: true } ? "off"
+                    : now.Focus != focus ? "focus moved" : !Enabled || _suppress || !MarksOn || _reading is { Active: true } ? "off"
                     : !KeyboardPolicy.NewLineAfterEnter(caret, top, now.Caret, now.Top) ? (caret == IntPtr.Zero ? "no caret" : "caret not on a new line")
                     : null;
         if (why != null) { Log?.Invoke($"spelling: line end cancelled ({why})"); return; }
         var (mark, _, _, ms) = SpellingMarkOf(null, w);
-        if (!MarkActs(mark) && NegationNow() is null) return;   // 0.11.0: « j'aime plus⏎ » gets its « ne » marker too
-        if (!MarkActs(mark)) mark = SpellingMark.Grammar;
+        // 0.12.0 (D37): in « Mode entraînement » a ✓ word gets its marker on the new line too (shown alone, D12 amended)
+        bool alone = KeyboardPolicy.MarkShownAlone(mark, _training);
+        if (!alone && NegationNow() is null) return;   // 0.11.0: « j'aime plus⏎ » gets its « ne » marker too
+        if (!alone) mark = SpellingMark.Grammar;
         long id = 0;
         lock (_sync)
             if (_probe == ProbeNotAsked && v == _tracker.Version)
@@ -1814,6 +2077,13 @@ internal sealed class KeyboardController : IDisposable
         if (cur.Length > 0) return;
         if (mark == SpellingMark.Unknown)
         {
+            // 0.12.0 (D37, owner decision 4): no « Ajouter à mes mots » offer in « Mode entraînement » — the word is read again
+            if (KeyboardPolicy.OnUnknownMarker(_training) == UnknownMarkAction.ReadAgain)
+            {
+                Log?.Invoke($"spelling: ? read again, no add offer (training, {how})");
+                _speaker?.SayChecked(word, SpeechKind.Manual, Native.GetForegroundWindow());
+                return;
+            }
             Log?.Invoke($"spelling: add offer ({how})");
             AddWordRequested?.Invoke(word);
             return;
@@ -1829,23 +2099,60 @@ internal sealed class KeyboardController : IDisposable
         }
         // 0.10.2 (glued words plan, owner Q2): the list ordered by the words before the finished word, when it opens; then
         // every apostrophe in the document's style (« j’ai »), then the case of the word's place
-        _sugg = SoundAlikeList(word, ctx, apostrophe, can ? wordStart : start, _wordCount, out double rankMs);
+        // 0.12.0 (I6, D39): with the arrows on, more candidates for the next pages (page 1 as before)
+        bool pagesOn = PagesOn;
+        var full = SoundAlikeList(word, ctx, apostrophe, can ? wordStart : start, _wordCount + (pagesOn ? PageMore : 0), out double rankMs,
+                                  out int baseCount, more: pagesOn);
+        // review I6: page 1 = the list as before (the marker's own candidates); the extra ones start on page 2
+        int first = KeyboardPolicy.SoundAlikePageOne(_wordCount, baseCount);
+        DropPages();
+        _sugg = full.Count > first ? full.Take(first).ToList() : full;
         _suggCount = _sugg.Count;
         _correction = can ? new SoundAlikeCorrection.Target(word, sep, v, Native.GetForegroundWindow(), _sugg) : null;
         Log?.Invoke(FormattableString.Invariant($"spelling: sound-alike words shown ({_sugg.Count}, {how}, ranked in {rankMs:0.0} ms){(can ? ", may replace" : ", insert only")}"));
-        if (_sugg.Count > 0) ShowBar(mark);
+        if (_sugg.Count > 0)
+        {
+            ShowBar(mark);
+            if (pagesOn) ShowPages(vis => full.Skip(vis).ToList(), _correction, "≈ list");
+        }
     }
 
     /// <summary>The ≈ list of the finished word: ordered by the words before it (0.10.2), every apostrophe in the document's
     /// style, the case of the word's place (UI thread).</summary>
-    private IReadOnlyList<Suggestion> SoundAlikeList(string word, List<string> ctx, char apostrophe, bool sentenceStart, int max, out double rankMs)
+    /// <param name="more">0.12.0 (I6, D39): also the candidates past the marker's check (up to <see cref="PageMore"/>), ranked
+    /// after it, for the arrows' next pages; the first words are the list without them.</param>
+    /// <param name="baseCount">how many of the words come from the marker's own check (the list as before 0.12.0, before
+    /// <paramref name="max"/>): page 1 never shows more (review I6: the extra candidates start on page 2).</param>
+    private IReadOnlyList<Suggestion> SoundAlikeList(string word, List<string> ctx, char apostrophe, bool sentenceStart, int max, out double rankMs,
+                                                     out int baseCount, bool more = false)
     {
         IReadOnlyList<string> ordered = _markCheck.Candidates;
         long r0 = System.Diagnostics.Stopwatch.GetTimestamp();
         try { ordered = _engine.RankCorrections(_markCheck.Candidates, KeyboardPolicy.WordsBefore(ctx, word), word, _markCheck.Tolerant); }
         catch (Exception ex) { Log?.Invoke("spelling: ranking error " + ex.GetType().Name); }
+        int nBase = ordered.Count;
+        if (more)
+        {
+            try
+            {
+                var wide = _engine.Check(word, PageMore);
+                var extra = new List<string>();
+                int tol = 0;
+                for (int i = 0; i < wide.Candidates.Count; i++)
+                {
+                    var c = wide.Candidates[i];
+                    if (_markCheck.Candidates.Contains(c)) continue;
+                    extra.Add(c);
+                    if (i >= wide.Candidates.Count - wide.Tolerant) tol++;   // the tolerant tier stays last
+                }
+                if (extra.Count > 0)
+                    ordered = ordered.Concat(_engine.RankCorrections(extra, KeyboardPolicy.WordsBefore(ctx, word), word, tol)).ToList();
+            }
+            catch (Exception ex) { Log?.Invoke("spelling: more candidates error " + ex.GetType().Name); }
+        }
         rankMs = (System.Diagnostics.Stopwatch.GetTimestamp() - r0) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
-        var cands = ordered.Select(c => new Suggestion(Elision.Styled(c, apostrophe), 0, MatchKind.Phonetic));
+        var cands = ordered.Select(c => new Suggestion(Elision.Styled(c, apostrophe), 0, MatchKind.Phonetic)).ToList();
+        baseCount = KeyboardPolicy.CasedDistinct(cands.Take(nBase), "", sentenceStart, max).Count;
         return KeyboardPolicy.CasedDistinct(cands, "", sentenceStart, max);
     }
 
@@ -1872,9 +2179,22 @@ internal sealed class KeyboardController : IDisposable
         var groupText = SoundAlikeCorrection.CasedGroup(ng.Fix.Replacement, groupStart);
         var list = new List<Suggestion> { new(Elision.Styled(groupText, apostrophe), 0, MatchKind.Phonetic) };
         double rankMs = 0;
+        // 0.12.0 (I6, D39): with the arrows on, the ≈ words past the bar go to the next pages (the group tile on page 1 only)
+        bool pagesOn = PagesOn;
+        var full = new List<Suggestion>(list);
         if (_markCheck.Status == SpellingStatus.SoundsLike && _wordCount > 1)
-            foreach (var x in SoundAlikeList(word, ctx, apostrophe, can ? wordStart : start, _wordCount - 1, out rankMs))
-                if (!string.Equals(x.Word, list[0].Word, StringComparison.Ordinal)) list.Add(x);
+        {
+            var cands = SoundAlikeList(word, ctx, apostrophe, can ? wordStart : start, _wordCount - 1 + (pagesOn ? PageMore : 0), out rankMs,
+                                       out int baseCount, more: pagesOn);
+            int first = KeyboardPolicy.SoundAlikePageOne(_wordCount - 1, baseCount);   // review I6: the extras on page 2 only
+            for (int i = 0; i < cands.Count; i++)
+            {
+                if (string.Equals(cands[i].Word, list[0].Word, StringComparison.Ordinal)) continue;
+                if (i < first) list.Add(cands[i]);
+                full.Add(cands[i]);
+            }
+        }
+        DropPages();
         _sugg = list;
         _suggCount = _sugg.Count;
         var fg = Native.GetForegroundWindow();
@@ -1882,6 +2202,7 @@ internal sealed class KeyboardController : IDisposable
         _correction = can && _sugg.Count > 1 ? new SoundAlikeCorrection.Target(word, sep, v, fg, _sugg) : null;
         Log?.Invoke(FormattableString.Invariant($"negation: group shown ({ng.Fix.Rule}, {how}{(_sugg.Count > 1 ? $", + {_sugg.Count - 1} sound-alike words, ranked in {rankMs:0.0} ms" : "")})"));
         ShowBar(SpellingMark.Grammar);
+        if (pagesOn && full.Count > list.Count) ShowPages(vis => full.Skip(vis).ToList(), _correction, "« ne » list");
     }
 
     private TileClick? _lastTileClick;     // UI thread: the last tile click (message time, tile, screen point)
@@ -2030,7 +2351,7 @@ internal sealed class KeyboardController : IDisposable
             if (same) { id = ++_fixIds; _pendingCompound = (ct, whole, ending, id, keysOnly, heard, mode, adaptive, adaptive && HostApps.IsLibreOffice(proc)); }
         }
         if (!same) { Log?.Invoke("compound: the text moved since the bar, ending inserted at the caret"); InsertWord(ending, heard); return; }
-        _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; _win.HideBar();
+        _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; DropPages(); _win.HideBar();
         _correctRead?.Request(ct.Version, fg, 0, ReasonCorrect, trigger: id);
     }
 
@@ -2227,7 +2548,7 @@ internal sealed class KeyboardController : IDisposable
             if (same) { id = ++_fixIds; _pendingFix = (fix, corr, id, keysOnly, heard); }
         }
         if (!same) { Log?.Invoke("correction: the text moved since the list, inserted at the caret"); InsertWord(chosen, heard); return; }
-        _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; _win.HideBar();
+        _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; DropPages(); _win.HideBar();
         _correctRead?.Request(fix.Version, fg, 0, ReasonCorrect, trigger: id);
     }
 
@@ -2351,7 +2672,7 @@ internal sealed class KeyboardController : IDisposable
             same = _tracker.Version == g.Version && fg == g.Fg && _tracker.CanCorrectSpan(g.Original, g.Tail);
             if (same) { id = ++_fixIds; _pendingGroup = (g, id, heard); }
         }
-        _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; _win.HideBar();
+        _sugg = Array.Empty<Suggestion>(); _suggCount = 0; _markAction = false; DropPages(); _win.HideBar();
         if (!same) { Log?.Invoke("negation: the text moved since the list, nothing done"); ScheduleUpdate(); return; }
         _correctRead?.Request(g.Version, fg, 0, ReasonCorrect, trigger: id);
     }

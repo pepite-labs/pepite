@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.12.0 : le mode entraînement. Pas de mots dans la barre pendant que l'élève écrit ; à la fin du mot, Pépite le lit et montre le rond ✓, ≈ ou ?.">
+<title>Pépite — le mode entraînement</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.12.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les images sont les vraies captures de l'aide
+     (machine d'essai, 10 décembre 2026), sans données d'élève.
+     Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans une capture (Sergio Palao, ARASAAC,
+     Gouvernement d'Aragon, CC BY-NC-SA 4.0). -->
+<!-- 0.12.0 : écrit le 10 décembre 2026 pour une publication le 11 décembre 2026. Ne pas déployer le site avant la
+     publication de la 0.12.0 (l'id « v0-12-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.12.0 n'est pas publiée) ; si la publication glisse, changer la date de la ligne
+     « Page publiée le … ». -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#eleve">Ce que voit l'élève</a></li>
+      <li><a href="#regler">Le réglage</a></li>
+      <li><a href="#seance">Une séance</a></li>
+      <li><a href="#limites">Les limites</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Le mode entraînement</h1>
+<p class="chapeau" id="v0-12-0">Nouveau dans Pépite 0.12.0, pour les exercices où l'élève passe seul des sons aux lettres&#8239;: pendant qu'il écrit, la barre ne propose aucun mot. Quand il a fini le mot, Pépite le lit à voix haute et montre seulement le rond ✓, ≈ ou&#8239;?.</p>
+<p class="petit">Page publiée le <time datetime="2026-12-11">11 décembre 2026</time>. Pépite 0.12 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="eleve">Ce que voit l'élève</h2>
+<ul>
+  <li>Pendant qu'il écrit un mot&#8239;: aucune barre, aucun mot proposé, pas de rond.</li>
+  <li>Quand il a fini le mot (une espace, une ponctuation ou <kbd>Entrée</kbd>), Pépite lit le mot écrit (après un point, la phrase entière) et la barre montre seulement le rond. La lettre suivante l'efface.</li>
+</ul>
+<p>Un exemple&#8239;: l'élève écrit <q>la maizon</q> puis une espace. Pépite dit <q>maizon</q>, et la barre montre seulement le rond <b>≈</b>&#8239;: le mot s'écrit peut-être autrement.</p>
+<figure class="capture"><img src="{LATEST}/aide/img/entrainement-son.png" width="134" height="121" alt="Le mot maizon écrit, et sous lui une barre avec seulement le rond ≈ et la touche F9."><figcaption>Après <q>maizon</q>&#8239;: le rond ≈ seul.</figcaption></figure>
+<p>Il appuie sur <kbd>F9</kbd>, ou clique sur le rond&#8239;: la barre montre les mots qui se prononcent pareil. Il les écoute, puis choisit <b>maison</b>, qui remplace <q>maizon</q>.</p>
+<figure class="capture"><img src="{LATEST}/aide/img/entrainement-liste.png" width="483" height="137" alt="La barre après F9 : le rond ≈, puis maison sur F1, maisons sur F2, méson sur F3, mésons sur F4."><figcaption>Après <kbd>F9</kbd>&#8239;: les mots qui se prononcent comme <q>maizon</q>.<br>Pictogrammes&#8239;: Sergio Palao, ARASAAC, Gouvernement d'Aragon, CC BY-NC-SA 4.0</figcaption></figure>
+<p>Quand il écrit <q>maison</q> puis une espace, le rond montre <b>✓</b>&#8239;: ses lettres forment un mot qui existe. Dans ce mode, le ✓ s'affiche seul, à la fin du mot.</p>
+<figure class="capture"><img src="{LATEST}/aide/img/entrainement-connu.png" width="134" height="121" alt="Le mot maison écrit, et sous lui une barre avec seulement le rond ✓."><figcaption>Après <q>maison</q>&#8239;: le rond ✓ seul.</figcaption></figure>
+<p>Avec <b>?</b> (mot inconnu), un clic sur le rond ou <kbd>F9</kbd> relit le mot&#8239;: l'élève l'écoute et cherche d'autres lettres. Dans ce mode, Pépite ne propose pas de l'ajouter à <b>Mes mots</b>.</p>
+
+<h2 id="regler">Le réglage</h2>
+<p>Dans <b>Réglages</b> › onglet <b>Mots</b>, cochez <b>Mode entraînement&#8239;: pas de mots pendant que l'élève écrit</b>. La case est décochée au départ.</p>
+<figure class="capture"><img src="{LATEST}/aide/img/capture-reglages-entrainement.png" width="476" height="58" alt="Réglages, onglet Mots : la case Mode entraînement : pas de mots pendant que l'élève écrit, cochée, avec la phrase À la fin du mot : ✓, ≈ ou ?, et le mot est lu."><figcaption>La case du mode entraînement, cochée.</figcaption></figure>
+<ul>
+  <li>Le réglage se fait pour chaque élève. Coché pour «&#8239;Classe&#8239;», il vaut pour chaque élève qui n'a pas fait son propre choix. Avec la gestion enseignant, les réglages demandent le code enseignant.</li>
+  <li>Pendant le mode entraînement, <b>Proposer des mots après N lettres</b> est sans effet, et <b>Lire chaque mot après une espace</b> reste coché (case grisée). Le rond s'affiche même si <b>Indicateur d'orthographe</b> est décoché.</li>
+  <li>Dans la zone de notification, l'icône de Pépite affiche <q>Pépite — mode entraînement</q> (avec le prénom de l'élève quand la gestion enseignant est activée)&#8239;: vous voyez d'un coup d'œil que le mode est actif.</li>
+  <li>Un établissement peut verrouiller ce réglage par son fichier de configuration (<samp>words.training</samp>, voir <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>).</li>
+</ul>
+
+<h2 id="seance">Une séance</h2>
+<p>Dictez un mot ou une courte phrase. L'élève écrit chaque mot en entier, écoute ce que Pépite lit (est-ce bien le mot voulu&#8239;?), puis regarde le rond. Avec ≈, il écoute la liste et choisit le mot qui a le bon sens. La routine à lui apprendre&#8239;: écrire le mot entier → l'écouter → regarder le rond → corriger s'il le faut.</p>
+<p>L'aide des adultes décrit une séance complète, pas à pas, avec la préparation du profil de l'élève&#8239;: <a href="{LATEST}/aide/enseignants.html#exemple-entrainement">exemple d'une séance de rééducation</a>. Pour une aide plus douce que le mode entraînement, voir <a href="../apres-n-lettres/index.html">Proposer des mots après N lettres</a>.</p>
+
+<h2 id="limites">Les limites</h2>
+<ul>
+  <li>Le ✓ dit seulement que les lettres forment un mot qui existe&#8239;: <q>vert</q> écrit à la place de <q>verre</q> a aussi un ✓. Le son entendu et le sens restent à vérifier avec l'élève.</li>
+  <li>La lecture de la phrase, la relecture d'un mot modifié, la lecture du texte sélectionné et le rond «&#8239;ne&#8239;» marchent comme d'habitude. Rien n'est lu dans un champ de mot de passe.</li>
+  <li>Si l'établissement a verrouillé <b>Lire chaque mot après une espace</b> sur «&#8239;non&#8239;», le rond s'affiche mais le mot n'est pas lu.</li>
+</ul>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/enseignants.html#entrainement">le mode entraînement</a>.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

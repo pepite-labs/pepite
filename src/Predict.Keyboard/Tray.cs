@@ -71,7 +71,10 @@ internal sealed class Tray : IDisposable
     }
 
     /// <summary>The tooltip again (pause, voice loading, the active profile's name when management is on).</summary>
-    public void RefreshText() => _icon.Text = Strings.TrayText(Paused, _loading, _profiles?.ActiveName());
+    public void RefreshText() => _icon.Text = Strings.TrayText(Paused, _loading, _profiles?.ActiveName(), Training?.Invoke() == true);
+
+    /// <summary>0.12.0 (D37): is « Mode entraînement » on for the active profile (the tooltip says so)? Set by the app.</summary>
+    public Func<bool>? Training { get; set; }
 
     /// <summary>Start with Windows (<c>--autostart</c>): a discreet « Pépite est prêt » notification instead of the welcome
     /// window. A NotifyIcon balloon: on Windows 10/11 the Shell shows it as a toast that closes by itself (and respects

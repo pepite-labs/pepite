@@ -16,6 +16,8 @@ using Predict.Core;
 //        --bench-sound [--grammar <g>] [--names <folder>] [--dys <dys-sound folder>]  speed with the pairs none / chj / all five
 //        0.11.2 (same-sound words): --same-sound off|inbar|afterfirst [--same-sound-from N] [--same-sound-first-from N]
 //        [--same-sound-floor F] [--same-sound-max N] for --probe and --bench
+//        0.12.0 (plan teacher-feedback-0.12 I2): --probe --min-letters N  below N letters the same-sound words only
+//        (PredictSameSoundOnly), nothing with no letter
 //        0.11.0 (plan offensive-words): --exclusions <fr.txt>|none (any mode; default: the list next to the database;
 //        --grammar expands it as the app does); --mem-exclusions [--grammar <g>]  load time and memory of the list;
 //        the exhaustive probe is Predict.Eval --probe-exclusions
@@ -671,12 +673,22 @@ if (args.Contains("--probe"))
     Console.WriteLine($"expressions: {ex.Count(e => e.Dropped is null)} kept of {ex.Count}; keys equal to a word's whole key {ex.Sum(e => e.KeyCollisions)}");
     foreach (var e in ex)
         Console.WriteLine($"  {(e.B2 ? "B2" : "B1")} {e.Written,-16} count {e.Count,6}  keys {string.Join("/", e.Keys)}{(e.KeyCollisions > 0 ? $" ({e.KeyCollisions} = a word's key)" : "")}{(e.Dropped is { } d ? "  LEFT OUT: " + d : "")}");
+    // 0.12.0 (plan teacher-feedback-0.12 I2): --min-letters N = the bar below « Proposer des mots après N lettres »: nothing
+    // with no letter, only the same-sound words (PredictSameSoundOnly) with fewer than N; from N letters as without it
+    int minLetters = int.Parse(OptAfter("--min-letters", "0"));
+    if (minLetters > 0) Console.WriteLine($"min letters: {minLetters} (below: same-sound words only; no letter: nothing)");
     foreach (var a in args.Skip(1).Where((a, i) => a.Contains('|')))
     {
         var parts = a.Split('|');
         var ctx = parts[0].Split(' ', StringSplitOptions.RemoveEmptyEntries);
         bool start = parts.Length > 2 && parts[2] == "start";
         var expect = engine.Grammar.IsEmpty ? "" : $"   expect={engine.ExpectOf(ctx)}";
+        if (minLetters > 0 && parts[1].Trim().Length < minLetters && HyphenProbe(parts[0]) is null)
+        {
+            var below = parts[1].Trim().Length == 0 ? Array.Empty<Suggestion>() : engine.PredictSameSoundOnly(parts[1], ctx, 8, start);
+            Console.WriteLine($"[{parts[0]}] {parts[1],-10}{(start ? " (start)" : "")} -> (below {minLetters}) {string.Join(", ", below.Select(x => x.Word + (x.Kind == MatchKind.Prefix ? "" : "~") + (x.Name ? "@" : "") + (scores ? "(" + x.Score.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ")" : "")))}");
+            continue;
+        }
         if (parts[1].Length == 0 && HyphenProbe(parts[0]) is null)
         {
             // plan 11: an empty typed word = the next-word bar

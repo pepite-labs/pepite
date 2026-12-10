@@ -319,6 +319,8 @@ and a new one started; the old one never delivers its result.
 | arrows, Home/End, PgUp/Dn, Tab, Ins/Del | `Reset` + hide (caret moved) | after 50 ms (`nav`; with Shift: `shift`, plan 07) | yes |
 | Ctrl+key (paste, undo…), Ctrl+Backspace | `Reset` + hide (unknown edit) | after 120 ms (`ctrl`) | yes |
 | Esc | `Reset` + hide (reading mode: leaves it, the selection is « dismissed », §5d) | no | yes |
+| F9 / Shift+F9 (no Ctrl / Alt), F-keys on, **while the arrows ◀ ▶ of the same-sound pages are shown** (0.12.0, D39, §6) | F9 = next page, Shift+F9 = previous page (`KeyboardPolicy.F9Action` → `Page` / `PrevPage`, the hook reads the volatile `_pageAction`, O(1)); the arrows win over the marker; **key-down and key-up swallowed** (`_consumed`; an auto-repeat swallowed without flipping again), **even on page 1 where Shift+F9 does nothing**; F9 on the last page = ⟲ back to page 1 | — | **no** |
+| F9 (no modifier), F-keys on, a ≈ / ? / « ne » marker shown and **no arrows** (plan 10B) | the marker's action (`F9Act.Marker`); key-down and key-up swallowed, an auto-repeat acts once. Shift+F9 without arrows, Ctrl / Alt + F9, keys off: passed (`F9Act.Pass`) | — | **no** (passed: yes) |
 | Space, F9 (no modifier) **while the reading view is shown** (D24) | Play / Pause (posted to the UI thread); **key-down and key-up swallowed** (auto-repeat swallowed without toggling) | — | **no** |
 | Enter, `.` `!` `?` | commit word, clear context (new sentence) | — | yes |
 | mouse button down outside the bar | `Reset` + hide | after the button-**up**, 50 ms (`click`) | yes |
@@ -864,7 +866,8 @@ The first version's `words.listenFirst` (one box for keys and clicks) was never 
     ▲                                                          │  plain press on the SAME tile (F(i+1) or a listenFirst
     │   cancel: other key, typing, caret jump / click outside, │  click) and word / version / fg unchanged → INSERT
     │   focus change, Esc, bar hidden or rebuilt with another   │  (not said again)
-    │   word at i, F9 / ≈ list, profile switch, pause, reading  ▼
+    │   word at i, F9 / ≈ list, a page flip ◀ ▶ (0.12.0),       │
+    │   profile switch, pause, reading                          ▼
     └──────────────────────────────────────────────────── [Idle]
 
   no ring (« Clic sur un mot : listenDouble », the default)
@@ -993,6 +996,21 @@ The first version's `words.listenFirst` (one box for keys and clicks) was never 
   Pictures are 128 px, i.e. 1:1 at 200 % scaling; `BitmapScalingMode=HighQuality`, `UseLayoutRounding`.
   Bar height ≈ 137 DIP with pictures (67 without); `PlaceAt` already flips it above the caret near the
   bottom; sizes S/M/L/XL and a docked mode come with D9.
+- **Plural pictures (0.12.0, D38, plan teacher-feedback I5)**: `words.pluralPictures` = `twice` (default) | `stack` |
+  `plus` | `off` (absent = twice, unknown value = twice, no schema bump; per profile, inherited from « Classe », lockable
+  as one leaf; Réglages « Barre et voix » → « Mots » row « Pluriel en image », greyed while the pictures are off or the
+  pack is absent; the preview shows « chats » so the choice is seen). The pack's optional table `plural_picto(form)`
+  (`PictureStore.IsPlural`, loaded with the word map; a pack without it marks nothing, log `(no plural table)`) says
+  which forms are plural nouns pictured through their singular; `PluralLook.For(style, plural, inner)` (pure,
+  `BarLayout.cs`, unit-tested) gives the copies (x, y, size, opacity) and the « + » disc inside the slot's inner box
+  (slot − padding: S 44, M 60, L 76, XL 92 DIP): A two `inner/2` copies side by side, vertically centred; B two 77 %
+  copies, the back one up-right at 55 %; E one copy and a `inner/3` white disc (dark ring `#1F2937`, « + » `#111827` drawn as a shape: no text for screen readers)
+  sticking out of the slot's top-right corner over the tile. `BarBuilder.ShowPicture(slot, img, src, plural, style)`
+  — the one place that fills a slot (bar, ≈ list and same-sound tiles through `SuggestionWindow.SetPicture`, reading
+  tiles through `ReadingPictureSet.IsPlural`, the Réglages preview, `--render-bar --plural <style>`) — swaps the slot's
+  child for a `Canvas` of the slot's size holding extra `Image`s on the **same frozen bitmap** (no extra decode, slot
+  size unchanged: the bar never moves); idempotent for a late or repeated picture. A teacher's or a name's picture never
+  asks `IsPlural`.
 - **Timing (sandbox, software rendering; warm-up excluded)**: continuous typing, 80 bars: `ShowSuggestions`
   build+show 1.39 ms mean (max 6.2) with pictures vs 1.10 ms (max 5.8) without → **+0.3 ms** per update.
   Review-fix run: 60 bars on an already visible window 1.48 ms mean (max 10.0); 5 bars that had to **re-show
@@ -1028,6 +1046,38 @@ The first version's `words.listenFirst` (one box for keys and clicks) was never 
   bars are hidden when there is no suggestion, like the caret bar (owner decision 2). A bar **wider than the
   monitor** (XL + wide spacing + 8 long words) drops words from the end until it fits; `_suggCount` and
   `Insert` follow `VisibleCount`, so F*n* never inserts an invisible word.
+- **Arrows of the same-sound pages (0.12.0, teacher feedback I6, D39)**: when the bar cannot show every word that sounds
+  exactly like the typed letters, one fixed group **◀ ▶** sits right of the words (`PagerHost`, a `ContentControl` after
+  `Bar`; `BarBuilder.MakePager`): two non-focusable `TileButton`s, each at least `BarMetrics.PagerDip` wide (S 28 / M 36 /
+  L 44 / XL 52 DIP; ◀ grows to its « Maj+F9 » line: about 34 DIP at S — the same text on every page, so the group's width
+  never changes), full tile height; neutral grey `#374151`, 1 DIP outline `#9CA3AF` (≥ 3:1 on the bar), white vector
+  chevrons (`PagerLook`, shapes: not a font glyph, not the plural « + »); « Maj+F9 » / « F9 » above when the keys are on,
+  « n/N » under ▶ (an empty line under ◀ keeps the chevrons level). ◀ disabled and dimmed (opacity 0.4) on page 1; **▶ is never
+  disabled: on the last page it is ⟲** (`PagerLook.WrapGlyph`, a Path) **and goes back to page 1** (owner 2026-12-10: F9
+  always does something). UIA: `PrevPage` « Page précédente » and `NextPage` « Page suivante, 1 sur 2 » / on the last page
+  « Revenir à la première page, 3 sur 3 », help text the action (+ « (Maj+F9) » / « (F9) »), Invoke on both
+  (`PagerInvoked`, never the mouse path), ◀ not invokable when disabled. A page wider than page 1 that `Place` trims moves
+  its trimmed words to the next page (`BarPages.Retrim`; `LockWidth` is a minimum only, the arrows may move right then).
+  Mouse: one click = one flip, the second click of a double click ignored (the tiles' rule), right-click nothing.
+  `SuggestionWindow.SetPager(index, count)` builds the group once per bar and updates it on a flip; `HidePager` with every
+  new bar (`ShowSuggestions` unless `keepPager`) and `HideBar`. `Place` counts the group in the fixed width (it is never
+  trimmed; `BarPlacement.WordsThatFit`); the controller builds the pages after `ShowBar` and places the bar once more —
+  if the arrows took a word's room, the pages are rebuilt once for the tiles now shown (that word goes to page 2, owner
+  Q-B). A flip (`OnPage`): `LockWidth` (`Bar.MinWidth` = page 1's width; cleared by the next `ShowBar` / `HideBar`, so the
+  arrows never move), `_sugg` = the page, the ≈ correction rebound to it (`BarPages.Rebind`), `ShowSuggestions(…,
+  keepPager)`, `SetPager`, `PlaceAgain` (no new `Caret.Get()`), `CancelListen("page")`, no `SyncExactBar` (it learns
+  nothing while the arrows are shown), then a UIA notification on ▶ (`RaiseNotificationEvent(ActionCompleted,
+  MostRecent, « Page 2 sur 3 : sain, ceint », "PepitePage")`; fallback: live region polite). The marker drops its « F9 »
+  line and « (F9) » while the arrows are shown. Pages: `BarPages` (pure: `Build(page1, visible, rest, pageSize, max 3)`,
+  `Next` / `Prev`, `CanNext` / `CanPrev`, `Label`, `NextName`, `Announcement`, `Rebind`); page 1 is the bar's own list
+  object (a « ne » group or a correction bound to it matches again on the way back). Sources: from N letters
+  `PredictionEngine.SameSoundMore(typed, context, visible words, sentenceStart, 12)` shown as the bar shows words; below N
+  the same-sound list asked with 12 more words (its first words are the bar asked without them) after the visible tiles;
+  the ≈ list asks `Check(word, 12)` for the candidates past the marker's 6 and ranks them after them (page 1 unchanged);
+  the « ne » list the same, its group tile on page 1 only. Never: a next-word bar, after « head- » or a typed hyphen, in
+  reading mode, `SameSoundMode` Off, `words.sameSoundPages` off (`KeyboardPolicy.BarPagesFor` / `ListPages`). Logs
+  `  pages: N (same sound|same-sound only|≈ list|« ne » list, k per page, x.xx ms)` and `page 2/3 (F9|Shift+F9|click|uia)
+  build+show x.x ms`, never the words. Render sheets: `--render-bar … --pager n/N`.
 - **Free position grip**: a 14 DIP border with six dots (shapes, no font), `AutomationId=Grip`, cursor
   SizeAll, visible only in free mode. A **manual drag** — mouse capture on the grip, `SetWindowPos(SWP_NOACTIVATE)`
   on every move, position saved on release (`SettingsService.SetFreePosition`). `Window.DragMove` was tried
@@ -1112,6 +1162,51 @@ Up to 0.6.1 the user layer was `%APPDATA%\PredictKeyboard\settings.json`; 0.7.0 
   `words.soundPairs.{chj, fv, kg, td, pb}` (« Sons que l'élève confond », D33: chj true, the four others false; one leaf
   per pair, so « Classe » `fv: true` is inherited, a pupil's own `fv: false` wins and the machine file locks one pair alone;
   §6h),
+  `words.sameSoundPages` (« Flèches ◀ ▶ : autres mots de même son », 0.12.0, D39: on by default, absent = on, per profile,
+  inherited from « Classe », lockable; Réglages « Mots » right after « Proposer des mots après N lettres », not greyed in
+  training mode; off → no arrows, F9 / Maj+F9 to the application; §6),
+  `words.minLetters` (« Proposer des mots après N lettres », 0.12.0, D36: **1 by default**, upgraders included — absent =
+  1, no schema bump; the window offers 1–4; **0 = « dès l'espace »**, the bar before 0.12.0 with the next word, is valid
+  only in a settings / machine file (school deployments): Réglages shows a stored 0 as « 0 » with the note « 0 : dès
+  l'espace, comme avant la version 0.12 (réglé dans le fichier de réglages) » and drops it from the list once another
+  value is chosen; > 4 clamped to 4, < 0 to 0, a non-number → 1. Per profile, inherited from « Classe », lockable as one
+  leaf. Runtime: `KeyboardPolicy.Below(N, current word, hyphen head)` counts the letters of the tracker's current word —
+  the part after an apostrophe, so « l'é » = 1 — and, for a hyphenated word, the head's letters too (owner 2026-12-10: the
+  word counts whole, « peut-ê » = 5, « peut- » = 4 → with N = 4 the compounds as before). N or more → the bar as before;
+  fewer and no letter of its own → no bar (no next word after a space, nothing right after « l' », nor after « au- » when
+  the head is shorter than N; a ≈ / ? marker of the finished word still shows alone, never ✓ alone, D12); fewer with letters →
+  `PredictionEngine.PredictSameSoundOnly` (an empty group with no personal word and no ✓ tile returns before the context's
+  n-grams are read; blue when the word begins with the letters, green otherwise; a capital inside
+  a sentence: only same-sound personal words), N or more → the bar as before (`KeyboardPolicy.QueryFor`), except right
+  after « head- » with N ≥ 1: the compound tiles only, no next-word list (`PredictAfterHyphen(…, compoundsOnly: true)`,
+  owner 2026-12-10). A space that shows no bar posts at `ApplicationIdle` `PredictionEngine.WarmContext` (the context's
+  n-grams read and cached once per context, log `warm-up: context n-grams read in X ms`), so the first letter does not pay
+  the cold read. The ✓ while
+  typing, the markers on finished words, F-keys, listening and insertion are unchanged; the log line carries
+  `(below N: nothing | same sound)`; help `reglages.html#apres-n-lettres`, `enseignants.html#reeducation`),
+  `words.training` (« Mode entraînement », 0.12.0, D37: **false by default**, absent = false, no schema bump; per profile,
+  inherited from « Classe », lockable as one leaf; Réglages → « Mots » tab, above « Indicateur d'orthographe », access key
+  M, its « ? » / F1 → `enseignants.html#entrainement` via `aide\aller\enseignants-entrainement.html`).
+  `SettingsLayering.TrainingRule`: when the machine file **locks `words.spellingIndicator` to false**, the effective
+  `Training` is false (the profile keeps its value; the box is disabled « Réglé par l'administrateur »,
+  `TrainingControls`); otherwise training shows the markers on finished words even with the indicator unticked
+  (`KeyboardController.MarksOn = spellingIndicator || training`; the « ne » marker stays with the indicator alone).
+  Runtime (`KeyboardController.Update`): `KeyboardPolicy.QueryFor(…, training: true)` → no engine query at all (no tile,
+  next word, compound or same-sound group; no warm-up); `KeyboardPolicy.MarkSubject` → while a word is being typed no
+  marker (no ✓ while typing); a finished word (space, punctuation, Enter via the line-end check) → its marker with
+  `KeyboardPolicy.MarkShownAlone(mark, training)` = ≈ / ? / « ne » as before **and ✓ alone** (D12 amended for this mode),
+  cleared by the next letter; the log line carries `(training)`. ≈: click / F9 → the same-sound list, a choice replaces the
+  word (0.8.3 path unchanged). ?: `KeyboardPolicy.OnUnknownMarker(true)` = `ReadAgain` → `Speaker.SayChecked(word, Manual)`,
+  never `AddWordRequested` (log `spelling: ? read again, no add offer (training, F9|click)`; the marker's tooltip « clic :
+  réécouter le mot », `SuggestionWindow.Training`). ✓: no action, F9 passes to the application; F1–F8 pass (no tile,
+  `FKeyAction` with 0 words). Word echo: `SpeechEcho.SpeakWords = KeyboardPolicy.SpeakWords(speech.speakWords, training,
+  SpeakWordsLockedOff)` (D7 privacy unchanged: the echo guard; owner 2026-12-10: a machine lock of `speech.speakWords` to
+  false wins — `TrainingRule` sets the derived, never-written `AppSettings.SpeakWordsLockedOff`). Réglages
+  (`TrainingControls`): training ticked → « Proposer des mots après » greyed « Sans effet en mode entraînement », « Lire
+  chaque mot après une espace » ticked and greyed « Inclus dans le mode entraînement » (display only, the profile's value
+  kept; a machine lock shows its locked value with « Réglé par l'administrateur » instead), the Aperçu a note instead of
+  tiles. Tray tooltip `Strings.TrayText(…, training)` « Pépite (<profil>)
+  — mode entraînement »),
   `speech.{speakInserted, speakWords, speakSentences, voice, rate −10..10, volume 0..100}` (the three echoes on by
   default — `speakWords` / `speakSentences` since 0.8.3, owner 2026-11-15), `lock.{enabled, pin}`
   (0.6 only, unused; the migration moves a `lock.pin` to `teacher.json`);
@@ -1596,8 +1691,14 @@ has the state, never the word.
   the same letters as a pack name without its capital or accents are ≈ that name (« emma » ≈ Emma, « ines » ≈ Inès). A known
   capitalised word (« Maison » at a sentence start, a personal « Léa ») is ✓. Punctuation finishes a word like a space.
   A real word used wrongly (« ver » for « vert ») stays ✓: no grammar here.
-- **Look (Q9)**: a circle in D12's colour — green `#2E9E5B` ✓, blue `#2D7DD2` ≈, red `#C62828` ? (never ✗) — with the
-  white symbol (Segoe UI Symbol), so the colour is never the only cue. Diameter = F-label line + word line with pictures
+- **Look (Q9)**: a circle with a symbol (Segoe UI Symbol) — ✓ known, ≈ sounds like, ? unknown (never ✗). Until 0.11.x the
+  circle was filled in D12's colour (green `#2E9E5B` / blue `#2D7DD2` / red `#C62828`, white symbol). **0.12.0 (D12
+  amended 2026-12-10, owner decision 5 of plan teacher-feedback)**: one **neutral** look for everyone — a light-grey ring
+  and symbol `BarBuilder.MarkerInk` `#E5E7EB`, no fill, ring `MarkerRing` = diameter / 12 (≥ 2 DIP) — because the
+  former colours read as the tiles' (a green ✓ next to a green « sounds like » tile was taken for « correct »). Contrast
+  on the bar's `#1F2937`: 11.9:1 (WCAG 2.2 SC 1.4.3 text ≥ 4.5:1, SC 1.4.11 graphics ≥ 3:1; the former red disc was
+  2.6:1 against the bar, white on green 3.4:1). The meaning is carried by the symbol, the UIA name and the tooltip, never
+  by a colour. The « ne » marker (0.11.0) keeps its amber `#8A5A00` disc with white text. Diameter = F-label line + word line with pictures
   (room enough above the word), the word line alone without them: the marker is never taller than a tile (unit-tested
   for S / M / L / XL × pictures × F-keys). Above it, like a tile's F-label, « F9 » for ≈ / ? (an empty line for ✓).
   UI Automation: `AutomationId=SpellingMarker`, name « Orthographe : mot connu / s'écrit peut-être autrement / mot
@@ -1629,12 +1730,34 @@ has the state, never the word.
   probe asked`, `spelling: line end cancelled (<reason>)`, `spelling: line end not shown (field not proven)`.
 - **Esc** now reads the text at the caret (50 ms, like the navigation keys) so a readable host re-seeds the tracker; that
   read only seeds — no update (the bar Esc hid stays hidden until the next key, which continues the seeded word), no D23
-  begin / landing and no selection decision (a selection dismissed with Esc stays dismissed). A word finished by a line
+  begin / landing and no selection decision (a selection dismissed with Esc stays dismissed). **Fix-first-word (owner
+  2026-12-10)**: « Ma » typed as the first word got no ✓ after Pause → Reprendre, after Pépite started with the text window
+  already in front, or right after a click that brought the window to the front — each left the tracker reset with no
+  read, so the word was a fragment (`StartUnknown` → `Split`, never judged). The capital was not the cause. Now
+  (`KeyboardPolicy.SeedOnly`: `esc`, `resume`, `start`) **Reprendre** asks a seed-only read of the window in front (50 ms),
+  and **Start** asks one for the window in front once the hooks are up (log `read start src=… status=Ok … start`). Both
+  are posted to the hook thread (`WmSeedRead`), so every caret read request comes from that one thread; there the read is
+  skipped if the tracker version moved since (a key, or a jump that asked its own read), if the window in front is not
+  the one the hook tracks, or if it is the taskbar or one of our windows — after the tray menu the foreground is our
+  window (the menu's owner) or the taskbar, and the return to the text window is a foreground jump or a click, which read
+  anyway. `ReadQueue.Request` takes its id under its lock. A **click** that changes the
+  foreground: the foreground jump between button-down and button-up bumps the tracker version and asks its own read, which
+  the button-up request replaces in the single-slot queue; that request used the button-down version and came back Stale.
+  The button-up read now uses the **current** version when no key was typed during the click
+  (`KeyboardPolicy.ClickReadVersion`; a key typed during the click keeps the button-down version, stale as before; the
+  read still checks the window in front; a drag / double click recorded at the button-down version follows to the read's
+  version). A read that **succeeds on an empty field** is not « cannot be read »: win32 /
+  UIA / IA2 give `Ok`, empty prefix, `AtSentenceStart` (start of the text), so the first word is judged — checked in the
+  VM for win32 (Notepad) only, UIA and IA2 by reading the code and unit tests (IA2 fake backend); only a failed read
+  (keys-only host, unreadable app) leaves it unmarked. VM 2026-12-10: start / Reprendre + click or activation / click
+  from another window, empty and non-empty Notepad → ✓ on « Ma » (HEAD before the fix: no read at start, click read
+  Stale, no mark). A word finished by a line
   break is marked only through the line-end check (`KeyboardPolicy.FinishedForMark`: a later update — a space after a chat
   sent its line — never marks it).
 - **Actions**: a click on the marker, or **F9** while a ≈ / ? marker is shown with F-keys on (the hook reads a volatile
   flag and swallows F9 down / up, as F1–F8; an auto-repeated F9 acts once, until its key-up; the reading view's F9 keeps
-  priority while it is shown): ≈ → the bar shows the
+  priority while it is shown; 0.12.0 (D39): while the arrows ◀ ▶ are shown F9 / Maj+F9 page them instead — the marker's
+  « F9 » line goes empty, a click on it still acts; a ≈ list longer than the bar gets the arrows, §6): ≈ → the bar shows the
   sound-alike candidates as green tiles; choosing one **replaces the misspelled word** since 0.8.3 when it is safe (below),
   else it is inserted at the caret like any suggestion; ? → « Ajouter « mot » à mes mots ? » (`WordDialog.AddSpelled`: the
   word filled in and editable, « Oui » / « Non ») with the PIN rule of the tray's « Ajouter un mot… » (Q3:

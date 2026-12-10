@@ -43,6 +43,14 @@ class PackageDataRelease(unittest.TestCase):
             self.assertEqual(z.read("b/two.txt"), b"2" * 1000)
             self.assertTrue(all(i.compress_type == zipfile.ZIP_DEFLATED for i in z.infolist()))
 
+    def test_pictos_asset_name_changes_with_the_pack(self):
+        text = "Modifications : x. Index du catalogue du 2026-11-08, pack généré le %s.\n"
+        self.assertEqual(pk.pictos_asset_name(text % "2026-11-08")[0], "pictos-arasaac-2026-11-08.zip")
+        self.assertEqual(pk.pictos_asset_name(text % "2026-12-10"),
+                         ("pictos-arasaac-2026-11-08-2026-12-10.zip", "2026-11-08", "2026-12-10"))
+        with self.assertRaises(pk.PackError):
+            pk.pictos_asset_name("no date")
+
     def test_zip_date_comes_from_the_tag(self):
         self.assertEqual(pk.zip_date("data-2026.11"), (2026, 11, 1, 0, 0, 0))
         self.assertEqual(pk.zip_date("data-2026.11.2"), (2026, 11, 1, 0, 0, 0))

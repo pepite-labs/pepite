@@ -41,6 +41,10 @@ public partial class SettingsWindow : Window
     private string? _defaultVoice;    // D24: piper:siwis when installed, else the first fr-FR SAPI voice: what "no saved voice" means
     // plan 10B: « Indicateur d'orthographe » on the « Mots » tab — a setting of the profile (saved by Enregistrer, layered,
     // lockable), above the word editor (whose changes are saved at once)
+    // 0.12.0 (D37): « Mode entraînement » on the « Mots » tab, above the indicator — a setting of the profile (saved by
+    // Enregistrer, layered, lockable); off when the machine file locks the indicator off (SettingsLayering.TrainingRule)
+    private readonly CheckBox TrainingBox = new() { Content = Strings.TrainingLabel, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock LockTraining = new();
     private readonly CheckBox SpellingBox = new() { Content = Strings.SpellingIndicatorLabel, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock LockSpelling = new();
     private readonly CheckBox NamePicturesBox = new() { Content = Strings.NamePicturesLabel, VerticalAlignment = VerticalAlignment.Center };
@@ -93,6 +97,7 @@ public partial class SettingsWindow : Window
         System.Windows.Automation.AutomationProperties.SetAutomationId(spellHint, "SpellingIndicatorHint");
         System.Windows.Automation.AutomationProperties.SetHelpText(SpellingBox, Strings.SpellingIndicatorHint);
         var spellPanel = new StackPanel { Margin = new Thickness(0, 8, 0, 10), Tag = "aide:orthographe" };
+        spellPanel.Children.Add(TrainingPanel());
         spellPanel.Children.Add(spellRow);
         spellPanel.Children.Add(spellHint);
         // plan 10C: « Images pour les noms propres » (flags of the « Noms propres » pack, the teacher's pictures of names)
@@ -132,6 +137,8 @@ public partial class SettingsWindow : Window
         Icon = AboutWindow.AppIcon(16);
 
         for (int i = AppSettings.MinWords; i <= AppSettings.MaxWords; i++) WordCount.Items.Add(i);
+        // 0.12.0 (D36): 1–4 offered; 0 (« dès l'espace ») only appears when a settings file set it (Load)
+        for (int i = AppSettings.FirstOfferedMinLetters; i <= AppSettings.MaxMinLetters; i++) MinLettersBox.Items.Add(MinLettersItem(i));
         foreach (var spec in FontSpecs.All)
         {
             bool ok = fonts.IsAvailable(spec.Font);
@@ -151,6 +158,14 @@ public partial class SettingsWindow : Window
             var item = new ComboBoxItem { Content = text, Tag = mode };
             System.Windows.Automation.AutomationProperties.SetAutomationId(item, "ClickMode-" + AppSettings.ClickModeNames[mode]);
             ClickModeBox.Items.Add(item);
+        }
+        // 0.12.0 (D38): « Pluriel en image »
+        foreach (var (style, text) in new[] { (PluralPictures.Twice, Strings.PluralTwice), (PluralPictures.Stack, Strings.PluralStack),
+                                              (PluralPictures.Plus, Strings.PluralPlus), (PluralPictures.Off, Strings.PluralOff) })
+        {
+            var item = new ComboBoxItem { Content = text, Tag = style };
+            System.Windows.Automation.AutomationProperties.SetAutomationId(item, "PluralPictures-" + AppSettings.PluralNames[style]);
+            PluralBox.Items.Add(item);
         }
         foreach (var (listenFirst, text, id) in new[] { (false, Strings.KeysInsert, "insert"), (true, Strings.KeysListenFirst, "listenFirst") })
         {
@@ -177,6 +192,9 @@ public partial class SettingsWindow : Window
         RefreshPreview();
         Loaded += (_, _) => CentreOnPrimary();
         WireHelp();
+        // the row's « ? » sits next to the combo box: its name is the setting's, not the « lettre(s) » after the box
+        System.Windows.Automation.AutomationProperties.SetName(HelpMinLetters, Strings.HelpButtonName(Strings.MinLettersTitle));
+        System.Windows.Automation.AutomationProperties.SetName(HelpSameSoundPages, Strings.HelpButtonName(Strings.SameSoundPagesTitle));
         _ = FillVoicesAsync();
         PupilsButton.Click += (_, _) =>
         {
@@ -230,6 +248,27 @@ public partial class SettingsWindow : Window
         System.Windows.Automation.AutomationProperties.SetName(b, Strings.HelpButtonName(sectionTitle));
         b.Click += (_, _) => OpenHelp(HelpLinks.ForSettings(section, wordsTab: true), "button");
         return b;
+    }
+
+    /// <summary>0.12.0 (D37): « Mode entraînement » — the box (access key m), its lock note, its « ? » (→
+    /// <c>enseignants.html#entrainement</c>) and the hint; its own help section (F1 on it opens that page).</summary>
+    private StackPanel TrainingPanel()
+    {
+        System.Windows.Automation.AutomationProperties.SetAutomationId(TrainingBox, "Training");
+        System.Windows.Automation.AutomationProperties.SetName(TrainingBox, Strings.TrainingLabel.Replace("_", ""));
+        System.Windows.Automation.AutomationProperties.SetHelpText(TrainingBox, Strings.TrainingHint);
+        LockTraining.Style = (Style)FindResource("Locked");
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(TrainingBox);
+        row.Children.Add(LockTraining);
+        row.Children.Add(HelpButtonFor("entrainement", "HelpTraining", Strings.TrainingTitle, new Thickness(12, 0, 0, 0)));
+        var hint = new TextBlock { Text = Strings.TrainingHint, TextWrapping = TextWrapping.Wrap, MaxWidth = 620, Opacity = 0.75,
+                                   Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(hint, "TrainingHint");
+        var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 10), Tag = HelpTag + "entrainement" };
+        panel.Children.Add(row);
+        panel.Children.Add(hint);
+        return panel;
     }
 
     /// <summary>« Sons que l'élève confond » (D33): the header with its « ? » (→ <c>reglages.html#sons</c>), the five boxes on one
@@ -308,14 +347,37 @@ public partial class SettingsWindow : Window
         Top = wa.Top + Math.Max(0, (wa.Height - ActualHeight) / 2);
     }
 
+    /// <summary>0.12.0 (D36): an item of « Proposer des mots après N lettres »; 0 (« dès l'espace », a settings file's value)
+    /// says so to a screen reader.</summary>
+    private static ComboBoxItem MinLettersItem(int n)
+    {
+        var item = new ComboBoxItem { Content = n.ToString(System.Globalization.CultureInfo.InvariantCulture), Tag = n };
+        System.Windows.Automation.AutomationProperties.SetAutomationId(item, "MinLetters-" + n);
+        if (n == 0) System.Windows.Automation.AutomationProperties.SetName(item, Strings.MinLettersZero);
+        return item;
+    }
+
+    /// <summary>0.12.0 (D36, owner decision 8): select <paramref name="n"/>. A 0 read from a settings file is shown (with its
+    /// note) as long as it is the value; the window never offers it otherwise — once another value is chosen it leaves the list.</summary>
+    private void ShowMinLetters(int n)
+    {
+        var zero = MinLettersBox.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (int)i.Tag == 0);
+        if (n == 0 && zero is null) MinLettersBox.Items.Insert(0, zero = MinLettersItem(0));
+        MinLettersBox.SelectedItem = MinLettersBox.Items.Cast<ComboBoxItem>().First(i => (int)i.Tag == n);
+        if (n != 0 && zero != null) MinLettersBox.Items.Remove(zero);
+        MinLettersZeroNote.Visibility = n == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void Load(AppSettings s)
     {
         WordCount.SelectedItem = s.WordCount;
+        ShowMinLetters(s.MinLetters);
         (s.Size switch { BarSize.S => SizeS, BarSize.L => SizeL, BarSize.XL => SizeXL, _ => SizeM }).IsChecked = true;
         FontBox.SelectedItem = FontBox.Items.Cast<ComboBoxItem>().First(i => (BarFont)i.Tag == s.Font);
         (s.Spacing switch { LetterSpacing.Wider => SpacingWider, LetterSpacing.Widest => SpacingWidest, _ => SpacingNormal }).IsChecked = true;
         Pictures.IsChecked = s.Pictures;
         if (_pictures is null) { Pictures.IsEnabled = false; PicturesMissing.Visibility = Visibility.Visible; }
+        PluralBox.SelectedItem = PluralBox.Items.Cast<ComboBoxItem>().First(i => (PluralPictures)i.Tag == s.Plural);
         Keys.IsChecked = s.Keys == KeyMode.F1F8;
         ClickModeBox.SelectedItem = ClickModeBox.Items.Cast<ComboBoxItem>().First(i => (ClickMode)i.Tag == s.Click);
         KeysModeBox.SelectedItem = KeysModeBox.Items.Cast<ComboBoxItem>().First(i => (bool)i.Tag == s.KeysListenFirst);
@@ -335,6 +397,8 @@ public partial class SettingsWindow : Window
         ReadingClipboard.SelectedItem = ReadingClipboard.Items.Cast<ComboBoxItem>().First(i => ((ClipboardChoice)i.Tag).Value == s.Reading.ClipboardFallback);
         // locked by the machine file: its value; else the app-level « shown » flag (the profile's value never decides now)
         ShowWelcome.IsChecked = _welcome is null || _service.IsLocked("start.welcome") ? s.Welcome : _welcome.Due();
+        TrainingBox.IsChecked = s.Training;
+        SameSoundPagesBox.IsChecked = s.SameSoundPages;   // 0.12.0 (D39)
         SpellingBox.IsChecked = s.SpellingIndicator;
         NamePicturesBox.IsChecked = s.NamePictures;
         SoundChJBox.IsChecked = s.Sounds.ChJ;
@@ -368,6 +432,12 @@ public partial class SettingsWindow : Window
     private void WireEvents()
     {
         WordCount.SelectionChanged += (_, _) => Edit(w => w with { WordCount = WordCount.SelectedItem is int n ? n : w.WordCount });
+        MinLettersBox.SelectionChanged += (_, _) =>
+        {
+            if (_loading || MinLettersBox.SelectedItem is not ComboBoxItem { Tag: int n }) return;
+            Edit(w => w with { MinLetters = n });
+            if (n != 0) Dispatcher.BeginInvoke(() => { if (_w.MinLetters == n) ShowMinLetters(n); });   // drop the file's 0 (not inside its own event)
+        };
         foreach (var (rb, v) in new[] { (SizeS, BarSize.S), (SizeM, BarSize.M), (SizeL, BarSize.L), (SizeXL, BarSize.XL) })
             rb.Checked += (_, _) => Edit(w => w with { Size = v });
         FontBox.SelectionChanged += (_, _) => Edit(w => w with { Font = FontBox.SelectedItem is ComboBoxItem { Tag: BarFont f } ? f : w.Font });
@@ -380,6 +450,9 @@ public partial class SettingsWindow : Window
             b.Unchecked += (_, _) => Edit(w => f(w, false));
         }
         OnToggle(Pictures, (w, on) => w with { Pictures = on });
+        Pictures.Checked += (_, _) => SyncPlural();
+        Pictures.Unchecked += (_, _) => SyncPlural();
+        PluralBox.SelectionChanged += (_, _) => Edit(w => w with { Plural = PluralBox.SelectedItem is ComboBoxItem { Tag: PluralPictures p } ? p : w.Plural });
         OnToggle(Keys, (w, on) => w with { Keys = on ? KeyMode.F1F8 : KeyMode.Off });
         // 2026-11-25: « Touches F1–F8 » and Maj + F1…F8 need the F-keys (disabled, not changed, while they are off)
         Keys.Checked += (_, _) => SyncListenControls();
@@ -409,6 +482,10 @@ public partial class SettingsWindow : Window
         ReadingClipboard.SelectionChanged += (_, _) => Edit(w => ReadingClipboard.SelectedItem is ComboBoxItem { Tag: ClipboardChoice c }
             ? w with { Reading = w.Reading with { ClipboardFallback = c.Value } } : w);
         OnToggle(SpellingBox, (w, on) => w with { SpellingIndicator = on });
+        OnToggle(TrainingBox, (w, on) => w with { Training = on });
+        OnToggle(SameSoundPagesBox, (w, on) => w with { SameSoundPages = on });   // 0.12.0 (D39)
+        TrainingBox.Checked += (_, _) => SyncTraining();
+        TrainingBox.Unchecked += (_, _) => SyncTraining();
         OnToggle(NamePicturesBox, (w, on) => w with { NamePictures = on });
         OnToggle(SoundChJBox, (w, on) => w with { Sounds = w.Sounds with { ChJ = on } });
         OnToggle(SoundFVBox, (w, on) => w with { Sounds = w.Sounds with { FV = on } });
@@ -484,10 +561,14 @@ public partial class SettingsWindow : Window
             note.Visibility = Visibility.Visible;
         }
         L("words.count", LockWordCount, WordCount);
+        L("words.minLetters", LockMinLetters, MinLettersBox);
+        L("words.sameSoundPages", LockSameSoundPages, SameSoundPagesBox);   // 0.12.0 (D39)
         L("words.size", LockSize, SizeS, SizeM, SizeL, SizeXL);
         L("words.font", LockFont, FontBox);
         L("words.spacing", LockSpacing, SpacingNormal, SpacingWider, SpacingWidest);
         L("words.pictures", LockPictures, Pictures);
+        L("words.pluralPictures", LockPlural, PluralBox);
+        SyncPlural();
         L("words.keys", LockKeys, Keys);
         L("words.clickMode", LockClickMode, ClickModeBox);
         L("words.keysListenFirst", LockKeysMode, KeysModeBox);
@@ -506,6 +587,8 @@ public partial class SettingsWindow : Window
         L("reading.clipboardFallback", LockReadingClipboard, ReadingClipboard);
         L("start.welcome", LockShowWelcome, ShowWelcome);
         L("words.spellingIndicator", LockSpelling, SpellingBox);
+        // 0.12.0 (D37): « Mode entraînement » — its own lock, or the indicator locked off (SyncTraining)
+        SyncTraining();
         L("words.namePictures", LockNamePictures, NamePicturesBox);
         L("words.soundPairs.chj", LockSoundChJ, SoundChJBox);
         L("words.soundPairs.fv", LockSoundFV, SoundFVBox);
@@ -515,6 +598,33 @@ public partial class SettingsWindow : Window
         L("speech.rate", LockSpeechTuning, Rate);
         L("speech.volume", LockSpeechTuning, Volume);
     }
+
+    /// <summary>0.12.0 (D37): while « Mode entraînement » is ticked, « Proposer des mots après N lettres » is greyed (« Sans
+    /// effet en mode entraînement ») and « Lire chaque mot après une espace » shows ticked and greyed (« Inclus dans le mode
+    /// entraînement ») — display only: the profile's own values are kept and come back when training is unticked. A machine
+    /// lock keeps its control disabled.</summary>
+    private void SyncTraining()
+    {
+        var c = TrainingControls.For(TrainingBox.IsChecked == true, _w.Speech.SpeakWords, _service.IsLocked("words.training"),
+                                     _service.IsLocked("words.spellingIndicator") && !_w.SpellingIndicator,
+                                     _service.IsLocked("words.minLetters"), _service.IsLocked("speech.speakWords"));
+        // (a « Lire chaque mot » lock keeps its locked value and « Réglé par l'administrateur »: owner 2026-12-10)
+        TrainingBox.IsEnabled = c.TrainingEnabled;
+        LockTraining.Visibility = c.TrainingLockNote ? Visibility.Visible : Visibility.Collapsed;
+        MinLettersBox.IsEnabled = c.MinLettersEnabled;
+        MinLettersTrainingNote.Visibility = c.MinLettersNote ? Visibility.Visible : Visibility.Collapsed;
+        bool wasLoading = _loading;
+        _loading = true;   // shown, not edited: the box's Checked / Unchecked must not change the working copy
+        SpeakWords.IsChecked = c.SpeakWordsChecked;
+        _loading = wasLoading;
+        SpeakWords.IsEnabled = c.SpeakWordsEnabled;
+        SpeakWordsTrainingNote.Visibility = c.SpeakWordsNote ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>0.12.0 (D38): « Pluriel en image » is greyed while the pictures are off or the pack is absent (its value is
+    /// kept); a machine lock keeps it disabled.</summary>
+    private void SyncPlural() =>
+        PluralBox.IsEnabled = _pictures != null && Pictures.IsChecked == true && !_service.IsLocked("words.pluralPictures");
 
     /// <summary>2026-11-25 (listen before inserting): « Touches F1–F8 » and Maj + F1…F8 are greyed while the F-keys are
     /// off; « Clic sur un mot » is greyed, with its note, while the speaker band is on (a click on the word then inserts at
@@ -531,20 +641,24 @@ public partial class SettingsWindow : Window
     private void RefreshPreview()
     {
         Preview.Children.Clear();
+        // 0.12.0 (D37): « Mode entraînement » never shows tiles — the preview says so instead of showing some
+        if (_w.Training)
+        {
+            Preview.Children.Add(new TextBlock { Text = Strings.PreviewTrainingNote, Foreground = BarBuilder.White, Margin = new Thickness(10, 8, 10, 8),
+                                                 TextWrapping = TextWrapping.Wrap, MaxWidth = 420 });
+            return;
+        }
         var look = new BarLook(BarMetrics.For(_w.Size), _pictures != null && _w.Pictures, _w.Keys == KeyMode.F1F8,
-                               _fonts.Resolve(_w.Font), _w.Spacing, _w.Click, _w.KeysListenFirst, _w.ListenButton);
+                               _fonts.Resolve(_w.Font), _w.Spacing, _w.Click, _w.KeysListenFirst, _w.ListenButton, _w.Plural);
         var styles = BarStyles.From(this);
         var kinds = new[] { MatchKind.Prefix, MatchKind.Phonetic, MatchKind.Edit };
-        for (int i = 0; i < Strings.PreviewWords.Length; i++)
+        for (int i = 0; i < Strings.SettingsPreviewWords.Length; i++)
         {
-            var word = Strings.PreviewWords[i];
+            var word = Strings.SettingsPreviewWords[i];
             var b = BarBuilder.MakeTile(i, new Suggestion(word, 0, kinds[i % 3]), look, styles, out var slot, out _).Root;   // with D: the band under the word
             b.IsHitTestVisible = false;
             if (slot is { } sl && _pictures?.GetNow(word) is System.Windows.Media.ImageSource img)
-            {
-                sl.Img.Source = img;
-                sl.Slot.Background = BarBuilder.White;
-            }
+                BarBuilder.ShowPicture(sl.Slot, sl.Img, img, _pictures.IsPlural(word), _w.Plural);   // 0.12.0 (D38): « chats »
             Preview.Children.Add(b);
         }
     }

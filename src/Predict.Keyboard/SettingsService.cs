@@ -81,7 +81,7 @@ internal sealed class SettingsService
         Apply(Current with { Reading = Current.Reading with { WinX = x, WinY = y, WinW = w, WinH = h } });
 
     public static string Describe(AppSettings s) =>
-        $"words {s.WordCount} size {s.Size} pictures {(s.Pictures ? "on" : "off")} keys {AppSettings.KeyNames[s.Keys]} " +
+        $"words {s.WordCount} min-letters {s.MinLetters} training {(s.Training ? "on" : "off")} same-sound-pages {(s.SameSoundPages ? "on" : "off")} size {s.Size} pictures {(s.Pictures ? "on" : "off")} keys {AppSettings.KeyNames[s.Keys]} " +
         $"font {AppSettings.FontNames[s.Font]} spacing {AppSettings.SpacingNames[s.Spacing]} position {AppSettings.PositionNames[s.Position]}" +
         (s.FreeX is int x ? $" ({x},{s.FreeY})" : "") +
         $" punctuation {AppSettings.PunctuationNames[s.Punctuation]}" +

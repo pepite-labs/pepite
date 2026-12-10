@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Les petites améliorations de Pépite 0.12 : le ✓ dès le premier mot, le rond « ne » toujours ambre, des images plus justes (souris, bois, tour), et une aide pour la rééducation.">
+<title>Pépite — petites améliorations de la 0.12</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.12.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. L'image de la souris est la vraie barre,
+     dessinée par Pepite.exe --render-bar --dpi 144 avec le pack d'images de la 0.12.0 (10 décembre 2026).
+     Licence : CC BY-SA 4.0, sauf le pictogramme ARASAAC de la souris (Sergio Palao, ARASAAC, Gouvernement d'Aragon,
+     CC BY-NC-SA 4.0). Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
+<!-- 0.12.0 : écrit le 10 décembre 2026 pour une publication le 11 décembre 2026. Ne pas déployer le site avant la
+     publication de la 0.12.0 (l'id « v0-12-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.12.0 n'est pas publiée) ; si la publication glisse, changer la date du titre
+     « Version 0.12.0 (…) » et de la ligne « Page publiée le … ». -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , complétée le <time datetime="AAAA-MM-JJ">…</time> pour la
+     version … ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#premier-mot">Le ✓ dès le premier mot</a></li>
+      <li><a href="#ne">Le rond «&#8239;ne&#8239;»</a></li>
+      <li><a href="#images">Des images plus justes</a></li>
+      <li><a href="#aide">La rééducation</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Les petites améliorations de la 0.12</h1>
+<p class="chapeau">À côté des grandes nouveautés, Pépite 0.12.0 apporte quelques améliorations plus discrètes. Chacune en quelques lignes.</p>
+<p class="petit">Page publiée le <time datetime="2026-12-11">11 décembre 2026</time>. Pépite 0.12 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="v0-12-0">Version 0.12.0 (11 décembre 2026)</h2>
+<p>Les grandes nouveautés de cette version ont chacune leur page&#8239;: <a href="../apres-n-lettres/index.html">proposer des mots après N lettres</a>, <a href="../rond-neutre/index.html">le rond ✓ ≈ ? d'une seule couleur</a>, <a href="../mode-entrainement/index.html">le mode entraînement</a>, <a href="../pluriel-en-image/index.html">le pluriel en image</a> et <a href="../fleches-meme-son/index.html">les flèches ◀ ▶</a>.</p>
+
+<h3 id="premier-mot">Le ✓ dès le premier mot</h3>
+<p>Le premier mot écrit n'avait parfois pas de rond&#8239;: au démarrage de Pépite, après <b>Reprendre</b> (dans le menu de l'icône), ou juste après un clic qui ramenait la fenêtre du texte devant. Un élève qui tapait <q>Ma</q> pour commencer ne voyait pas de ✓. C'est corrigé&#8239;: Pépite relit le texte à ces moments-là, et le premier mot reçoit son rond, aussi dans un document vide.</p>
+
+<h3 id="ne">Le rond «&#8239;ne&#8239;» reste ambre</h3>
+<p>Le rond ✓ ≈ ? a maintenant une seule couleur, gris clair (voir <a href="../rond-neutre/index.html">sa page</a>). Le rond <b>ne</b>, lui, garde son fond ambre&#8239;: il ne parle pas d'un mot, mais d'une phrase où il manque peut-être «&#8239;ne&#8239;» (<q>il veut pas</q> → <q>il ne veut pas</q>). Il se repère ainsi d'un coup d'œil.</p>
+
+<h3 id="images">Des images plus justes</h3>
+<p>Le pack d'images installé avec la 0.12.0 corrige quelques images trompeuses. <q>souris</q> montre maintenant l'animal, et non plus la souris de l'ordinateur.</p>
+<figure class="capture"><img src="img/souris.png" width="154" height="206" alt="La case souris, avec l'image d'une petite souris grise, l'animal."><figcaption><q>souris</q>&#8239;: l'animal.<br>Pictogramme&#8239;: Sergio Palao, ARASAAC, Gouvernement d'Aragon, CC BY-NC-SA 4.0</figcaption></figure>
+<p><q>bois</q>, <q>tour</q> et <q>tours</q> n'ont plus d'image&#8239;: une planche pour <q>je bois</q>, ou une tour pour <q>c'est mon tour</q>, induisaient l'élève en erreur. Mieux vaut aucune image qu'une image qui trompe. Le même pack apporte <a href="../pluriel-en-image/index.html">le pluriel en image</a>.</p>
+
+<h3 id="aide">L'aide pour la rééducation</h3>
+<p>L'aide des adultes a une nouvelle partie, <a href="{LATEST}/aide/enseignants.html#reeducation">Conseils pour la rééducation</a>&#8239;: quels réglages choisir pour un élève qui apprend à passer des sons aux lettres, pour que la barre n'écrive pas à sa place. Elle est suivie d'un <a href="{LATEST}/aide/enseignants.html#exemple-entrainement">exemple de séance</a>, avec des captures.</p>
+<p>La page de l'aide sur <a href="{LATEST}/aide/comment-ca-marche.html#couleurs">les couleurs</a> est aussi plus claire&#8239;: une case verte veut dire que le <em>début</em> du mot se prononce comme les lettres tapées (<q>mai</q> → <b>même</b>), pas que le mot est juste.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

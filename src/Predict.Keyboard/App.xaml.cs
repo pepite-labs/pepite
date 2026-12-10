@@ -25,7 +25,7 @@ namespace Predict.Keyboard;
 ///        Pepite.exe --quit   (asks the running instance to exit normally; for scripted tests)
 ///        Pepite.exe --render-bar &lt;out.png&gt; [--dpi 96|144|192] [--pictos &lt;pack&gt;] [--no-pictures]
 ///                           [--size S|M|L|XL] [--no-keys] [--font segoe-ui|opendyslexic|lexend|andika]
-///                           [--spacing normal|wider|widest] [--listen-button] [--listening N] word1 word2 …
+///                           [--spacing normal|wider|widest] [--listen-button] [--listening N] [--pager n/N] word1 word2 …
 ///                           (draws the bar into a PNG and exits; installs no hook, injects nothing)
 ///        Pepite.exe --speech-bench &lt;outDir&gt; [--profile normal|2core] [--audio device|null] [--voices &lt;dir&gt;]
 ///                           [--sentences &lt;file&gt;] [--volume 0..100] [--voice siwis|pierre] [--switch]
@@ -373,6 +373,10 @@ public partial class App : Application
         // the tray tooltip says when the configured voice is loading (owner, 2026-11-14: no popup)
         var tray = trayRef = _tray;
         profileSvc.ProfilesChanged += () => tray.RefreshText();
+        // 0.12.0 (D37): the tooltip says « mode entraînement » while it is on (a settings change or a profile switch)
+        tray.Training = () => settings.Current.Training;
+        tray.RefreshText();
+        settings.Changed += (old, now) => { if (old.Training != now.Training) tray.RefreshText(); };
         // the daily backup of the profiles, once the start is over (a few small files: on the UI thread, idle priority)
         Dispatcher.BeginInvoke(() => profiles.BackupIfDue(), DispatcherPriority.ApplicationIdle);
         // recomputed from the configured voice at every event: a switch to an already loaded voice clears it too
@@ -515,7 +519,8 @@ public partial class App : Application
     }
 
     private static BarLook LookOf(AppSettings s, FontCatalog fonts) =>
-        new(BarMetrics.For(s.Size), s.Pictures, s.Keys == KeyMode.F1F8, fonts.Resolve(s.Font), s.Spacing, s.Click, s.KeysListenFirst, s.ListenButton);
+        new(BarMetrics.For(s.Size), s.Pictures, s.Keys == KeyMode.F1F8, fonts.Resolve(s.Font), s.Spacing, s.Click, s.KeysListenFirst, s.ListenButton,
+            s.Plural);
 
     private static PointI? FreeOf(AppSettings s) => s.FreeX is int x && s.FreeY is int y ? new PointI(x, y) : null;
 
@@ -614,17 +619,27 @@ public partial class App : Application
             // --listening N the ring of tile N (1 = the F1 tile) whose word was heard and waits for its second press
             bool band = args.Contains("--listen-button");
             int? listening = int.TryParse(Option(args, "--listening"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var ln) && ln >= 1 ? ln - 1 : null;
-            var look = new BarLook(BarMetrics.For(size), store != null, !args.Contains("--no-keys"), rf, spacing, ListenButton: band);
+            // 0.12.0 (D38): --plural twice|stack|plus|off — how plural nouns' pictures are drawn (review sheets)
+            var plural = OptionEnum(args, "--plural", AppSettings.PluralNames, PluralPictures.Twice);
+            var look = new BarLook(BarMetrics.For(size), store != null, !args.Contains("--no-keys"), rf, spacing, ListenButton: band, Plural: plural);
+            // 0.12.0 (I6, D39): --pager n/N draws the arrows ◀ ▶ of the same-sound pages on page n of N (review sheets)
+            (int, int)? pager = null;
+            if (Option(args, "--pager") is { } pgArg && pgArg.Split('/') is [var pn, var pc]
+                && int.TryParse(pn, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pni)
+                && int.TryParse(pc, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pci) && pci >= 2 && pni >= 1 && pni <= pci)
+                pager = (pni - 1, pci);
             var t = Environment.TickCount64;
-            var (w, h, dip, fallbacks) = SuggestionWindow.RenderBar(words, store, look, dpi, outPng, mark, listening);
+            var (w, h, dip, fallbacks) = SuggestionWindow.RenderBar(words, store, look, dpi, outPng, mark, listening, pager);
             var with = store is null ? 0 : words.Count(x => store.Has(x));
             var test = Strings.GlyphTest + Strings.GlyphTest.ToUpperInvariant() + "'-’";
             var sb = new StringBuilder();
             sb.AppendLine(FormattableString.Invariant(
                 $"render-bar: {words.Count} words ({with} with a picture), {w}x{h} px at {dpi} dpi ({dip.Width:0.#}x{dip.Height:0.#} DIP), {Environment.TickCount64 - t} ms -> {outPng}"));
             sb.AppendLine($"look: size {size} font {AppSettings.FontNames[font]} -> {AppSettings.FontNames[rf.Font]} ({rf.Family.Source}, weight {rf.Weight}, file {Path.GetFileName(rf.FontFile ?? "?")}) " +
-                          $"spacing {AppSettings.SpacingNames[spacing]} keys {(look.ShowKeys ? "on" : "off")} marker {mark}" +
-                          (band || listening != null ? $" listen-button {(band ? "on" : "off")} listening {(listening is int li ? li + 1 : 0)}" : ""));
+                          $"spacing {AppSettings.SpacingNames[spacing]} keys {(look.ShowKeys ? "on" : "off")} marker {mark} plural {AppSettings.PluralNames[plural]}" +
+                          (store is null ? "" : $" ({string.Join(" ", words.Where(x => store.IsPlural(x)))} marked plural)") +
+                          (band || listening != null ? $" listen-button {(band ? "on" : "off")} listening {(listening is int li ? li + 1 : 0)}" : "") +
+                          (pager is (int pi, int pcount) ? $" pager {pi + 1}/{pcount}" : ""));
             sb.AppendLine($"missing glyphs: {FontCatalog.MissingGlyphs(rf.Glyphs, test)}");
             if (rf.Glyphs is { } g)
                 sb.AppendLine(FormattableString.Invariant($"metrics: line height {g.Height:0.###} em ({g.Height * BarMetrics.For(size).WordPt:0.#} DIP at {BarMetrics.For(size).WordPt} pt), baseline {g.Baseline:0.###} em, family line spacing {rf.Family.LineSpacing:0.###}"));

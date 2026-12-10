@@ -140,6 +140,14 @@ public static class PhoneticKey
         return sb.ToString();
     }
 
+    /// <summary>0.12.0: does a key (of <see cref="Fold"/> or <see cref="FromLexiquePhon"/>) hold a vowel — oral a e i o u or
+    /// nasal A E O U? A key without one (« j », « l », « C ») is no word's whole sound.</summary>
+    public static bool HasVowel(string key)
+    {
+        foreach (var c in key) if ("aeiouAEOU".IndexOf(c) >= 0) return true;
+        return false;
+    }
+
     /// <summary>Lower-cased, accent-stripped form (for edit-distance matching).</summary>
     public static string StripLower(string word) => StripDiacritics((word ?? "").ToLowerInvariant());
 

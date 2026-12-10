@@ -88,12 +88,15 @@ internal sealed class ReadQueue : IDisposable
     {
         if (_disposed) return;
         long now = Environment.TickCount64;
-        long id = Interlocked.Increment(ref _nextId);
-        Interlocked.Exchange(ref _latestId, id);
+        long id;
         int replaceGen = -1;
         long stuckFor = 0;
         lock (_lock)
         {
+            // the id under the lock (review, fix-first-word): ids and the pending slot change together, so the latest id is
+            // always the pending request's, whatever thread asks
+            id = Interlocked.Increment(ref _nextId);
+            Interlocked.Exchange(ref _latestId, id);
             _pending = new ReadRequest(id, version, fg, now + Math.Max(0, delayMs), reason, now, clipboard, trigger);
             if (_busySince != 0 && now - _busySince > Math.Max(_stuckMs, StuckMsOverride))
             {

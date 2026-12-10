@@ -27,6 +27,27 @@ public class KeyboardPolicyTests
         Assert.False(KeyboardPolicy.ShouldApply(1, 1, a, a, 151));
         Assert.True(KeyboardPolicy.ShouldApply(1, 1, a, a, 150));
     }
+
+    [Fact]
+    public void SeedOnly_Reasons()
+    {
+        // fix-first-word: Esc, Reprendre and the start only re-seed the tracker (no bar, no D23 begin, no selection decision)
+        Assert.True(KeyboardPolicy.SeedOnly("esc"));
+        Assert.True(KeyboardPolicy.SeedOnly(KeyboardPolicy.ReasonResume));
+        Assert.True(KeyboardPolicy.SeedOnly(KeyboardPolicy.ReasonStart));
+        foreach (var r in new[] { "click", "focus", "nav", "bksp", "ctrl", "own", "" })
+            Assert.False(KeyboardPolicy.SeedOnly(r));
+    }
+
+    [Fact]
+    public void ClickReadVersion_Uses_The_Current_Version_When_Nothing_Was_Typed_During_The_Click()
+    {
+        // button-down at v1, the foreground jump during the click bumps to v2: nothing typed → v2 (the read is not stale)
+        Assert.Equal(2, KeyboardPolicy.ClickReadVersion(1, clickKeySeq: 10, keySeq: 10, currentVersion: 2));
+        Assert.Equal(1, KeyboardPolicy.ClickReadVersion(1, 10, 10, 1));
+        // a key typed during the click: the button-down version (the read stays stale, as before)
+        Assert.Equal(1, KeyboardPolicy.ClickReadVersion(1, clickKeySeq: 10, keySeq: 11, currentVersion: 3));
+    }
 }
 
 public class WordTrackerTests

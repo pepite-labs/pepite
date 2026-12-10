@@ -10,11 +10,12 @@ Sub-commands (run with ``python -I``; raw downloads stay under --raw, in <work>)
 
     fetch-index  [--seed <json>]                          raw/index/arasaac_all_fr_<YYYYMMDD>.json
     map          --lexique <tsv> --db <prediction.sqlite> [--overrides picto_overrides.tsv]
-                                                          work/mapping.tsv + work/needed_ids.txt
+                 [--grammar out/grammar.sqlite] [--plural-overrides picto_plural_overrides.tsv]
+                                                          work/mapping.tsv + work/needed_ids.txt + work/plural.tsv
     report       --db <prediction.sqlite> [--subs <txt>] [--wiki <txt>]   work/coverage.json (gate)
     fetch-images [--limit N] [--delay 0.3]                raw/png300/{id}.png (polite, resumable)
-    pack         --out <pictos.sqlite> [--px 128] [--colors 128]          + ARASAAC-LICENCE.txt
-    sheet        --forms top300|homographs --db <prediction.sqlite>       work/sheet_*.png
+    pack         --out <pictos.sqlite> [--px 128] [--colors 128]          + ARASAAC-LICENCE.txt + plural_report.tsv
+    sheet        --forms top300|homographs|plurals --db <prediction.sqlite>   work/sheet_*.png
 
 Pillow is needed only by ``pack`` and ``sheet`` (build-time dependency).
 """
@@ -42,6 +43,8 @@ USER_AGENT = "PredictKeyboard-DataBuild/0.2 (offline pack build)"
 LICENCE_URL = "https://creativecommons.org/licenses/by-nc-sa/4.0/"
 CHANGES = "redimensionnés de 300 à {px} px, palette de {colors} couleurs"
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
+PLURAL_CHANGES = (" ; pour un nom au pluriel, l'application peut montrer l'image deux fois côte à côte, deux fois "
+                  "superposée (l'une estompée) ou avec un petit rond blanc portant un « + »")
 
 # Coverage floors accepted by the owner in D4b (design/product-decisions.md, 2026-11-08: subtitles 53.4 %,
 # wiki 38.9 %, lexicon 52.7 % after the auxiliary/article/abstract-symbol exclusions; they supersede plan 02's
@@ -237,13 +240,175 @@ def build_mapping(forms, readings, idx, overrides=None, missing=(), excluded=Non
     return out
 
 
+# ---------------------------------------------------------------- plural pictures (0.12.0 I5, D38)
+# A plural noun shows the picture of its singular: the app draws it twice / stacked / with a « + » (setting
+# words.pluralPictures). The pack only says WHICH forms are plural nouns pictured through their singular
+# (table plural_picto); how they are drawn is the app's business. Source of the number: grammar.sqlite (MorphBits
+# tags « :N:m:p »), the picture choice: the mapping above.
+
+PLURAL_NEVER = "never"
+
+
+def load_plural_overrides(path):
+    """form → reason for the forms never marked plural. Lines: form<TAB>never[<TAB>comment]; '#' comments."""
+    out = {}
+    if not path or not os.path.exists(path):
+        return out
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            p = line.split("\t")
+            if len(p) < 2 or p[1].strip() != PLURAL_NEVER:
+                raise SystemExit(f"bad plural override line (form<TAB>never[<TAB>why]): {line!r}")
+            out[norm(p[0])] = p[2].strip() if len(p) > 2 else ""
+    return out
+
+
+def parse_tag(tag):
+    """grammar.sqlite tag → (pos set, number) — « :N:A:m:i#G#L » → ({'N','A'}, 'i'), « :N:m:p;ε » → ({'N'}, 'p');
+    number None when absent.
+    Proper names are 'M1', 'M2', 'MP'; verbs start with 'V'."""
+    head = (tag or "").split("#", 1)[0]
+    parts = [p.split(";", 1)[0] for p in head.split(":") if p]   # « p;ε »: a spelling-variant marker after « ; »
+    pos = {p for p in parts if p not in ("m", "f", "e", "s", "p", "i")}
+    num = next((p for p in parts if p in ("s", "p", "i")), None)
+    return pos, num
+
+
+def load_noun_morph(grammar_db):
+    """From grammar.sqlite: (analyses, lemma_singulars).
+    analyses: form → [(lemma, pos set, number)] for every analysis of every form (exact case);
+    lemma_singulars: lemma → {lower-case singular / invariable NOUN forms of that lemma}.
+    A form written with « œ » (French.lex: « sœurs ») is also keyed under its « oe » spelling (« soeurs »), the spelling of
+    the prediction lexicon and of the mapping (Lexique 3.83) — never the reverse."""
+    con = sqlite3.connect(f"file:{grammar_db}?mode=ro", uri=True)
+    try:
+        tags = {tid: parse_tag(t) for tid, t in con.execute("SELECT id, tag FROM tag")}
+        lemmas = dict(con.execute("SELECT id, lemma FROM lemma"))
+        analyses = defaultdict(list)
+        singulars = defaultdict(set)
+        for form, lid, tid in con.execute("SELECT form, lemma_id, tag_id FROM morph"):
+            pos, num = tags.get(tid, (set(), None))
+            lemma = lemmas.get(lid, "")
+            for f in {form, oe(form)}:
+                analyses[f].append((lemma, pos, num))
+                if "N" in pos and num in ("s", "i") and f[:1].islower():
+                    singulars[lemma].add(norm(f))
+    finally:
+        con.close()
+    return analyses, singulars
+
+
+def oe(form):
+    """« sœurs » → « soeurs » (the spelling of the prediction lexicon); a form without « œ » unchanged."""
+    return form.replace("œ", "oe").replace("Œ", "Oe")
+
+
+# A noun form is a « verb homograph » when its verb readings are frequent next to its noun reading (« portes »:
+# tu portes; « marches »: tu marches): the picture would say « several things » for a word the pupil often writes as a verb.
+# Owner 2026-12-10: not marked from about 20 % of the noun reading (Lexique 3.83 per-class frequencies, max of films/books);
+# verb readings only (VER / AUX): an adjective reading does not count (« cochons », « amies », « marins » stay marked).
+VERB_HOMOGRAPH_RATIO = 0.2
+
+
+def verb_homograph(readings):
+    """True when the VER / AUX readings of a form weigh ≥ VERB_HOMOGRAPH_RATIO of its NOM readings (ADJ not counted)."""
+    noun = sum(r.freq for r in readings if r.cgram.startswith("NOM"))
+    other = sum(r.freq for r in readings if r.cgram.split(":")[0] in ("VER", "AUX"))
+    return other > 0 and other >= VERB_HOMOGRAPH_RATIO * noun
+
+
+def pick_singular(form, sing, mapping):
+    """The singular shown in the report: the base noun when it is one of the lemma's singulars (« chevaux » → cheval,
+    « travaux » → travail, « sapins » → sapin, « cheveux » → cheveu), else a pictured singular, else the first one."""
+    guesses = [form[:-3] + "al", form[:-3] + "ail"] if form.endswith("aux") else []
+    if form[-1:] in ("s", "x"):
+        guesses.append(form[:-1])
+    for g in guesses:
+        if g in sing:
+            return g
+    return next((x for x in sing if x in mapping), sing[0])
+
+
+def own_keyword(form, picto_id, idx):
+    """True when the pictogram has ``form`` itself as a keyword (not only as the plural of a keyword): ARASAAC drew that
+    plural on purpose (« lunettes », « ciseaux », « enfants » = a group of children)."""
+    return any(c.id == picto_id and not c.from_plural for c in idx.get(form, ()))
+
+
+PluralRow = namedtuple("PluralRow", "form picto_id plural reason lemma singular")
+
+
+def plural_verdict(form, choice, analyses, singulars, mapping, idx, never=None, lowercase_forms=None, readings=None):
+    """Is ``form`` (a pictured form) a plural noun shown through its singular's picture? → PluralRow, or None when the
+    form has no noun analysis at all (not a candidate). Rules (D38): (1) every NOUN analysis is plural (not s, not i:
+    souris, bras, nez, prix stay single); (2) the picture was chosen for the noun reading (Lexique cgram NOM); (3) its
+    lemma has a singular noun form (gens, environs have none); (4) the picture is not one whose keyword is the plural
+    form itself (lunettes, ciseaux, enfants, fleurs: ARASAAC drew the plural) and is the singular's picture when the
+    singular has one; (5) not a name (the word exists in lower case in the prediction lexicon); (6) not « never » in
+    picto_plural_overrides.tsv; (7) not a verb homograph (``readings``: Lexique, see VERB_HOMOGRAPH_RATIO)."""
+    never = never or {}
+    rows = analyses.get(form, [])
+    nouns = [(lem, num) for lem, pos, num in rows if "N" in pos]
+    if not nouns:
+        return None
+    lemma = nouns[0][0]
+
+    def row(ok, reason, singular=""):
+        return PluralRow(form, choice.picto_id, ok, reason, lemma, singular)
+
+    if any(num != "p" for _, num in nouns):
+        return row(False, "not-plural-only")
+    if form in never:
+        return row(False, "override-never")
+    if lowercase_forms is not None and form not in lowercase_forms:
+        return row(False, "name")
+    if not (choice.cgram or "").startswith("NOM") and choice.rule != "override":
+        return row(False, "picture-not-noun")
+    if readings is not None and verb_homograph(readings.get(form, ())):
+        return row(False, "verb-homograph")
+    sing = sorted({s for lem, _ in nouns for s in singulars.get(lem, ()) if s != form})
+    if not sing:
+        return row(False, "no-singular")
+    base = pick_singular(form, sing, mapping)
+    if own_keyword(form, choice.picto_id, idx):
+        return row(False, "own-plural-picture", base)
+    sing_ids = {mapping[s].picto_id for s in sing if s in mapping}
+    if sing_ids and choice.picto_id not in sing_ids:
+        return row(False, "differs-from-singular", base)
+    if not sing_ids and choice.rule == "override":
+        return row(False, "override-no-singular-picture", base)
+    return row(True, "plural", base)
+
+
+def plural_rows(mapping, analyses, singulars, idx, never=None, lowercase_forms=None, readings=None):
+    """[PluralRow] for every pictured form with a noun analysis (flagged or not, for the report)."""
+    out = []
+    for form in sorted(mapping):
+        r = plural_verdict(form, mapping[form], analyses, singulars, mapping, idx, never, lowercase_forms, readings)
+        if r is not None:
+            out.append(r)
+    return out
+
+
+def lowercase_db_forms(db):
+    """The forms of prediction.sqlite that exist written in lower case (a name exists only with a capital)."""
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        return {norm(o) for (o,) in con.execute("SELECT ortho FROM words") if o and o == o.lower()}
+    finally:
+        con.close()
+
+
 # ---------------------------------------------------------------- helpers: paths, db, index
 
 def paths(raw):
     return {"raw": raw, "index_dir": os.path.join(raw, "index"), "png": os.path.join(raw, "png300"),
             "manifest": os.path.join(raw, "manifest.tsv"), "missing": os.path.join(raw, "missing.tsv"),
             "work": os.path.join(raw, "work"), "mapping": os.path.join(raw, "work", "mapping.tsv"),
-            "needed": os.path.join(raw, "work", "needed_ids.txt")}
+            "needed": os.path.join(raw, "work", "needed_ids.txt"), "plural": os.path.join(raw, "work", "plural.tsv")}
 
 
 def latest_index(raw):
@@ -359,6 +524,40 @@ def cmd_map(a):
     rules = Counter(c.rule for c in mapping.values())
     print(f"map: {len(mapping)}/{len(forms)} forms, {len(ids)} pictograms, rules {dict(rules)}, "
           f"{len(overrides)} overrides, excluded {dict(Counter(excluded.values()))}")
+    write_plural(a, p, mapping, idx, dict(ranked), readings)
+
+
+def write_plural(a, p, mapping, idx, freq, readings=None):
+    """work/plural.tsv: every pictured form with a noun analysis, its verdict and reason (most frequent first) — read by
+    ``pack`` (table plural_picto) and ``sheet --forms plurals``. Without grammar.sqlite: no file, the pack has no table and
+    the app marks no plural."""
+    if os.path.exists(p["plural"]):
+        os.remove(p["plural"])
+    if not a.grammar or not os.path.exists(a.grammar):
+        print(f"plural: skipped (no grammar.sqlite at {a.grammar!r}): the pack will mark no plural")
+        return
+    analyses, singulars = load_noun_morph(a.grammar)
+    never = load_plural_overrides(a.plural_overrides)
+    rows = plural_rows(mapping, analyses, singulars, idx, never, lowercase_db_forms(a.db), readings)
+    rows.sort(key=lambda r: (-freq.get(r.form, 0.0), r.form))
+    with open(p["plural"], "w", encoding="utf-8", newline="\n") as f:
+        f.write("form\tpicto_id\tplural\treason\tlemma\tsingular\tfreq\n")
+        f.writelines(f"{r.form}\t{r.picto_id}\t{int(r.plural)}\t{r.reason}\t{r.lemma}\t{r.singular}\t{freq.get(r.form, 0.0):g}\n"
+                     for r in rows)
+    flagged = [r for r in rows if r.plural]
+    print(f"plural: {len(flagged)} forms marked plural of {len(rows)} pictured nouns, "
+          f"not marked {dict(Counter(r.reason for r in rows if not r.plural))}; top: "
+          + " ".join(r.form for r in flagged[:20]))
+
+
+def read_plural(raw):
+    """[(form, plural, row)] from work/plural.tsv ([] when absent)."""
+    path = paths(raw)["plural"]
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        f.readline()
+        return [line.rstrip("\n").split("\t") for line in f if line.strip()]
 
 
 def token_coverage(path, covered, limit=None, skip=frozenset()):
@@ -636,7 +835,16 @@ def cmd_pack(a):
             print(f"pack: {n}/{len(ids)} ({time.time() - t:.0f} s)")
     con.executemany("INSERT INTO word_picto VALUES (?,?)",
                     sorted((f, c.picto_id) for f, c in mapping.items() if c.picto_id not in missing))
+    # 0.12.0 I5 (D38): optional table, the app reads it when present (schema stays 1: an older app ignores it)
+    plural_src = read_plural(a.raw)
+    plural = sorted(r[0] for r in plural_src
+                    if r[2] == "1" and r[0] in mapping and mapping[r[0]].picto_id not in missing)
+    if plural_src:
+        con.execute("CREATE TABLE plural_picto(form TEXT PRIMARY KEY) WITHOUT ROWID")
+        con.executemany("INSERT INTO plural_picto VALUES (?)", ((f,) for f in plural))
     changes = CHANGES.format(px=a.px, colors=a.colors) if a.colors > 0 else f"redimensionnés de 300 à {a.px} px"
+    if plural_src:   # 0.12.0 (D38): how the app may draw a plural noun's picture (a modification shown to the user)
+        changes += PLURAL_CHANGES
     idx_date = re.search(r"(\d{8})", index_name).group(1)
     meta = {"source": "ARASAAC https://arasaac.org (" + IMAGE_URL + ")", "licence": "CC BY-NC-SA 4.0",
             "licence_url": LICENCE_URL, "attribution_fr": attribution_fr(), "author": "Sergio Palao",
@@ -645,6 +853,8 @@ def cmd_pack(a):
             "changes": changes, "schema": "1"}
     if absent:
         meta["partial"] = f"{len(ids)} of {wanted} pictures fetched; words of the others left out"
+    if plural_src:
+        meta["plural_forms"] = str(len(plural))
     con.executemany("INSERT INTO meta VALUES (?,?)", sorted(meta.items()))
     con.commit()
     con.execute("VACUUM")
@@ -665,6 +875,11 @@ Modifications : {changes}. Index du catalogue du {meta['index_date']}, pack gén
 Ce fichier (pictos.sqlite) est une œuvre dérivée distribuée sous la même licence CC BY-NC-SA 4.0.
 Il est distinct du logiciel « Pépite », dont le code n'est pas concerné par cette licence.
 """)
+    if plural_src:
+        rep = os.path.join(os.path.dirname(out), "plural_report.tsv")
+        with open(paths(a.raw)["plural"], encoding="utf-8") as src, open(rep, "w", encoding="utf-8", newline="\n") as dst:
+            dst.write(src.read())
+        print(f"pack: {len(plural)} plural forms (table plural_picto) -> report {rep}")
     size = os.path.getsize(out)
     scores.sort()
     mean = sum(s for s, _ in scores) / len(scores) if scores else 0
@@ -698,6 +913,8 @@ def cmd_sheet(a):
     excluded = read_excluded(a.raw)
     if a.forms == "homographs":
         forms = list(HOMOGRAPHS)
+    elif a.forms == "plurals":   # the forms marked plural, most frequent first (owner review, D38)
+        forms = [r[0] for r in read_plural(a.raw) if r[2] == "1"][:200]
     else:
         n = int(a.forms[3:]) if a.forms.startswith("top") else 300
         forms = [f for f, _ in db_forms(a.db)[:n]]
@@ -743,6 +960,9 @@ def main(argv=None):
     s = sub.add_parser("fetch-index"); s.add_argument("--seed")
     s = sub.add_parser("map"); s.add_argument("--lexique", required=True); s.add_argument("--db", required=True)
     s.add_argument("--overrides", default=os.path.join(HERE, "picto_overrides.tsv")); s.add_argument("--index")
+    s.add_argument("--grammar", default=os.path.join(HERE, "out", "grammar.sqlite"),
+                   help="grammar.sqlite (number of the nouns) for the plural marking; absent = no marking")
+    s.add_argument("--plural-overrides", default=os.path.join(HERE, "picto_plural_overrides.tsv"))
     s = sub.add_parser("report"); s.add_argument("--db", required=True)
     corpus = os.environ.get("PREDICT_CORPUS_DIR")
     s.add_argument("--subs", default=os.path.join(corpus, "heldout_subs_40k.txt") if corpus else None)

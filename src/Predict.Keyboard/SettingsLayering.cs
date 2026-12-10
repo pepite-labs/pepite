@@ -241,7 +241,18 @@ internal static class SettingsLayering
         Json.MergeInto(merged, examOverlay);
         Json.MergeInto(merged, machineLocked);
         var locked = new HashSet<string>(Json.LeafPaths(machineLocked), StringComparer.Ordinal);
-        return (AppSettings.FromJson(merged), locked);
+        return (TrainingRule(AppSettings.FromJson(merged), locked), locked);
+    }
+
+    /// <summary>0.12.0 (D37): « Mode entraînement » shows the round marker on every finished word, whatever « Indicateur
+    /// d'orthographe » says — except when the machine file locks the indicator off: the administrator wants no marker, so
+    /// training is off too (Réglages shows its box disabled, « Réglé par l'administrateur »). The profile keeps its value.
+    /// Owner 2026-12-10 (decision A): a machine lock of « Lire chaque mot » to false wins over training too — the marker
+    /// shows, the word is not read (<see cref="AppSettings.SpeakWordsLockedOff"/>).</summary>
+    public static AppSettings TrainingRule(AppSettings s, ISet<string> locked)
+    {
+        if (s.Training && !s.SpellingIndicator && Json.IsLocked(locked, "words.spellingIndicator")) s = s with { Training = false };
+        return s with { SpeakWordsLockedOff = !s.Speech.SpeakWords && Json.IsLocked(locked, "speech.speakWords") };
     }
 
     public static (AppSettings Effective, ISet<string> LockedPaths) Merge(JsonObject? machineDefaults, JsonObject? user,

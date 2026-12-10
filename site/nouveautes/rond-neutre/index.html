@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.12.0 : le rond d'orthographe ✓ ≈ ? a une seule couleur, gris clair. C'est le signe qui compte ; les couleurs des cases disent comment Pépite a trouvé le mot.">
+<title>Pépite — le rond ✓ ≈ ? a une seule couleur</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.12.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les images « avant » sont les dessins de la
+     barre de l'aide 0.11 (Pepite.exe --render-bar, sans pictogramme) ; les images « maintenant » sont celles de l'aide.
+     Licence : CC BY-SA 4.0. -->
+<!-- 0.12.0 : écrit le 10 décembre 2026 pour une publication le 11 décembre 2026. Ne pas déployer le site avant la
+     publication de la 0.12.0 (l'id « v0-12-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.12.0 n'est pas publiée) ; si la publication glisse, changer la date de la ligne
+     « Page publiée le … ». -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#change">Ce qui change</a></li>
+      <li><a href="#pourquoi">Pourquoi</a></li>
+      <li><a href="#eleve">Avec l'élève</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Le rond ✓ ≈ ? a maintenant une seule couleur</h1>
+<p class="chapeau" id="v0-12-0">Nouveau dans Pépite 0.12.0&#8239;: le petit rond à gauche des mots n'est plus vert, bleu ou rouge. Il est gris clair pour tout le monde. C'est le signe dedans qui compte&#8239;: ✓, ≈ ou&#8239;?.</p>
+<p class="petit">Page publiée le <time datetime="2026-12-11">11 décembre 2026</time>. Pépite 0.12 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="change">Ce qui change</h2>
+<p>Pendant que l'élève écrit, ou quand il a fini un mot, le rond dit si ses lettres forment un mot que Pépite connaît&#8239;:</p>
+<ul>
+  <li><b>✓</b>&#8239;: ses lettres forment un mot qui existe&#8239;;</li>
+  <li><b>≈</b>&#8239;: le mot s'écrit peut-être autrement (un clic sur le rond, ou <kbd>F9</kbd>, montre les mots qui se prononcent pareil)&#8239;;</li>
+  <li><b>?</b>&#8239;: Pépite ne connaît pas ce mot.</li>
+</ul>
+<p>Jusqu'à la version 0.11, le ✓ était vert, le ≈ bleu et le ? rouge. Maintenant, les trois ont le même anneau gris clair, bien lisible sur le fond sombre de la barre. Les signes, les bulles d'aide et ce que lit le Narrateur ne changent pas.</p>
+<figure class="polices">
+  <img src="img/avant-connu.png" width="230" height="100" alt="Avant : le rond ✓ sur un disque vert, à gauche du mot maison.">
+  <img src="img/avant-son.png" width="230" height="100" alt="Avant : le rond ≈ sur un disque bleu, à gauche du mot maison.">
+  <img src="img/avant-inconnu.png" width="148" height="100" alt="Avant : le rond ? sur un disque rouge, à gauche du mot le.">
+  <figcaption>Avant, dans la version 0.11&#8239;: ✓ vert, ≈ bleu, ? rouge.</figcaption>
+</figure>
+<figure class="polices">
+  <img src="{LATEST}/aide/img/barre-marques-connu.png" width="230" height="100" alt="Maintenant : le rond ✓ dans un anneau gris clair, à gauche du mot maison.">
+  <img src="{LATEST}/aide/img/barre-marques-son.png" width="230" height="100" alt="Maintenant : le rond ≈ dans le même anneau gris clair, à gauche du mot maison.">
+  <img src="{LATEST}/aide/img/barre-marques-inconnu.png" width="148" height="100" alt="Maintenant : le rond ? dans le même anneau gris clair, à gauche du mot le.">
+  <figcaption>Maintenant&#8239;: le même anneau gris clair pour les trois.</figcaption>
+</figure>
+<p>Le rond <b>ne</b> (il manque peut-être «&#8239;ne&#8239;» dans une négation) garde son fond ambre&#8239;: il signale autre chose, une phrase à corriger. Voir <a href="{LATEST}/aide/orthographe.html#ne">le rond «&#8239;ne&#8239;»</a> dans l'aide.</p>
+<p>Les cases des mots, elles, gardent leurs couleurs&#8239;: <span class="mot bleu">bleu</span>, le mot commence par les lettres tapées&#8239;; <span class="mot vert">vert</span>, le début du mot se prononce comme ces lettres&#8239;; <span class="mot orange">orange</span>, des lettres inversées ou oubliées.</p>
+
+<h2 id="pourquoi">Pourquoi</h2>
+<p>Les cases de la barre utilisent déjà le bleu, le vert et l'orange pour dire <em>comment</em> Pépite a trouvé chaque mot. Un rond vert à côté de cases vertes mélangeait deux messages, et un élève pouvait lire le vert comme «&#8239;c'est juste&#8239;».</p>
+<p>Or ni le rond ni les cases ne disent si le mot est le bon. Le ✓ dit seulement que les lettres forment un mot qui existe&#8239;: <q>vert</q> écrit à la place de <q>verre</q> a aussi un ✓. Avec une seule couleur, l'élève regarde le signe, puis écoute le mot et relit sa phrase.</p>
+
+<h2 id="eleve">Avec l'élève</h2>
+<p>Expliquez-lui que le rond parle de <em>ses</em> lettres, et que la couleur des cases dit comment Pépite a trouvé le mot, pas si c'est le bon. L'aide le dit avec ses mots&#8239;: <a href="{LATEST}/aide/comment-ca-marche.html#couleurs">les couleurs</a> et <a href="{LATEST}/aide/orthographe.html">le rond d'orthographe</a>. Pour un élève en rééducation, l'aide des adultes donne aussi des <a href="{LATEST}/aide/enseignants.html#reeducation">conseils de réglages</a>.</p>
+<p>Il n'y a rien à régler&#8239;: le rond est le même pour tous les profils. L'indicateur d'orthographe se coche ou se décoche comme avant, dans <b>Réglages</b> › onglet <b>Mots</b> › <b>Indicateur d'orthographe</b> (voir <a href="{LATEST}/aide/reglages.html#onglet-mots">l'onglet Mots</a>).</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

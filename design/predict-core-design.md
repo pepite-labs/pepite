@@ -690,6 +690,64 @@ planned 0.12 candidate sources), placed after the ranking and `CapNames`, before
   at most 4); Predict.Eval / Cli `--same-sound off|inbar|afterfirst`, `--same-sound-from`, `--same-sound-first-from`,
   `--same-sound-floor`, `--same-sound-max`. Measured in evaluation.md § Same-sound words.
 
+## 5m. Below « Proposer des mots après N lettres » (0.12.0, teacher feedback, plan teacher-feedback-0.12 I2)
+
+A specialised teacher: prediction short-circuits the pupil's phoneme → grapheme work, and « mai » → « même » green reads
+as « the same sound » when it is only the same *beginning* of a sound. Owner decisions 1–2 (2026-12-10): below N typed
+letters (a per-profile setting, I3) the bar holds **only the words that sound exactly like the letters**; with no letter
+(after a space) nothing; from N letters `Predict` as before. The engine side is `PredictSameSoundOnly(typed, context, k,
+sentenceStart)`, a query of its own (the keyboard picks it; `Predict` is untouched):
+
+```
+ typed (1 letter or more; nothing for an empty word)
+   capital inside a sentence (a name is asked for)  →  no lexicon group
+   else group = SameSoundGroup(…, below: true)       the § 5l group, plus:
+       · a one-symbol key is looked up (« o » → eau, au, aux, haut, oh; « a » → a, à, as, ah)
+       · a one-symbol Lexique key the sound index does not hold (its letters fold to another key: « haut » /o/,
+         « et » /e/) comes from a small side index (_lex1, read only here)
+       · a key with no vowel is no word's whole sound: « j », « l » offer nothing (not « je », « le »)
+       · a one-letter form is a word from SameSoundOnlyLetterFloor = 1 000 / M (à, a, y), never a letter's name
+         (« o » 57 / M, « b » /be/: typed « b » is not looked up as /be/)
+   + « Mes mots » / lesson words that sound like the letters (decision 2; names too, with the personal pass's share and
+     capital bonus): a word the lexicon knows by its own Lexique key under the group's rules (« une ta » is not « tasse »
+     /tas/, « bu » not « bus »); another by its fold = the key or the letters' fold, not ending in s / ce / sse /
+     consonant + se unless the letters end in s / ce; never for a key with no vowel (« l » is not « le »)
+   + the typed word when it is spelled right (the ✓ rule; a lexicon or personal form, never a pack-only name, never a
+     form ending in an apostrophe: « l' », like « j' », gives nothing)
+   scored as the sound pass (LM in context + elision + agreement term), one tile per lemma, by score, the typed word kept
+   within ExactBar, then k (fewer words are the first ones of more)
+   blue (Prefix) when the word begins with the letters (mai, mais), green (Phonetic) otherwise (mets); Net() safety net
+```
+
+No prefix, tolerant, edit, split, name or compound pass. Near sounds merge as in § 5l for letters that are no word
+(« é » → et, est, ai, eux, hé…; « u » → ou, où, eu): the fold is all there is. Predict.Eval `--min-letters N` (held-out
+and cases; `minLetters` / `never` in a case), `--min-letters-probe` (every below-N word has the letters' key or is the
+typed word), Predict.Cli `--probe --min-letters N`; curated `cases-min-letters.json`. Measured in evaluation.md
+§ Proposer après N lettres.
+
+## 5n. The next pages of the same-sound words (0.12.0, teacher feedback I6, D39)
+
+The bar holds at most `SameSoundLimit` group words (§ 5l) and the keyboard may trim its end to fit the screen, so a pupil
+with a 2–4-word bar seldom sees « sain » or « ceint » after « sin ». The keyboard's arrows ◀ ▶ (keyboard-design § 6) page
+through the rest; the engine part is one query of its own, **`SameSoundMore(typed, context, visible, sentenceStart, max =
+12)`** — `Predict`, `PredictSameSoundOnly` and `PredictNext` never change (dumps of the curated and held-out sets, with and
+without `--min-letters 4`, byte-identical to HEAD):
+
+```
+ typed ≥ SameSoundFrom letters, SameSoundMode not Off, no capital inside a sentence   (else nothing)
+   RankedGroup(typed, context, sentenceStart, below: false)     the core PredictSameSoundOnly shares (below: true):
+       SameSoundGroup + same-sound « Mes mots » / lesson words + the ✓ typed word, scored by the LM in context,
+       one per lemma, by score (no cap, no pinning: the callers do that)
+   − the visible words (any case), − a word whose lemmas a visible word covers (« seins » after « sein »), − the typed word
+   → Net() (exclusion list, teacher words, D35) → max
+```
+
+`SameSoundOnlyCore` = `RankedGroup(below: true)` + the typed word pinned within `ExactBar` + k, byte for byte the I2
+code (the factoring was checked on the dumps). Below N the keyboard does not call `SameSoundMore`: it asks
+`PredictSameSoundOnly` for 12 more words (fewer words are the first ones of more) and pages the words after those shown.
+Measured in evaluation.md § Flèches des mots de même son (Predict.Eval `--same-sound-pages`; the exclusion probe asks
+`SameSoundMore` for every prefix from 3 letters).
+
 ## 6. Design choices and rejected alternatives
 
 | Choice | Alternative rejected | Reason |

@@ -186,10 +186,34 @@ sur un PC Windows 11 ARM).
     }
 
   Réglages possibles (mêmes noms que %APPDATA%\Pepite-Prediction) :
-    words.count (1 à 8), words.size (S, M, L, XL), words.pictures,
+    words.count (1 à 8),
+    words.minLetters (« Proposer des mots après N lettres » : 1 à 4,
+      par défaut 1 = rien après une espace, tous les mots dès la
+      première lettre ; en dessous de N lettres, seulement les mots
+      qui se prononcent comme les lettres tapées ; un mot avec un
+      trait d'union compte en entier ; 0 = des mots dès l'espace, mot
+      suivant compris, comme avant la version 0.12 — valeur possible
+      seulement dans un fichier, la fenêtre Réglages ne la propose
+      pas), words.size (S, M, L, XL), words.pictures,
     words.keys (F1-F8, off), words.font (segoe-ui, opendyslexic,
     lexend, andika), words.spacing (normal, wider, widest),
     words.spellingIndicator, words.namePictures,
+    words.pluralPictures (« Pluriel en image » : twice = deux images
+      côte à côte, par défaut ; stack = deux images empilées ; plus =
+      une image avec un petit rond blanc avec un « + » ; off = une
+      seule image, comme avant la version 0.12),
+    words.training (« Mode entraînement » : true = aucun mot pendant
+      que l'élève écrit, à la fin du mot le rond ✓, ≈ ou ? et le mot
+      lu ; par défaut false ; verrouiller words.spellingIndicator à
+      false le rend impossible ; verrouiller speech.speakWords à false
+      garde le rond mais le mot n'est plus lu),
+    words.sameSoundPages (« Flèches ◀ ▶ : autres mots de même son » :
+      true par défaut = quand la barre ne peut pas montrer tous les
+      mots qui se prononcent pareil, ▶ (F9) montre les suivants et ◀
+      (Maj+F9) revient en arrière ; sur la dernière page ▶ devient ⟲
+      et revient à la première ; false = pas de flèches, F9 fait
+      comme avant (le rond ≈ / ?, sinon le programme), Maj+F9 reste
+      au programme),
     words.clickMode (clic sur un mot : insert = insérer tout de suite,
       listenFirst = 1er clic écouter / 2e clic insérer, listenDouble =
       clic écouter / double-clic ou clic droit insérer ; par défaut

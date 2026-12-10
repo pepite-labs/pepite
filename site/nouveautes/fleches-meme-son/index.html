@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.12.0 : les flèches ◀ ▶. Quand la barre n'a pas la place pour tous les mots qui se disent pareil (saint, sein, sain, ceint), F9 montre les autres.">
+<title>Pépite — les flèches ◀ ▶ des mots qui se disent pareil</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.12.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. La barre de la page 1 est le dessin de l'aide
+     (Pepite.exe --render-bar --pager 1/2, sans pictogramme).
+     img/fleches-page-2.png : vraie capture (machine d'essai, version de test 0.12.0, Bloc-notes, 3 mots, images,
+     « le sin » puis F9), 11 décembre 2026.
+     Licence : CC BY-SA 4.0, sauf les pictogrammes ARASAAC visibles dans une capture (Sergio Palao, ARASAAC,
+     Gouvernement d'Aragon, CC BY-NC-SA 4.0). -->
+<!-- 0.12.0 : écrit le 10 décembre 2026 pour une publication le 11 décembre 2026. Ne pas déployer le site avant la
+     publication de la 0.12.0 (l'id « v0-12-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.12.0 n'est pas publiée) ; si la publication glisse, changer la date de la ligne
+     « Page publiée le … ». -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#change">Ce qui change</a></li>
+      <li><a href="#listes">Les listes ≈ et «&#8239;ne&#8239;»</a></li>
+      <li><a href="#clavier">F9 et le Narrateur</a></li>
+      <li><a href="#regler">Le réglage</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Les flèches ◀ ▶ des mots qui se disent pareil</h1>
+<p class="chapeau" id="v0-12-0">Nouveau dans Pépite 0.12.0&#8239;: quand la barre n'a pas la place pour tous les mots qui se prononcent pareil, deux flèches à droite des mots montrent les autres.</p>
+<p class="petit">Page publiée le <time datetime="2026-12-11">11 décembre 2026</time>. Pépite 0.12 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="change">Ce qui change</h2>
+<p>Depuis la version 0.11.2, l'élève qui tape <q>sin</q> voit, juste après le premier mot, les mots qui se disent pareil&#8239;: <b>saint</b>, <b>sein</b>, <b>sain</b>… Mais la barre n'a pas toujours la place pour tous, surtout avec peu de mots proposés.</p>
+<p>Maintenant, une flèche <b>▶</b> apparaît alors à droite des mots. Un clic dessus, ou la touche <kbd>F9</kbd>, montre les autres mots qui se disent pareil. La flèche <b>◀</b>, ou <kbd>Maj</kbd>+<kbd>F9</kbd>, revient en arrière&#8239;; elle est grisée sur la première page. Sous la flèche, <q>1/2</q> dit sur quelle page l'élève se trouve. Sur la dernière page, la flèche ▶ devient <b>⟲</b>&#8239;: elle ramène aux premiers mots. Ainsi, un élève qui n'utilise que <kbd>F9</kbd> ne reste jamais bloqué.</p>
+<figure class="capture"><img src="{LATEST}/aide/img/barre-fleches.png" width="265" height="87" alt="Une barre avec les mots sinon et saint, puis deux flèches à droite : la flèche ◀ grisée, avec Maj+F9 au-dessus, et la flèche ▶, avec F9 au-dessus et 1/2 en dessous."><figcaption>La première page&#8239;: ◀ grisée, ▶ sur la touche <kbd>F9</kbd>, page 1 sur 2.</figcaption></figure>
+<figure class="capture"><img src="img/fleches-page-2.png" width="441" height="164" alt="Après F9, la deuxième page : d'autres mots qui se disent comme sin, puis la flèche ◀ active et la flèche ⟲ avec 2/2 en dessous."><figcaption>Après <kbd>F9</kbd>&#8239;: la dernière page, et ⟲ pour revenir au début.</figcaption></figure>
+<ul>
+  <li>Les pages suivantes montrent seulement des mots qui se prononcent exactement comme les lettres tapées, jamais d'autres mots. En général, trois pages au plus.</li>
+  <li>Le premier mot de la barre et la première page restent les mêmes qu'avant la 0.12.</li>
+  <li>Quand l'élève tape une lettre, efface, choisit un mot ou change de fenêtre, la barre repart de la première page.</li>
+</ul>
+
+<h2 id="listes">Les listes ≈ et «&#8239;ne&#8239;»</h2>
+<p>La liste des mots qui se prononcent pareil, ouverte par le rond <b>≈</b>, a aussi ses flèches quand elle est plus longue que la barre&#8239;; de même pour la liste du rond <b>ne</b>. Un mot choisi sur n'importe quelle page remplace le mot écrit, comme avant. Les flèches marchent aussi en <a href="../mode-entrainement/index.html">mode entraînement</a>.</p>
+
+<h2 id="clavier">F9 et le Narrateur</h2>
+<ul>
+  <li>Tant que les flèches sont là, <kbd>F9</kbd> et <kbd>Maj</kbd>+<kbd>F9</kbd> vont à Pépite, et non au programme où l'élève écrit&#8239;: dans Word, par exemple, <kbd>F9</kbd> ne met pas à jour un champ à ce moment-là. Sans flèches, ces touches font comme avant.</li>
+  <li>Avec le Narrateur, une flèche se choisit comme un mot de la barre, et le changement de page est annoncé&#8239;: <q>Page 2 sur 3</q>, suivi des mots de la page.</li>
+</ul>
+
+<h2 id="regler">Le réglage</h2>
+<p>Dans <b>Réglages</b> › onglet <b>Barre et voix</b> › partie <b>Mots</b>&#8239;: <b>Flèches ◀ ▶&#8239;: autres mots de même son</b>, cochée au départ. Décochée, il n'y a pas de flèches et <kbd>F9</kbd> fait comme avant (le rond ≈ ou ?, sinon le programme où l'élève écrit). Le réglage se fait pour chaque élève, ou pour «&#8239;Classe&#8239;», et un établissement peut l'imposer (<samp>words.sameSoundPages</samp>, voir <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>).</p>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/comment-ca-marche.html#fleche">les flèches</a>, <a href="{LATEST}/aide/orthographe.html#peut-etre">le rond ≈</a> et <a href="{LATEST}/aide/reglages.html#fleche-meme-son">le réglage</a>.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

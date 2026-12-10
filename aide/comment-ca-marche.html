@@ -51,15 +51,18 @@
 <p>Quand ton mot est bien écrit, il est toujours dans la barre. Choisir ton propre mot ajoute l'espace (et la majuscule en début de phrase).</p>
 
 <h2 id="couleurs">Les couleurs</h2>
-<p>La couleur de la case dit <b>pourquoi</b> Pépite propose ce mot.</p>
-<figure><img src="img/capture-couleurs.png" alt="Trois barres de mots. Bleu : tu écris le chat mai, Pépite propose la suite du mot, comme maison, et mai lui-même. Vert : tu écris orizon, Pépite propose horizon, le même son. Orange : tu écris chein, Pépite propose chemin et chien, des lettres inversées ou oubliées." width="900" height="225"></figure>
+<p>La couleur dit comment Pépite a trouvé le mot. Elle ne dit pas si c'est le bon mot.</p>
+<figure><img src="img/capture-couleurs.png" alt="Trois barres de mots. Bleu : tu écris le chat mai, Pépite propose des mots qui commencent par mai, comme maison, et mai lui-même ; mets, en vert, se prononce comme mai, et les flèches à droite montrent d'autres mots de même son. Vert : tu écris orizon, Pépite propose horizon, dont le début se prononce pareil. Orange : tu écris chein, Pépite propose chemin et chien, des lettres inversées ou oubliées." width="1211" height="315"></figure>
 <ul>
-  <li><span class="mot bleu">bleu</span> : la suite des lettres que tu as tapées ;</li>
-  <li><span class="mot vert">vert</span> : un mot qui a le même son, ou un son voisin (<q>chardin</q> → <q>jardin</q>) ;</li>
-  <li><span class="mot orange">orange</span> : un mot avec des lettres inversées ou oubliées.</li>
+  <li><span class="mot bleu">bleu</span> : le mot commence par tes lettres ;</li>
+  <li><span class="mot vert">vert</span> : le début du mot se prononce comme tes lettres (tu écris <q>mai</q>, Pépite propose <q>même</q>), ou presque (<q>chardin</q> → <q>jardin</q>) ;</li>
+  <li><span class="mot orange">orange</span> : lettres inversées ou oubliées.</li>
 </ul>
-<p>Alors tu peux écrire comme tu entends : Pépite retrouve souvent le bon mot.</p>
+<p>Alors tu peux écrire comme tu entends : Pépite retrouve souvent le bon mot. Mais c'est toi qui choisis : écoute le mot et regarde ses lettres.</p>
+<p>Le petit rond ✓ ≈ ? parle de <em>tes</em> lettres : ✓ elles forment un mot qui existe (ce n'est pas forcément le mot que tu veux), ≈ ton mot s'écrit peut-être autrement, ? mot inconnu. Voir <a href="orthographe.html">le rond d'orthographe</a>.</p>
 <p id="meme-son">Tu écris <q>sin</q> ? Juste après le premier mot, Pépite propose les mots qui se disent pareil : <q>saint</q>, <q>sein</q>, <q>sain</q>. Tu écris un vrai mot, comme <q>ver</q> ? Pépite garde aussi de la place, quand il peut, pour les mots qui se disent comme lui : souvent, ils y sont déjà. Ils sonnent pareil : regarde les images et les lettres pour choisir le bon.</p>
+<p id="fleche"><b>Les flèches ◀ ▶.</b> La barre n'a pas la place pour tous les mots qui se disent pareil ? Une flèche <b>▶</b> apparaît à droite des mots. Clique dessus, ou appuie sur <kbd>F9</kbd> : tu vois les autres mots. La flèche <b>◀</b>, ou <kbd>Maj</kbd>+<kbd>F9</kbd>, revient aux mots d'avant. Sous la flèche, <q>1/2</q> dit sur quelle page tu es : la première de deux. Sur la dernière page, la flèche devient <b>⟲</b> : elle te ramène aux premiers mots. Tu tapes une lettre ? La barre repart de la première page.</p>
+<figure><img src="img/barre-fleches.png" alt="Une barre avec les mots sinon et saint, puis deux flèches à droite : la flèche ◀ grisée, avec Maj+F9 au-dessus, et la flèche ▶, avec F9 au-dessus et 1/2 en dessous." width="265" height="87"></figure>
 <p>Tu as collé deux mots ? Tu écris <q>je tème</q> : une case verte propose <q>t'aime</q>, avec l'apostrophe. Pareil pour <q>jai</q> → <q>j'ai</q> ou <q>lécole</q> → <q>l'école</q>. Pépite regarde les mots d'avant : après <q>le</q>, c'est plutôt <q>thème</q>.</p>
 <p>Et même plusieurs mots : <q>jtaime</q> → <q>je t'aime</q>, <q>ilya</q> → <q>il y a</q>, <q>cé</q> → <q>c'est</q>. Pépite écrit les espaces et les apostrophes pour toi.</p>
 
@@ -78,8 +81,9 @@
 
 <h2 id="images">Les images</h2>
 <p>Au-dessus d'un mot, une image t'aide à le reconnaître.</p>
-<figure><img src="img/capture-barre-images.png" alt="La barre avec images : tu écris la mai. Au-dessus de maison, main, mairie, mer, mère et mai, une image ; au-dessus de mais et même, une case vide." width="800" height="138"><figcaption>Pictogrammes : Sergio Palao, ARASAAC, Gouvernement d'Aragon, CC BY-NC-SA 4.0</figcaption></figure>
+<figure><img src="img/capture-barre-images.png" alt="La barre avec images : tu écris la mai. Au-dessus de maison, main, mairie, mai et mets, une image ; au-dessus de mais, maintenant et maie, une case vide." width="932" height="164"><figcaption>Pictogrammes : Sergio Palao, ARASAAC, Gouvernement d'Aragon, CC BY-NC-SA 4.0</figcaption></figure>
 <p>Certaines cases restent vides : c'est voulu. Pour des petits mots comme « les », « est » ou « de », une image serait fausse. Une case vide gêne moins qu'une image qui trompe.</p>
+<p id="pluriel">Un mot au pluriel, comme <q>sapins</q> ? Tu vois <b>deux sapins</b> côte à côte : il y en a plusieurs. Ton adulte peut choisir une autre façon dans les <a href="reglages.html#pluriel-en-image">réglages</a> : deux images <b>empilées</b>, ou une image avec <b>un petit rond blanc avec un « + »</b> dans le coin. Un mot qui ne change pas, comme <q>une souris, des souris</q>, garde une seule image : il ne dit pas s'il y en a une ou plusieurs. Et quand le dessin est fait pour le pluriel, comme <q>lunettes</q>, <q>ciseaux</q> ou <q>enfants</q>, il reste tel quel.</p>
 
 <h2 id="noms">Les prénoms et les pays</h2>
 <p>Pépite connaît beaucoup de prénoms, de pays et de villes. Tape une majuscule au milieu d'une phrase : il propose d'abord des noms.</p>

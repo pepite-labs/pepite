@@ -25,7 +25,7 @@ UI Automation `TextPattern` first where the application supports it, with the Wi
   │   layer → session start (logon time) → settings of the active profile → DB → speech → pictures → fonts → bar → hooks
   │   → profiles service + PIN gate → tray → Piper voice load → session watcher + idle poll (9B) → start-up feedback
   │   → « Qui es-tu ? » (plan 09);
-  │   --log, --render-bar, --speech-bench, --autostart, --no-welcome)
+  │   --log, --render-bar, --speech-bench, --autostart [--after-update], --no-welcome)
   ├── SingleInstance     Local\Pepite-Prediction.{Instance (mutex), Activate, Quit (events)}, explicit DACL + low label
   ├── StartupPolicy      pure: welcome window / ready notification / nothing; second start; HelpLinks (aide\ or LISEZ-MOI)
   ├── WelcomeWindow      « Pépite est prêt ! » / « Pépite est déjà démarré », taskbar picture (vector)
@@ -137,7 +137,17 @@ UI Automation `TextPattern` first where the application supports it, with the Wi
   │                      apart): the same word always sounds the same. A card's `phoneme_fix` (PiperPhonemeFix,
   │                      pure; pierre `iʲ → i`) rewrites espeak's phonemes of every utterance of that voice; a
   │                      rule never adds or removes an espeak word, so the word map and the highlight are
-  │                      unchanged. PiperPhonemizer, PiperWordMap, PlaybackClock pure;
+  │                      unchanged. Before espeak, `TextCleanup.ForEspeak` (one-for-one cleanup, then
+  │                      EspeakRespell, pure, 0.13.0) respells a few whole words that espeak-ng 1.52.0.1's
+  │                      `fr_rules` misreads, with a same-length spelling it reads right: « laid(s) » → « lait(s) »
+  │                      (final d read: the silent-d rules of `.group d`, lines 242-263, lack `ai) d (_`);
+  │                      « assied, sied, rassied, messied » → « …iét » (/e/, liaison /t/, never /z/), « assieds,
+  │                      rassieds » → « …iezs » (/e/, liaison /z/) (English through `ed (_ _^_en`, line 603);
+  │                      « coud, moud » → « cout, mout » (« coud-il » keeps its /t/; English through
+  │                      `oud (X _^_en`, 1052-1053);
+  │                      « muid(s) » → « muit(s) » (/d/ read). Whole words only (' ’ ʼ and hyphen are
+  │                      boundaries), case kept, same length: offsets, word map and highlight unchanged; the SAPI
+  │                      path does not use it. PiperPhonemizer, PiperWordMap, PlaybackClock pure;
   │                      EspeakNative (P/Invoke, global state: hence one engine), PiperModel (ORT), WasapiSink (NAudio)
   │                      + EchoGuard (`echo-guard` thread: PasswordProbe before a word/sentence is spoken)
   ├── PasswordGuards     ProbeWorker (blocking call on its own MTA thread, ≤ 2 abandoned replacements),
@@ -1071,7 +1081,8 @@ The first version's `words.listenFirst` (one box for keys and clicks) was never 
   line and « (F9) » while the arrows are shown. Pages: `BarPages` (pure: `Build(page1, visible, rest, pageSize, max 3)`,
   `Next` / `Prev`, `CanNext` / `CanPrev`, `Label`, `NextName`, `Announcement`, `Rebind`); page 1 is the bar's own list
   object (a « ne » group or a correction bound to it matches again on the way back). Sources: from N letters
-  `PredictionEngine.SameSoundMore(typed, context, visible words, sentenceStart, 12)` shown as the bar shows words; below N
+  `PredictionEngine.SameSoundMore(typed, context, visible words, sentenceStart, 12)` shown as the bar shows words (0.13.0,
+  D43: with « Mots de même son en premier » on, the rest of the same-sound block, from the first letter); below N
   the same-sound list asked with 12 more words (its first words are the bar asked without them) after the visible tiles;
   the ≈ list asks `Check(word, 12)` for the candidates past the marker's 6 and ranks them after them (page 1 unchanged);
   the « ne » list the same, its group tile on page 1 only. Never: a next-word bar, after « head- » or a typed hyphen, in
@@ -1159,17 +1170,36 @@ Up to 0.6.1 the user layer was `%APPDATA%\PredictKeyboard\settings.json`; 0.7.0 
   `words.spellingIndicator` (plan 10B, on by default),
   `words.clickMode` (`listenDouble` by default), `words.keysListenFirst` (true), `words.listenShiftKeys`,
   `words.listenButton` (off; owner 2026-11-25, §5e),
-  `words.soundPairs.{chj, fv, kg, td, pb}` (« Sons que l'élève confond », D33: chj true, the four others false; one leaf
-  per pair, so « Classe » `fv: true` is inherited, a pupil's own `fv: false` wins and the machine file locks one pair alone;
-  §6h),
+  `words.soundPairs.{chj, fv, kg, td, pb, ee, uou, gj}` (« Sons que l'élève confond », D33: chj true, the four others false;
+  0.12.x, D40: the vowel pairs `ee` « é / è (é, è, ê, ai) » true and `uou` « u / ou » false, after p / b; 0.13.0, D44: the
+  letter confusion `gj` « g / j (lettre) » false (owner 2026-12-17: ticked per pupil), after u / ou; a file without them takes these defaults, nothing rewritten; one leaf per pair, so « Classe » `fv: true` is inherited, a pupil's own
+  `fv: false` wins and the machine file locks one pair alone; §6h),
   `words.sameSoundPages` (« Flèches ◀ ▶ : autres mots de même son », 0.12.0, D39: on by default, absent = on, per profile,
   inherited from « Classe », lockable; Réglages « Mots » right after « Proposer des mots après N lettres », not greyed in
   training mode; off → no arrows, F9 / Maj+F9 to the application; §6),
-  `words.minLetters` (« Proposer des mots après N lettres », 0.12.0, D36: **1 by default**, upgraders included — absent =
-  1, no schema bump; the window offers 1–4; **0 = « dès l'espace »**, the bar before 0.12.0 with the next word, is valid
+  `words.sameSoundFirst` (« Mots de même son en premier (homophones) », 0.13.0, D43: on by default for every profile —
+  the same value in both built-in revisions, so no new revision; absent = on, per profile, inherited from « Classe »,
+  lockable; Réglages « Mots » right before the arrows' box, help `reglages.html#meme-son-d-abord`; `Configure` sets
+  `PredictionEngine.SameSoundMode` = `First` when on, `AfterFirst` (the 0.11.2 placement) when off, and logs
+  `same-sound first: on|off` when it changes; predict-core-design § 5q). With `words.sameSoundPages` off the block words
+  past page 1 and the rare ones (under the page-1 floor) are reached only by typing more letters; with `words.count` 1 the
+  block never applies (the engine needs a bar of 2 words or more, `ExactBar ≥ 2`),
+  `words.minLetters` (« Proposer des mots après N lettres », 0.12.0, D36: 1 by default for everyone in 0.12.x; **0.13.0,
+  D36 amended (owner 2026-12-17): 3 for the profiles made from 0.13.0 on, 1 for those made before** — absent = the
+  default of the profile's built-in layer, no schema bump: `profile.json` carries `"defaultsRevision": 2` when made by
+  0.13.0 or later (a file without it = made before = 1, never rewritten for it); `AppSettings.Builtin(revision)` is the
+  lowest layer of `SettingsLayering.Merge`, so machine defaults, « Classe », the profile's own value and the machine locks
+  win over it; a pupil sits on its own revision, not on that of « Classe »; « Dupliquer » copies the revision, an import
+  takes the `.pepite` file's (absent = 1, the author's behaviour), « Remplacer la classe de ce poste » the file's
+  « Classe » one; a first start or a new pupil / « Classe » gets 2, settings of 0.6.1 migrated at a start get 1; a
+  « Classe » choice of `minLetters` is always written (`NewUserLayer(isClass)` removes a « Classe » leaf only when it equals
+  the baseline under every revision), so it reaches old and new pupils; the in-memory session is revision 1 when older
+  data exists (`ProfileMigration.HadOlderData`); the two built-in layers are frozen (a new default = a new revision,
+  pinned by a test); mixed versions: a 0.12 install on the same profiles ignores the key and may show or save 1, and its
+  « Dupliquer » makes a legacy copy; the window offers 1–4; **0 = « dès l'espace »**, the bar before 0.12.0 with the next word, is valid
   only in a settings / machine file (school deployments): Réglages shows a stored 0 as « 0 » with the note « 0 : dès
   l'espace, comme avant la version 0.12 (réglé dans le fichier de réglages) » and drops it from the list once another
-  value is chosen; > 4 clamped to 4, < 0 to 0, a non-number → 1. Per profile, inherited from « Classe », lockable as one
+  value is chosen; > 4 clamped to 4, < 0 to 0, a non-number → the profile's default (1 or 3). Per profile, inherited from « Classe », lockable as one
   leaf. Runtime: `KeyboardPolicy.Below(N, current word, hyphen head)` counts the letters of the tracker's current word —
   the part after an apostrophe, so « l'é » = 1 — and, for a hyphenated word, the head's letters too (owner 2026-12-10: the
   word counts whole, « peut-ê » = 5, « peut- » = 4 → with N = 4 the compounds as before). N or more → the bar as before;
@@ -1351,7 +1381,30 @@ Up to 0.6.1 the user layer was `%APPDATA%\PredictKeyboard\settings.json`; 0.7.0 
   Keyboard: Tab order = layout, Enter/Esc = OK; AutomationIds `WelcomeWindow` / `AlreadyRunningWindow`,
   `WelcomeHeading`, `TaskbarPicture` (with a screen-reader name), `More`, `OpenSettings`, `Ok`.
 - **`--autostart`** is the contract with the installer (D13, plan 12): its Run-key value (name `Pepite-Prediction`,
-  HKCU for a per-user install, HKLM for all users) starts `"<app>\Pepite.exe" --autostart`.
+  HKCU for a per-user install, HKLM for all users) starts `"<app>\Pepite.exe" --autostart`
+  (`AutostartPolicy.RunCommand`, byte-identical to the `.iss` line; a unit test compares them).
+- **« Démarrer Pépite avec Windows »** (0.13.0, D41; `AutostartPolicy` pure, `AutostartRegistry` live, 64-bit view):
+  a box in Réglages › Démarrage (AutomationId `StartWithWindows`, note `LockStartWithWindows`, help `aide:demarrage`),
+  for the Windows account, not the profile. **Shown state** (`AutostartPolicy.View`): per-user = the HKCU Run value
+  exists and the HKCU `Explorer\StartupApproved\Run` value is absent or enabled (first byte with bit 0 set =
+  disabled; empty or shorter than 12 bytes = enabled); all-users = `!state.autostartOff`, greyed « Non prévu par
+  l'installation (voir l'administrateur) » without an HKLM Run value and « Désactivé pour cet ordinateur par
+  l'administrateur » when HKLM `StartupApproved` says disabled; portable = greyed « Copie sans installation »; a machine
+  lock = greyed « Réglé par l'administrateur ». **Enregistrer** applies it only when the box changed
+  (`AutostartPolicy.Apply`): per-user on = write the HKCU Run value and delete our HKCU `StartupApproved` value, off =
+  delete both; all-users = `state.autostartOff` (written at once); never an HKLM write, never `StartupApproved` bytes
+  written; a failure = « Le démarrage avec Windows n'a pas pu être modifié… » + `autostart: turned … failed (<type>)`.
+  **At start**, after the `start:` line and before the single-instance check: the machine file is loaded,
+  `AutostartPolicy.Reconcile` applies `locked.start.withWindows` to a per-user install (true = Run value restored, a
+  « disabled » HKCU `StartupApproved` deleted; false = both deleted; log `autostart: machine lock on|off: …`), then
+  `AutostartPolicy.GateExit` ends an `--autostart` start at once (no window, no mutex) when the lock is false, or for an
+  all-users install whose account set `state.autostartOff` (read straight from `settings.json` by
+  `SettingsStore.PeekAutostartOff`, read-only) without a lock true; `--after-update` (the silent upgrade's restart)
+  and manual starts are never stopped.
+  **Installer side** (`pepite.iss`): an upgrade keeping the previous choices neither writes back a Run value the box
+  removed (`AutostartTurnedOff`) nor deletes one it added to an install made without « demarrage »
+  (`AutostartTurnedOn`); the tasks page of an upgrade ticks « demarrage » as the Run value was before Setup; uninstall
+  deletes this hive's Run and `StartupApproved` values (`DeleteOwnStartupValues`).
 - **`--import <file.pepite>`** (plan 12, Q3; the `.pepite` association runs `"<app>\Pepite.exe" --import "%1"`): an
   option with a value (`CommandLine.ValueOptions`), so the path is never taken as the prediction database. **First
   start**: the request is queued and handled once start-up ends (no welcome window then). **Second start**: the copy
@@ -1677,7 +1730,12 @@ has the state, never the word.
 - **Rules (Q8)**: on a **finished** word (a separator typed after it) the final state, kept until the next letter, a
   Backspace, a jump or an insertion (an inserted word is finished too); while **typing**, ✓ only when the letters already
   form a known word (« mai », « mais »), nothing otherwise. **Never marked** (no wrong red; decided for 10B and measured on
-  `spelling-cases.json`): one letter; all capitals (« SNCB »); a word glued to a digit (« 3e », « 10h »); the caret inside
+  `spelling-cases.json`): one letter — except the one-letter words « a », « à », « y », « ô », ✓ when known (owner
+  2026-12-11, D12 amendment; `SpellingIndicator.IsOneLetterWord`: the reference also holds the letters' names « b »,
+  « x » and the bare elision forms, which stay unmarked, never ≈ nor ?, as does a list label such as « c) », while
+  « a) » or a variable « y » get ✓ because they are words; a lone capital is judged at a sentence start only, as
+  lowercase, so the initial of « A. Dupont » gets ✓ as the word « a »; an initial inside a sentence is unmarked); all
+  capitals (« SNCB »); a word glued to a digit (« 3e », « 10h »); the caret inside
   a word; next to a hyphen (« peut-être », « Jean-Pierre », « a-t-il »: parts of compounds — a hyphenated misspelling is not
   marked); before an apostrophe (« l' », « aujourd' », « presqu' ») and after one unless the word before is an elision
   (« l'école » is checked, the « hui » of « aujourd'hui » is not); next to `@ / \ _` or right after a dot
@@ -1769,7 +1827,9 @@ has the state, never the word.
   to `RankCorrections`, which orders the exact sound-alikes by the context first, then the confusions among themselves —
   a confusion never goes ahead of an exact one. `Tolerant` = 0 is the 0.10.2 list.
 - **« Sons que l'élève confond » (Phase 2, D33)**: the pairs are a setting of the profile, `words.soundPairs.*` (§6c; ch/j
-  on, f/v, k/g, t/d, p/b off). `KeyboardController.Configure` sets `PredictionEngine.Tolerance` from
+  on, f/v, k/g, t/d, p/b off; 0.12.x, D40: é / è on, u / ou off — boxes `SoundPairEE`, `SoundPairUOu` after p / b, each
+  with its lock note; the hint's example « lé → lait »; 0.13.0, D44: « g / j (lettre) » off, box `SoundPairGJ` after u / ou
+  with its lock note, the hint's example « gardin → jardin », predict-core-design § 5r; predict-core-design § 5o). `KeyboardController.Configure` sets `PredictionEngine.Tolerance` from
   `SoundPairSettings.ToEngine()` and logs `sound pairs: chj, fv` (« none ») at start and whenever the pairs change;
   `Configure` runs on every `SettingsService.Changed`, so a profile switch, a « Classe » edit reaching the active pupil
   (`ProfileService.SaveLayer` → `ReloadActive` → `Retarget`) and an import apply it (`SoundPairSettingsTests`). Réglages →
@@ -2189,7 +2249,8 @@ just faster.
   skipped (two clicks: « Mettre à jour », « Terminer »); the « Modifier les choix » box brings them back in their
   usual order (the ready memo starts « Mise à jour : Pépite X → Y »); the Finished page says « Mise à jour
   terminée ». An unreadable `DisplayVersion` is not compared (upgrade page without the old number). **R6**: a silent
-  install that closed this session's Pépite (its mutex was there) restarts it with `--autostart` through
+  install that closed this session's Pépite (its mutex was there) restarts it with `--autostart --after-update` (D41: the
+  autostart gate never stops it) through
   `ExecAsOriginalUser` after the machine file step (`restart: started|failed <rc>|exception`, never changes the exit
   code); `/NOLANCER` prevents it; as SYSTEM the pupil's `Local\` mutex is in another session, so nothing is restarted
   (the Run key starts the new version at the next logon). **Known limit** (VM row U2, 2026-11-27, also true of every

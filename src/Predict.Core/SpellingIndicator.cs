@@ -45,8 +45,12 @@ public readonly record struct FinishedWord(string Word, char Before, char After,
 /// when the letters already form a known word, nothing otherwise. No mark (never a wrong red) where the letters alone
 /// cannot be judged:
 /// <list type="bullet">
-/// <item>one letter (« a », « à », « y »), a word after a digit (« 3e », « 10h »), a word cut by the caret;</item>
-/// <item>all capitals (acronyms: « SNCB », « PC »);</item>
+/// <item>one letter, except the one-letter words « a », « à », « y », « ô » (owner 2026-12-11, D12 amendment: ✓ when the
+/// spelling reference knows them, else no mark — never ≈ nor ?; a letter's name (« b », « x ») or a list label such as
+/// « c) » gets nothing, while « a) » or a variable « y » get ✓: they are words); a word after a digit (« 3e », « 10h »), a
+/// word cut by the caret;</item>
+/// <item>all capitals (acronyms: « SNCB », « PC »), and a lone capital inside a sentence (an initial « J. », « A »); at a
+/// sentence start a lone capital reads as lowercase, so the initial of « A. Dupont » is the word « a » and gets ✓;</item>
 /// <item>next to a hyphen (« peut-être », « Jean-Pierre », « a-t-il »: a part of a compound) and before an apostrophe
 /// (« l' », « aujourd' », « presqu' »); after an apostrophe only when the word before is an elision (« l'école » is
 /// checked, the « hui » of « aujourd'hui » is not);</item>
@@ -70,6 +74,8 @@ public static class SpellingIndicator
         return c.Status switch
         {
             SpellingStatus.Known => SpellingMark.Known,
+            // owner 2026-12-11: a one-letter word is ✓ or nothing (« a » typed for « à » is a grammar matter, not spelling)
+            _ when w.Word.Length == 1 => SpellingMark.None,
             // plan 10C (owner 2026-11-14): at a sentence start the capital says nothing, so an unknown capitalised word is
             // judged by its letters — « Maizon » ≈ maison; inside a sentence it may be a name the lists do not hold
             SpellingStatus.SoundsLike when c.WeakName => w.SentenceStart ? SpellingMark.SoundsLike : SpellingMark.Known,
@@ -92,7 +98,10 @@ public static class SpellingIndicator
     {
         capital = false;
         var s = w.Word;
-        if (string.IsNullOrEmpty(s) || s.Length < 2 || w.AfterDigit || w.Split) return false;
+        if (string.IsNullOrEmpty(s) || w.AfterDigit || w.Split) return false;
+        // owner 2026-12-11 (D12 amendment): the one-letter words only; a lone capital is judged at a sentence start only
+        // (plan 10C: « A » / « À » there read as « a » / « à »), inside a sentence it is an initial (« J. », « A »)
+        if (s.Length == 1 && (!IsOneLetterWord(s[0]) || char.IsUpper(s[0]) && !w.SentenceStart)) return false;
         int letters = 0, upper = 0;
         foreach (var ch in s)
         {
@@ -100,7 +109,7 @@ public static class SpellingIndicator
             letters++;
             if (char.IsUpper(ch)) upper++;
         }
-        if (upper == letters) return false;                                // acronym
+        if (upper == letters && letters > 1) return false;                 // acronym (a lone capital: see above)
         if (w.Before is '-' || w.After is '-') return false;               // a part of a compound
         if (Elision.IsApostrophe(w.After)) return false;                    // « l' », « aujourd' », « presqu' »
         if (Elision.IsApostrophe(w.Before) && !Elision.IsBare(w.Previous)) return false;   // « aujourd'hui »: not « l'école »
@@ -108,6 +117,11 @@ public static class SpellingIndicator
         capital = char.IsUpper(s[0]);
         return true;
     }
+
+    /// <summary>Owner 2026-12-11: the French words of one letter — « a » (avoir), « à », « y », « ô ». The spelling reference
+    /// also holds every letter's name (« b », « x » nouns) and the bare elision forms (« l », « j », « d »), so knowing the
+    /// letters is not enough: those stay unmarked. Still ✓ only when <c>KnowsForMark</c> / <c>Check</c> know the word.</summary>
+    public static bool IsOneLetterWord(char c) => char.ToLowerInvariant(c) is 'a' or 'à' or 'y' or 'ô';
 
     /// <summary>The letters a word is made of — the one definition used by the keyboard's word tracker and context reader
     /// too: ASCII letters, Latin-1 accented letters (not the division sign ÷, U+00F7), œ.</summary>

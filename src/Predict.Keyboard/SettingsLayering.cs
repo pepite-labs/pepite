@@ -17,6 +17,29 @@ internal sealed record MachineLayer(JsonObject? Defaults, JsonObject? Locked)
     /// <summary>The key of <c>locked</c> that holds the machine's banned words.</summary>
     public const string MotsExclusKey = "motsExclus";
 
+    /// <summary>0.13.0 (D41, owner Q7): <c>locked.start.withWindows</c> — start Pépite with Windows on this PC (true) or
+    /// never (false), for every account; not a profile setting, so it is taken out of <see cref="Locked"/> like
+    /// <c>motsExclus</c>. <c>defaults.start.withWindows</c> means nothing (autostart is no profile default): it is
+    /// dropped and counted.</summary>
+    public const string StartWithWindowsPath = "start.withWindows";
+
+    /// <summary><c>locked.start.withWindows</c>; null = no lock (absent, or not a boolean: then
+    /// <see cref="StartWithWindowsInvalid"/>).</summary>
+    public bool? StartWithWindows { get; init; }
+
+    /// <summary><c>locked.start.withWindows</c> was there but not <c>true</c> / <c>false</c> (ignored).</summary>
+    public bool StartWithWindowsInvalid { get; init; }
+
+    /// <summary><c>defaults.start.withWindows</c> was there (ignored).</summary>
+    public bool StartWithWindowsDefaultIgnored { get; init; }
+
+    /// <summary>« , start.withWindows locked on|off », « … invalid, ignored », « , defaults.start.withWindows ignored » for
+    /// the load log and <c>--check-config</c>.</summary>
+    internal string StartSummary =>
+        (StartWithWindows is bool on ? $", start.withWindows locked {(on ? "on" : "off")}" : "") +
+        (StartWithWindowsInvalid ? ", locked.start.withWindows ignored (not true or false)" : "") +
+        (StartWithWindowsDefaultIgnored ? ", defaults.start.withWindows ignored" : "");
+
     /// <summary>The machine's « Mots à ne jamais proposer » (the word entry rule, unique ignoring case, at most
     /// <see cref="WordBook.MaxExclus"/>); empty without the key.</summary>
     public IReadOnlyList<string> MotsExclus { get; init; } = Array.Empty<string>();
@@ -112,7 +135,7 @@ internal sealed record MachineLayer(JsonObject? Defaults, JsonObject? Locked)
             foreach (var part in new[] { m.Defaults, m.Locked })
                 if (VoiceId.MigrateJson(part) is { } migrated) log?.Invoke($"machine settings: speech.voice read as {migrated}");
             log?.Invoke($"machine settings: {path} (owner {file!.OwnerSid}), defaults [{string.Join(", ", Json.LeafPaths(m.Defaults))}], " +
-                        $"locked [{string.Join(", ", Json.LeafPaths(m.Locked))}]" + m.MotsExclusSummary);
+                        $"locked [{string.Join(", ", Json.LeafPaths(m.Locked))}]" + m.MotsExclusSummary + m.StartSummary);
             return m;
         }
         catch (Exception ex)
@@ -158,7 +181,25 @@ internal sealed record MachineLayer(JsonObject? Defaults, JsonObject? Locked)
             exclus = ReadMotsExclus(locked[MotsExclusKey], out ignored);
             locked = Json.Without(locked, new[] { MotsExclusKey });
         }
-        return new MachineLayer(o["defaults"] as JsonObject, locked) { MotsExclus = exclus, MotsExclusIgnored = ignored };
+        // D41: start.withWindows is no profile setting — out of both parts (a lock is kept aside, a default only counted)
+        bool? withWindows = null;
+        bool invalid = false, defaultIgnored = false;
+        if (locked != null && Json.Get(locked, StartWithWindowsPath) is (true, var lw))
+        {
+            if (lw is JsonValue lv && lv.TryGetValue<bool>(out var b)) withWindows = b; else invalid = true;
+            locked = Json.Without(locked, new[] { StartWithWindowsPath });
+        }
+        var defaults = o["defaults"] as JsonObject;
+        if (defaults != null && Json.Get(defaults, StartWithWindowsPath) is (true, _))
+        {
+            defaultIgnored = true;
+            defaults = Json.Without(defaults, new[] { StartWithWindowsPath });
+        }
+        return new MachineLayer(defaults, locked)
+        {
+            MotsExclus = exclus, MotsExclusIgnored = ignored,
+            StartWithWindows = withWindows, StartWithWindowsInvalid = invalid, StartWithWindowsDefaultIgnored = defaultIgnored,
+        };
     }
 
     /// <summary>Reads every object and array once, so that a duplicate key anywhere fails in <see cref="Parse"/>.</summary>
@@ -187,7 +228,7 @@ internal sealed record MachineLayer(JsonObject? Defaults, JsonObject? Locked)
         if (Parse(text, out var error) is { } m)
         {
             message = $"valid: defaults [{string.Join(", ", Json.LeafPaths(m.Defaults))}], locked [{string.Join(", ", Json.LeafPaths(m.Locked))}]" +
-                      m.MotsExclusSummary;
+                      m.MotsExclusSummary + m.StartSummary;
             return CheckValid;
         }
         message = "invalid: " + error;
@@ -227,21 +268,26 @@ internal readonly record struct AceInfo(string Sid, int Rights, bool Allow);
 
 /// <summary>Layer order, lowest first (plan 09, D29): built-in defaults &lt; machine defaults &lt; the « Classe » profile
 /// (inherited by every pupil; null when the active profile is « Classe » itself or management was never on) &lt; the
-/// profile's own layer &lt; the exam overlay (9C, null for now) &lt; machine locked.</summary>
+/// profile's own layer &lt; the exam overlay (9C, null for now) &lt; machine locked. 0.13.0 (D36 amended): the built-in
+/// defaults are those of the profile's own <see cref="Profile.DefaultsRevision"/> (<see cref="AppSettings.Builtin"/>: a
+/// profile made before 0.13.0 keeps « Proposer des mots après » 1, a newer one 3); a pupil sits on its own revision, not
+/// on that of « Classe ».</summary>
 internal static class SettingsLayering
 {
     public static (AppSettings Effective, ISet<string> LockedPaths) Merge(JsonObject? machineDefaults, JsonObject? classLayer,
                                                                           JsonObject? user, JsonObject? examOverlay,
-                                                                          JsonObject? machineLocked)
+                                                                          JsonObject? machineLocked,
+                                                                          int defaultsRevision = AppSettings.CurrentDefaults)
     {
-        var merged = new AppSettings().ToJson();
+        var builtin = AppSettings.Builtin(defaultsRevision);
+        var merged = builtin.ToJson();
         Json.MergeInto(merged, machineDefaults);
         Json.MergeInto(merged, classLayer);
         Json.MergeInto(merged, user);
         Json.MergeInto(merged, examOverlay);
         Json.MergeInto(merged, machineLocked);
         var locked = new HashSet<string>(Json.LeafPaths(machineLocked), StringComparer.Ordinal);
-        return (TrainingRule(AppSettings.FromJson(merged), locked), locked);
+        return (TrainingRule(AppSettings.FromJson(merged, builtin), locked), locked);
     }
 
     /// <summary>0.12.0 (D37): « Mode entraînement » shows the round marker on every finished word, whatever « Indicateur
@@ -265,21 +311,33 @@ internal static class SettingsLayering
     public static (AppSettings Effective, ISet<string> LockedPaths) Merge(MachineLayer machine, JsonObject? classLayer, JsonObject? user) =>
         Merge(machine.Defaults, classLayer, user, null, machine.Locked);
 
+    /// <summary>The effective settings of a profile of revision <paramref name="defaultsRevision"/> (0.13.0, D36 amended).</summary>
+    public static (AppSettings Effective, ISet<string> LockedPaths) Merge(MachineLayer machine, JsonObject? classLayer, JsonObject? user,
+                                                                          int defaultsRevision) =>
+        Merge(machine.Defaults, classLayer, user, null, machine.Locked, defaultsRevision);
+
     /// <summary>
     /// The user layer after an edit: the previous user layer, plus the leaves the user actually changed
     /// (<paramref name="edited"/> vs <paramref name="current"/>), never locked ones. A changed leaf that equals the
     /// baseline (built-in + machine defaults + the « Classe » layer of a pupil + locked) is <b>removed</b> instead of
     /// written, and unchanged leaves are left as they were — so a later change of a machine default or of the class
     /// still reaches everyone who did not choose that value themselves (saving or dragging must not freeze the defaults
-    /// of the day into the profile).
+    /// of the day into the profile). 0.13.0 (D36 amended): for « Classe » (<paramref name="isClass"/>) a changed leaf is
+    /// removed only when it equals the baseline under <b>every</b> built-in revision — its pupils sit on their own
+    /// revisions, so a teacher's « Proposer des mots après » 1 or 3 (1 under the legacy defaults, 3 under the current
+    /// ones) is always written and reaches the old and the new pupils alike.
     /// </summary>
     public static JsonObject NewUserLayer(JsonObject? oldUser, AppSettings current, AppSettings edited,
-                                          MachineLayer machine, ISet<string> locked, JsonObject? classLayer = null)
+                                          MachineLayer machine, ISet<string> locked, JsonObject? classLayer = null,
+                                          int defaultsRevision = AppSettings.CurrentDefaults, bool isClass = false)
     {
         var user = Json.Clone(oldUser);
         var cur = current.ToJson();
         var ed = edited.Validated().ToJson();
-        var baseline = Merge(machine.Defaults, classLayer, null, null, machine.Locked).Effective.ToJson();
+        var baseline = Merge(machine.Defaults, classLayer, null, null, machine.Locked, defaultsRevision).Effective.ToJson();
+        var baselines = isClass
+            ? AppSettings.Revisions.Select(r => Merge(machine.Defaults, classLayer, null, null, machine.Locked, r).Effective.ToJson()).ToList()
+            : new List<JsonObject> { baseline };
         var paths = new SortedSet<string>(Json.LeafPaths(cur).Concat(Json.LeafPaths(ed)), StringComparer.Ordinal);
         foreach (var path in paths)
         {
@@ -287,8 +345,8 @@ internal static class SettingsLayering
             var (hasE, e) = Json.Get(ed, path);
             var (hasC, c) = Json.Get(cur, path);
             if (hasE == hasC && Json.Same(e, c)) continue;              // not changed now: keep what the file says
-            var (hasB, b) = Json.Get(baseline, path);
-            if (!hasE || (hasB && Json.Same(e, b))) user = Json.Without(user, new[] { path });
+            bool atBaseline = baselines.All(bl => Json.Get(bl, path) is (true, var b) && Json.Same(e, b));
+            if (!hasE || atBaseline) user = Json.Without(user, new[] { path });
             else Json.Set(user, path, e);
         }
         return user;
@@ -300,10 +358,12 @@ internal static class SettingsLayering
     /// (built-in defaults below both; machine layers are the target PC's). Leaves the target class already gives are
     /// dropped (the pupil keeps inheriting them); unknown keys of the pupil are kept as they are. A value only the target
     /// class sets, which the source effective settings do not have at all, cannot be undone by a layer and stays.
+    /// <paramref name="defaultsRevision"/>: the pupil's own (0.13.0, D36 amended), the same built-in layer on both sides.
     /// </summary>
-    public static JsonObject Rebase(JsonObject? sourceClass, JsonObject? pupil, JsonObject? targetClass)
+    public static JsonObject Rebase(JsonObject? sourceClass, JsonObject? pupil, JsonObject? targetClass,
+                                    int defaultsRevision = AppSettings.CurrentDefaults)
     {
-        var builtin = new AppSettings().ToJson();
+        var builtin = AppSettings.Builtin(defaultsRevision).ToJson();
         var src = Json.MergeInto(Json.MergeInto(Json.Clone(builtin), sourceClass), pupil);
         var tgt = Json.MergeInto(Json.Clone(builtin), targetClass);
         var result = Json.Clone(pupil);

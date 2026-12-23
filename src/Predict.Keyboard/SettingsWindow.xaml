@@ -100,6 +100,17 @@
                  Visibility="Collapsed" AutomationProperties.AutomationId="MinLettersZeroNote" Text="{x:Static local:Strings.MinLettersZeroNote}"/>
       <TextBlock Margin="22,2,0,0" Opacity="0.75" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
                  AutomationProperties.AutomationId="MinLettersHint" Text="{x:Static local:Strings.MinLettersHint}"/>
+      <!-- 0.13.0 (D43): the same-sound block first (homophones) -->
+      <StackPanel Style="{StaticResource Row}" Tag="aide:meme-son-d-abord">
+        <CheckBox x:Name="SameSoundFirstBox" VerticalAlignment="Center" AutomationProperties.AutomationId="SameSoundFirst"
+                  AutomationProperties.HelpText="{x:Static local:Strings.SameSoundFirstHint}"
+                  Content="{x:Static local:Strings.SameSoundFirstLabel}"/>
+        <Button x:Name="HelpSameSoundFirst" Style="{StaticResource HelpButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                Tag="aide:meme-son-d-abord" AutomationProperties.AutomationId="HelpSameSoundFirst"/>
+        <TextBlock x:Name="LockSameSoundFirst" Style="{StaticResource Locked}"/>
+      </StackPanel>
+      <TextBlock Margin="22,2,0,0" Opacity="0.75" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
+                 AutomationProperties.AutomationId="SameSoundFirstHint" Text="{x:Static local:Strings.SameSoundFirstHint}"/>
       <!-- 0.12.0 (I6, D39): the arrows ◀ ▶ of the same-sound pages (not greyed in training: the ≈ list pages too) -->
       <StackPanel Style="{StaticResource Row}" Tag="aide:fleche-meme-son">
         <CheckBox x:Name="SameSoundPagesBox" VerticalAlignment="Center" AutomationProperties.AutomationId="SameSoundPages"
@@ -284,12 +295,20 @@
       </StackPanel>
     </StackPanel>
 
-    <!-- Démarrage: the welcome window at a manual start (TODO « Start-up feedback ») -->
+    <!-- Démarrage: start with Windows (0.13.0, D41; AutostartPolicy) and the welcome window at a manual start -->
     <StackPanel Grid.Row="5" Style="{StaticResource SectionHead}" Tag="aide:demarrage">
       <TextBlock Style="{StaticResource Section}" Text="{x:Static local:Strings.SecStart}"/>
       <Button Style="{StaticResource HelpButton}" Tag="aide:demarrage" AutomationProperties.AutomationId="HelpStart"/>
     </StackPanel>
     <StackPanel Grid.Row="5" Grid.Column="1" Tag="aide:demarrage" Margin="0,6,0,0">
+      <StackPanel Style="{StaticResource Row}">
+        <CheckBox x:Name="StartWithWindows" VerticalAlignment="Center" AutomationProperties.AutomationId="StartWithWindows"
+                  AutomationProperties.HelpText="{x:Static local:Strings.StartWithWindowsHint}"
+                  Content="{x:Static local:Strings.StartWithWindowsLabel}"/>
+        <TextBlock x:Name="LockStartWithWindows" Style="{StaticResource Locked}" AutomationProperties.AutomationId="LockStartWithWindows"/>
+      </StackPanel>
+      <TextBlock Margin="22,2,0,0" Opacity="0.75" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
+                 AutomationProperties.AutomationId="StartWithWindowsHint" Text="{x:Static local:Strings.StartWithWindowsHint}"/>
       <StackPanel Style="{StaticResource Row}">
         <CheckBox x:Name="ShowWelcome" AutomationProperties.AutomationId="ShowWelcome" Content="{x:Static local:Strings.ShowWelcome}"/>
         <TextBlock x:Name="LockShowWelcome" Style="{StaticResource Locked}"/>

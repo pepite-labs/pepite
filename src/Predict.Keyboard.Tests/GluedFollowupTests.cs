@@ -114,13 +114,14 @@ public class GluedFollowupTests : IDisposable
     public void EstFromKnown_Off_Leaves_Known_Words_But_Ce()
     {
         _e.EstFromKnown = false;
+        _e.SameSoundOnlySplits = false;   // 0.13.0: the same-sound block's own elided forms (« ces » sounds like c'est) apart
         try
         {
             Assert.DoesNotContain(Words("ces", "il"), x => x.EndsWith("'est", StringComparison.Ordinal));
             Assert.Contains("c'est", Words("ce"));      // « ce » keeps c'est (0.10.2 owner Q3)
             Assert.Contains("c'est", Words("cé", "il"));
         }
-        finally { _e.EstFromKnown = true; }
+        finally { _e.EstFromKnown = true; _e.SameSoundOnlySplits = true; }
     }
 
     [Fact]
@@ -129,6 +130,7 @@ public class GluedFollowupTests : IDisposable
         var queries = new[] { ("cé", new[] { "il" }), ("ce", Array.Empty<string>()), ("nè", new[] { "il" }), ("jtaime", Array.Empty<string>()),
                               ("ilya", Array.Empty<string>()), ("parceque", new[] { "c'est" }), ("ces", new[] { "il" }) };
         var words = new[] { "cé", "nè", "jtaime", "ilya", "parceque", "eske", "parcontre" };
+        _e.SameSoundOnlySplits = false;   // 0.13.0: the same-sound block's own elided forms have their own switch
         _e.EstSplits = _e.Split3 = _e.Expressions = false;
         var bars = queries.Select(q => _e.Predict(q.Item1, q.Item2, 8).ToArray()).ToList();
         var checks = words.Select(w => _e.Check(w).Candidates.ToArray()).ToList();
@@ -146,7 +148,7 @@ public class GluedFollowupTests : IDisposable
             Assert.DoesNotContain(_e.Check("jtaime").Candidates, x => x.Contains(' '));
             Assert.DoesNotContain(Words("jtaime"), x => x.Contains(' '));
         }
-        finally { _e.Splits = true; }
+        finally { _e.Splits = true; _e.SameSoundOnlySplits = true; }
     }
 
     // ---- C: subject + clitic + word

@@ -7,7 +7,11 @@
 """Writes dys-sound-cases.json (Predict.Eval curated cases) and dys-sound-spelling.json (--spelling cases).
 
 A pupil who confuses a voiced and a voiceless consonant (ch/j, f/v, k/g, t/d, p/b) writes « chardin » for jardin. Each
-typed form below has exactly one such sound swap. The swap patterns come from the literature cited in
+typed form below has exactly one such sound swap. 0.12.x (plan sound-key-vowels): also the vowel pairs é / è (« méson »
+for maison) and u / ou (« loune » for lune), appended after the five (the earlier cases keep their ids). 0.13.0 (plan
+gj-letter, D44): the letter confusion « g / j (lettre) » (« gardin » for jardin), appended last; its guard is a list of
+g- words (they must stay first), and its self-check is the letters' own variants (a port of SoundPairsInfo.GjVariants),
+not the fold. The swap patterns come from the literature cited in
 development/studies/dys-sound-confusions.md ([R1], [R6], [R7]); every word and context is our own frequent child
 vocabulary; there is no pupil text and nothing from any product (owner Q6, 2026-11-26).
 
@@ -71,6 +75,38 @@ WORDS["pb"] = [
     ("bifteck", "un"), ("bureau", "le"), ("robe", "une"), ("poupée", "une"), ("petit", "un"), ("parc", "au"),
     ("bougie", "une"),
 ]
+# 0.12.x (plan sound-key-vowels, D40): the vowel pairs. é / è: é -> è, è / ê / ai -> é (the coarse key does not change, the
+# vowel nibble does); u / ou: u -> ou, ou -> u. Our own child words.
+WORDS["ee"] = [
+    ("école", "à l'"), ("été", "en"), ("bébé", "un"), ("télé", "la"), ("éléphant", "un"), ("épée", "une"), ("étoile", "une"),
+    ("vélo", "mon"), ("café", "un"), ("fête", "la"), ("tête", "la"), ("forêt", "dans la"), ("frère", "mon"), ("mère", "ma"),
+    ("père", "mon"), ("rivière", "la"), ("élève", "un"), ("fenêtre", "la"), ("maison", "la"), ("fraise", "une"),
+    ("lait", "du"), ("chaise", "une"), ("semaine", "la"), ("caisse", "la"), ("musée", "au"),
+]
+WORDS["uou"] = [
+    ("tortue", "une"), ("jupe", "une"), ("lune", "la"), ("plume", "une"), ("musique", "la"), ("sucre", "du"),
+    ("légume", "un"), ("voiture", "la"), ("nuage", "un"), ("mur", "le"), ("jus", "du"), ("bulle", "une"),
+    ("poule", "une"), ("soupe", "la"), ("loup", "le"), ("bouche", "la"), ("jouer", "on va"), ("rouge", "le ballon est"),
+    ("souris", "une"), ("mouton", "un"), ("douche", "sous la"), ("nounours", "mon"), ("poupée", "une"), ("bouteille", "une"),
+    ("cousin", "mon"),
+]
+# 0.13.0 (plan gj-letter, D44): « g / j (lettre) », a letter confusion — a hard g written for the j sound (« gardin » for
+# jardin; j before a / o / u, or a final j). Our own child words; the typed forms the plan lists.
+WORDS["gj"] = [
+    ("jardin", "dans le"), ("jambe", "il a mal à la"), ("jupe", "elle porte une"), ("jouer", "on va"),
+    ("journal", "il lit le"), ("jaune", "le soleil est"), ("jolie", "une"), ("joue", "sur la"), ("jamais", "je ne sais"),
+    ("bijou", "un"), ("aujourd'hui", "il fait beau"), ("jouet", "un"), ("janvier", "en"),
+]
+# the gj guard: words a pupil writes with a hard g (they must stay first; owner Q1: the top-1 drop is a gate)
+GJ_GUARD = [
+    ("garçon", "un"), ("gâteau", "un"), ("gorille", "un"), ("goûter", "le"), ("gomme", "une"), ("gauche", "à"),
+    ("guerre", "la"), ("grand", "il est"), ("gros", "un"), ("glace", "une"), ("gare", "à la"), ("gagner", "il veut"),
+    ("gant", "un"), ("gorge", "la"), ("goût", "le"), ("gris", "un chat"), ("groupe", "un"), ("guide", "le"),
+    ("guitare", "une"), ("gazon", "le"), ("galette", "une"), ("garage", "le"), ("gamin", "un"), ("gardien", "le"),
+    ("gaufre", "une"), ("gourde", "une"), ("goutte", "une"), ("gamelle", "une"), ("garder", "il faut"),
+    ("golf", "le"), ("gouvernement", "le"), ("gâter", "il va"), ("galet", "un"), ("gober", "il va"), ("goal", "le"),
+    ("gars", "un"), ("gaz", "le"), ("gamme", "la"), ("galop", "au"), ("gosse", "un"), ("gondole", "une"),
+]
 
 # literature patterns (each typed form with its source); added to the generated forms of its pair
 LIT = [
@@ -81,6 +117,7 @@ LIT = [
     ("chj", "mancher", "manger", "il faut"),          # user feedback (ch for ge)
     ("kg", "crogne", "grogne", "le chien"),           # [R6] « grogne → crogne »
     ("pb", "pifteck", "bifteck", "un"),               # [R1] Jaffré 1992 (« bifteck » → PIFK)
+    ("gj", "déga", "déjà", "il est"),                 # user feedback 2026-12-17 (g for j), written without its accent
 ]
 
 # real-word swaps (information, not gated): (pair, typed real word, intended, context). gomme / comme: [R7]
@@ -96,6 +133,11 @@ REAL = [
     ("fv", "cavé", "café", "un"), ("fv", "vête", "fête", "la"), ("kg", "care", "gare", "à la"),
     ("kg", "coûter", "goûter", "le"), ("kg", "cris", "gris", "un chat"), ("kg", "gour", "cour", "dans la"),
     ("pb", "pureau", "bureau", "le"), ("td", "drain", "train", "le"), ("td", "ratio", "radio", "la"),
+    # 0.12.x: the vowel pairs' generated forms that --verify found in the lexicon (2026-12-16)
+    ("ee", "méson", "maison", "la"), ("uou", "boulle", "bulle", "une"), ("uou", "nouage", "nuage", "un"),
+    # 0.13.0 (D44): real g- words a « g / j » pupil may write for a j- word
+    ("gj", "gus", "jus", "un verre de"), ("gj", "galon", "jalon", "un"), ("gj", "gars", "jars", "le"),
+    ("gj", "gambe", "jambe", "il a mal à la"), ("gj", "gouet", "jouet", "un"),   # --verify, 2026-12-17
 ]
 REAL_FORMS = {(p, t) for p, t, _, _ in REAL}
 
@@ -207,6 +249,43 @@ def fold(word):
 
 PARTNER = {"chj": {"C": "j", "j": "C"}, "fv": {"f": "v", "v": "f"}, "kg": {"k": "g", "g": "k"},
            "td": {"t": "d", "d": "t"}, "pb": {"p": "b", "b": "p"}}
+VOWEL_PAIRS = ("ee", "uou")   # 0.12.x: they change no symbol of the (coarse) key, only its vowel nibble
+LETTER_PAIRS = ("gj",)        # 0.13.0 (D44): a letter confusion, the typed letters themselves (SoundPairsInfo.GjVariants)
+
+GJ_VOWELS = "aeiouyàâäéèêëîïôöùûü"
+
+
+def _eligible_g(w, i):
+    """A port of SoundPairsInfo.EligibleG: a hard g a pupil may have written for j."""
+    if i > 0 and w[i - 1] == "g":
+        return False
+    if i == len(w) - 1:
+        return True
+    nx = w[i + 1]
+    if nx in "aàâoô":
+        return True
+    if nx not in "uû":
+        return False
+    return i + 2 >= len(w) or w[i + 2] not in GJ_VOWELS
+
+
+def gj_variants(typed, max_swaps=2, max_positions=3):
+    """A port of SoundPairsInfo.GjVariants: the letters with 1 or 2 of their first 3 eligible g written j."""
+    w = typed.lower()
+    pos = [i for i in range(len(w)) if w[i] == "g" and _eligible_g(w, i)][:max_positions]
+    out = []
+    for a in pos:
+        out.append(w[:a] + "j" + w[a + 1:])
+    if max_swaps >= 2:
+        for x in range(len(pos)):
+            for y in range(x + 1, len(pos)):
+                a, b = pos[x], pos[y]
+                out.append(w[:a] + "j" + w[a + 1:b] + "j" + w[b + 1:])
+    return out
+
+
+def _strip(w):
+    return "".join(x for x in unicodedata.normalize("NFD", w.lower()) if unicodedata.category(x) != "Mn")
 
 
 TOLERANT_FROM = 3   # PredictionEngine.TolerantFrom: the typed key needs this many symbols for the tolerant pass
@@ -216,14 +295,22 @@ def reachable(prefix, intended, pair):
     """A typed prefix the tolerant pass can reach (owner 2026-11-26): its key has TOLERANT_FROM symbols or more and, with
     one symbol of the pair swapped, is a prefix of the intended word's key (the prefix cuts no grapheme: « jerc » for
     chercher folds to « jerk », « cham » for jambe to « CA »)."""
+    if pair in LETTER_PAIRS:   # a j variant of the letters begins the intended word (accents aside)
+        return any(_strip(intended).startswith(_strip(v)) for v in gj_variants(prefix))
     k, f = fold(prefix), fold(intended)
+    if pair in VOWEL_PAIRS:   # the sound pass itself, from two symbols
+        return len(k) >= 2 and f.startswith(k)
     return len(k) >= TOLERANT_FROM and any(
         f.startswith(k[:i] + PARTNER[pair][k[i]] + k[i + 1:]) for i in range(len(k)) if k[i] in PARTNER[pair])
 
 
 def one_swap(typed, intended, pair):
     """True when the keys differ in exactly one symbol, and that symbol is a swap of the pair."""
+    if pair in LETTER_PAIRS:   # a j variant of the letters is the intended word (accents aside)
+        return any(_strip(v) == _strip(intended) for v in gj_variants(typed))
     a, b = fold(typed), fold(intended)
+    if pair in VOWEL_PAIRS:   # the same coarse key, another vowel
+        return a == b and typed != intended
     if len(a) != len(b):
         return False
     diff = [(x, y) for x, y in zip(a, b) if x != y]
@@ -284,6 +371,22 @@ def swaps(word, pair):
                     return [(w[:i] + "qu" + w[i + 2:], i + 2)]  # gu(e/i) -> qu (dropped by the fold check)
                 if nx and (nx in HARD or nx in "rl"):
                     return [(w[:i] + "c" + w[i + 1:], i + 1)]
+        elif pair == "ee":
+            if c == "é":
+                return [(w[:i] + "è" + w[i + 1:], i + 1)]
+            if c in "èê":
+                return [(w[:i] + "é" + w[i + 1:], i + 1)]
+            if c == "a" and nx == "i" and not (nn and nn in "nm"):
+                return [(w[:i] + "é" + w[i + 2:], i + 1)]
+        elif pair == "uou":
+            if c == "o" and nx == "u":
+                return [(w[:i] + w[i + 1:], i + 1)]
+            if c == "u" and (i == 0 or w[i - 1] not in "oaqg") and not (nx and nx in "nm" and (not nn or nn not in VOWELS)):
+                return [(w[:i] + "ou" + w[i + 1:], i + 2)]
+        elif pair == "gj":
+            # j before a / o / u (not « ju » + vowel: « gu » + vowel is no hard g), or a final j -> g
+            if c == "j" and (nx == "" or nx in "aàâoô" or nx in "uû" and not (nn and nn in GJ_VOWELS)):
+                return [(w[:i] + "g" + w[i + 1:], i + 1)]
         elif pair in ("td", "pb"):
             a, b = ("t", "d") if pair == "td" else ("p", "b")
             sounded = nx != "" and (nx in VOWELS or nx in "rl") and not (pair == "pb" and c == "p" and nx == "h")
@@ -323,7 +426,7 @@ def add_form(pair, typed, end, intended, ctx):
     spelling.append({"cat": f"dys-{pair}", "text": f"{ctx} {typed} ", "expect": "sounds", "target": intended})
 
 
-PAIRS = ["chj", "fv", "kg", "td", "pb"]
+PAIRS = ["chj", "fv", "kg", "td", "pb", "ee", "uou", "gj"]
 for pair in PAIRS:
     for intended, ctx in WORDS[pair]:
         for typed, end in swaps(intended, pair):
@@ -336,7 +439,7 @@ for pair in PAIRS:
         if p == pair:
             add(f"{pair}-real", ctx, typed, intended)
             spelling.append({"cat": f"dys-{pair}-real", "text": f"{ctx} {typed} ", "expect": "known", "target": None})
-    for intended, ctx in WORDS[pair]:
+    for intended, ctx in (GJ_GUARD if pair == "gj" else WORDS[pair]):   # gj: the g- words must stay first
         add(f"{pair}-guard", ctx, intended, intended)
         if len(intended) > 3:
             add(f"{pair}-guard", ctx, intended[:3], intended)

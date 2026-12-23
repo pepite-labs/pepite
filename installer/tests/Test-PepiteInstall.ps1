@@ -543,7 +543,7 @@ function U1Prep([Parameter(Mandatory)][string]$OldSetup, [string]$dir = '') {
 }
 
 # U1 interactive upgrade, Pepite running: the upgrade page, " Mettre a jour ", " Terminer " (2 clicks)
-function U1([string]$ver = '0.12.0', [string]$dir = '', [string]$tag = 'U1') {
+function U1([string]$ver = '0.13.0', [string]$dir = '', [string]$tag = 'U1') {
   $app = if ($dir) { $dir } else { $PU }
   $hBefore = DataHashes; $zBefore = (VersionZips).Count; $act = ActiveProfile
   $runBefore = RunValue 'HKCU'; $procsBefore = (PepProcs).Count
@@ -597,7 +597,7 @@ function U1Time([string]$exe = "$PU\Pepite.exe") {
 }
 
 # U1-b the same version again, " Modifier les choix ": Suivant, the previous ticks, the ready page names the repair; Annuler -> 2
-function U1b([string]$ver = '0.12.0') {
+function U1b([string]$ver = '0.13.0') {
   $p = Start-Process (InstTest) -PassThru
   $page = WaitSetupText 'Mise . jour de P.pite' 120
   Shot 'U1b-01-repair-page' | Out-Null
@@ -654,11 +654,11 @@ function U6a([Parameter(Mandatory)][string]$OldSetup) {
   @( Verd 'U6a old setup accepted (exit 0), old Pepite reads every profile' ($r.Exit -eq 0 -and $l -match "loaded $n in" -and $l -match ', 0 unreadable') "exit $($r.Exit) | '$l'" )
 }
 function U6Fake([string]$v) { Set-ItemProperty -Path "HKCU:\$UKEY" -Name DisplayVersion -Value $v }
-function U6b([string]$ver = '0.12.0') {
+function U6b([string]$ver = '0.13.0') {
   $exe = "$PU\Pepite.exe"
   if (-not (PepProcs)) { PepStart $exe | Out-Null }
   $tree = TreeHash $PU; $run = RunValue 'HKCU'
-  U6Fake '0.11.9'
+  U6Fake '0.99.9'
   $p = Start-Process (InstTest) -PassThru; $null = $p.Handle   # the handle now, or ExitCode stays empty
   $box = WaitSetupText 'plus r.cente' 120
   Start-Sleep 1; Shot 'U6b-01-refusal' | Out-Null
@@ -668,13 +668,13 @@ function U6b([string]$ver = '0.12.0') {
   $ok = "enter on '$($w.MainWindowTitle)'"
   $p.WaitForExit(60000) | Out-Null
   $dv = RegVal 'HKCU' $UKEY 'DisplayVersion'
-  @( Verd "U6b refusal box with 0.11.9 and $ver; OK -> exit 1; nothing changed; Pepite still running" ($box -match '0\.11\.9' -and $box -match [regex]::Escape($ver) -and $p.ExitCode -eq 1 -and (TreeHash $PU) -eq $tree -and $dv -eq '0.11.9' -and (RunValue 'HKCU') -eq $run -and (PepProcs)) "exit $($p.ExitCode) | $ok | '$(Cut $box 400)'" )
+  @( Verd "U6b refusal box with 0.99.9 and $ver; OK -> exit 1; nothing changed; Pepite still running" ($box -match '0\.99\.9' -and $box -match [regex]::Escape($ver) -and $p.ExitCode -eq 1 -and (TreeHash $PU) -eq $tree -and $dv -eq '0.99.9' -and (RunValue 'HKCU') -eq $run -and (PepProcs)) "exit $($p.ExitCode) | $ok | '$(Cut $box 400)'" )
 }
-function U6c([string]$ver = '0.12.0') {
+function U6c([string]$ver = '0.13.0') {
   $r = RunWatched (InstTest) @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/CURRENTUSER', "/LOG=`"$OUT12\U6c-setup.log`"")
   $l = SetupLogLines 'downgrade refused' "$OUT12\U6c-setup.log"
   U6Fake $ver
-  @( Verd 'U6c silent: exit 1, no window, log line' ($r.Exit -eq 1 -and -not $r.Windows -and @($l -match "downgrade refused: installed 0\.11\.9, this setup $([regex]::Escape($ver))").Count -ge 1) "exit $($r.Exit) | windows '$($r.Windows)' | $($l -join ' | ')" )
+  @( Verd 'U6c silent: exit 1, no window, log line' ($r.Exit -eq 1 -and -not $r.Windows -and @($l -match "downgrade refused: installed 0\.99\.9, this setup $([regex]::Escape($ver))").Count -ge 1) "exit $($r.Exit) | windows '$($r.Windows)' | $($l -join ' | ')" )
 }
 
 # U8: the old version in C:\Outils\Pepite (U1Prep -dir), then U1 -dir; the shortcut and the Run value point there
@@ -687,7 +687,7 @@ function U8Check([string]$dir = 'C:\Outils\Pepite') {
 # U2 (all users, as SYSTEM: the host runs both setups). In the pupil's session: before, after the upgrade, after a new logon
 function U2Before { "U2 before: running $((PepProcs).Count) cmd '$(PepCmd)' | zips $((VersionZips).Count)" }
 function U2After { Start-Sleep 20; @( Verd 'U2a pupil copy closed and not restarted' (-not (PepProcs)) "procs $((PepProcs).Count)" ) }
-function U2Logon([string]$ver = '0.12.0') {
+function U2Logon([string]$ver = '0.13.0') {
   $p = $null; for ($i = 0; $i -lt 120 -and -not $p; $i++) { $p = PepProcs | Select-Object -First 1; if (-not $p) { Start-Sleep -Milliseconds 500 } }
   Start-Sleep 10
   Shot 'U2-01-after-logon' | Out-Null

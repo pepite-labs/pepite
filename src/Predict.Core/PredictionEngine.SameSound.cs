@@ -10,8 +10,14 @@ public enum SameSoundPlacement
     /// weakest other words at the bar's end.</summary>
     InBar,
     /// <summary>The owner's choice (B2): letters that are not a word (« sin ») get the group right after the first tile;
-    /// letters that are a word (« ver ») get its homophones pulled into the bar as <see cref="InBar"/>.</summary>
+    /// letters that are a word (« ver ») get its homophones pulled into the bar as <see cref="InBar"/>. 0.13.0: the legacy
+    /// placement, kept as the off switch of « Mots de même son en premier (homophones) » (D43).</summary>
     AfterFirst,
+    /// <summary>0.13.0 (D43, owner Q1–Q8 2026-12-17): the same-sound block first, from
+    /// <see cref="PredictionEngine.SoundFirstFrom"/> letters — the words that sound exactly like the typed letters (the
+    /// below-N group: finished-word reading, one-symbol keys, same-sound « Mes mots », the ✓ typed word), ranked by context,
+    /// the whole bar if needed; the completions after it, the rest of the block behind ◀ ▶.</summary>
+    First,
 }
 
 /// <summary>
@@ -26,9 +32,10 @@ public sealed partial class PredictionEngine
     /// <summary>The source / rule id of the same-sound words (logs, docs, the 0.12 candidate sources).</summary>
     public const string SameSoundSourceId = "same-sound";
 
-    /// <summary>0.11.2: where the same-sound group goes (default <see cref="SameSoundPlacement.AfterFirst"/>, owner B2);
-    /// <see cref="SameSoundPlacement.Off"/> = the results without it, byte for byte.</summary>
-    public SameSoundPlacement SameSoundMode = SameSoundPlacement.AfterFirst;
+    /// <summary>0.11.2: where the same-sound group goes; <see cref="SameSoundPlacement.Off"/> = the results without it, byte
+    /// for byte. 0.13.0 (D43): default <see cref="SameSoundPlacement.First"/> (« Mots de même son en premier », on for every
+    /// profile); <see cref="SameSoundPlacement.AfterFirst"/> (0.11.2, owner B2) is that setting off.</summary>
+    public SameSoundPlacement SameSoundMode = SameSoundPlacement.First;
     /// <summary>0.11.2: typed letters needed before the group is looked for (2 letters: « so » is still every word in so…).</summary>
     public int SameSoundFrom = 3;
     /// <summary>0.11.2 (<see cref="SameSoundPlacement.AfterFirst"/>): typed letters needed before a non-word puts the group right
@@ -56,39 +63,69 @@ public sealed partial class PredictionEngine
     /// <param name="below">0.12.0 (<see cref="PredictSameSoundOnly"/>): a one-symbol key is looked up too (« o » → eau, au),
     /// and a one-letter form counts as a word only from <see cref="SameSoundOnlyLetterFloor"/> per million (à, a, y; not
     /// the letters' names: typed « e » is not /ø/, « b » not /be/). False: the 0.11.2 group, byte for byte.</param>
-    /// <returns>The key looked up (the typed word's own Lexique key, else <paramref name="fold"/>).</returns>
-    private string SameSoundGroup(string typedLower, string fold, bool[] xe, ExcludedWords x, GrammarLexicon g, List<int> into,
-                                  bool below = false)
+    /// <param name="tolerant">0.12.x (plan sound-key-vowels, owner Q5): when not null, the group words whose vowels meet the
+    /// letters' only through a ticked vowel pair (« té » → t'es with é / è); the callers rank them after the exact ones
+    /// (<see cref="WTolerantVowel"/>). A typed lexicon word's group also takes the words of its key whose pronunciation
+    /// differs from it only by é / è or u / ou when their vowels meet its own (owner R3: the school norm's final vowel —
+    /// « lait » brings « les », « ces » brings « sait »), or meet them through a ticked pair (« tu » → tout with u / ou, never
+    /// with a zero penalty); never with <see cref="VowelAnchor"/>.</param>
+    /// <returns>The key looked up (the typed word's own Lexique key, else <paramref name="fk"/>), with its vowels.</returns>
+    /// <param name="soundedS">0.13.0 (D46): only the words with a sounded final /s/ (a forgotten-e form ending in « ce »:
+    /// « glace » /glas/, never « glas »; « merce » brings no mère — the key drops that /s/ as a plural s).</param>
+    private SoundKey SameSoundGroup(string typedLower, in SoundKey fk, bool[] xe, ExcludedWords x, GrammarLexicon g, List<int> into,
+                                    bool below = false, HashSet<int>? tolerant = null, bool soundedS = false)
     {
         double floor = Math.Log10(SameSoundFloor + 1);
         double letter = Math.Log10(SameSoundOnlyLetterFloor + 1);
-        string key = GroupKey(typedLower, fold, below, out int refPhon);
-        if (key.Length < (below ? 1 : 2)) return key;
+        var gk = GroupKey(typedLower, fk, below, out int refPhon, out int ti);
+        string key = gk.Key;
+        if (key.Length < (below ? 1 : 2)) return gk;
         // 0.12.0: below N, a key with no vowel is no word's sound (« j », « l »: not « je », « le », whose mute e the key drops)
-        if (below && !PhoneticKey.HasVowel(key)) return key;
+        if (below && !PhoneticKey.HasVowel(key)) return gk;
         // letters that end in s / ce sound the /s/ the key drops: then the words with a sounded final /s/ belong too (« sos »
         // → sauce)
         bool sounded = typedLower.EndsWith('s') || typedLower.EndsWith("ce", StringComparison.Ordinal);
+        // 0.13.0 (D43, owner 2026-12-17): read as a finished word, letters ending in « ss » / « sse » sound their /s/ — only
+        // the words with a sounded final /s/ (« oss » → os, never au, eau); a single « s » keeps both (« os », « bus »)
+        bool soundedOnly = below && SoundsOnlyFinalS(typedLower) || soundedS;
+        sounded |= soundedOnly;   // « sse » sounds its /s/ too (else « ausse » would keep nothing)
+        var tol = Tolerance;
         for (int p = LowerBound(_fKeys, key); p < _fKeys.Length && _fKeys[p] == key; p++)
         {
             int i = _fIdx[p];
             // the key checked with the pronunciation's hash: two pronunciations with one hash would also need one key
-            if (_lexPos[i] != p) continue;
-            Try(i);
+            if (_lexPos[i] != p || LoneChanged(i, below)) continue;
+            Try(i, _fVow[p], gk);
         }
         // 0.12.0: a one-symbol Lexique key that _fKeys does not hold (« haut » /o/, « et » /e/)
         if (below && key.Length == 1 && _lex1.TryGetValue(key, out var one))
-            foreach (var i in one) Try(i);
-        return key;
+            foreach (var i in one) if (!LoneChanged(i, below)) Try(i, _lex1Vow.TryGetValue(i, out var v1) ? v1 : 0, gk);
+        // 0.13.0 (D42, limited variant): below N, the finished-word rows of the entries a lone e changes (« je », « ce »)
+        if (below && _lone.ByKey.TryGetValue(key, out var lr))
+            foreach (var r in lr) if (r.Lex) Try(r.I, r.Vow, gk);
+        return gk;
 
-        void Try(int i)
+        void Try(int i, ulong vow, SoundKey gk)
         {
-            if (refPhon != 0 ? _phon[i] != refPhon : _endsS[i] && !sounded) return;
+            // 0.12.x (D40): the vowels too — exact, or through a ticked vowel pair (tolerant, a penalty of its own)
+            var raw = PhoneticKey.Match(gk, 0, vow, tol, VowelAnchor);
+            bool tolerantHere = raw == VowelMatch.Tolerant && WTolerantVowel > 0;
+            if (refPhon != 0)
+            {
+                // the typed word's own pronunciation; owner R3 (2026-12-16): or one that differs from it only by é / è or
+                // u / ou, decided by the vowels (the school norm's final vowel: « lait » brings « les », both è) — exact when
+                // they meet, tolerant through a ticked pair (« tu » → tout); never with --vowel-anchor (the 0.12.0 group)
+                if (PhonOf(i, below) != refPhon
+                    && !(!VowelAnchor && PhonVOf(i, below) == PhonVOf(ti, below) && (raw == VowelMatch.Exact || tolerantHere))) return;
+            }
+            else if (_endsS[i] && !sounded || !_endsS[i] && soundedOnly) return;
+            if (raw == VowelMatch.None) return;
             if (xe[i] || _e[i].Freq < floor || _bare[i] || _e[i].Ortho.Length < 2 && !(below && _e[i].Freq >= letter)
                 || Elision.IsNoise(_e[i].Ortho) || char.IsUpper(_e[i].Ortho[0])
                 || _unlisted.Count > 0 && _unlisted.Contains(_e[i].OrthoLower)
                 || x.SameSoundNever(i, _e[i].OrthoLower, g)) return;
             into.Add(i);
+            if (tolerantHere) tolerant?.Add(i);
         }
     }
 
@@ -96,17 +133,23 @@ public sealed partial class PredictionEngine
     /// per million → its own Lexique key and pronunciation (<paramref name="refPhon"/>), else <paramref name="fold"/> (and 0).
     /// <paramref name="below"/>: a one-symbol Lexique key too, a one-letter word only from
     /// <see cref="SameSoundOnlyLetterFloor"/>.</summary>
-    private string GroupKey(string typedLower, string fold, bool below, out int refPhon)
+    /// <param name="ti">the typed word's entry when <paramref name="refPhon"/> is set, else −1.</param>
+    private SoundKey GroupKey(string typedLower, in SoundKey fold, bool below, out int refPhon, out int ti)
     {
         double floor = Math.Log10(SameSoundFloor + 1);
         refPhon = 0;
-        if (_idxOf.TryGetValue(typedLower, out var ti) && _e[ti].Freq >= floor && _phon[ti] != 0
-            && (_lexPos[ti] >= 0 || below && _lex1Of.ContainsKey(ti))
+        if (_idxOf.TryGetValue(typedLower, out ti) && _e[ti].Freq >= floor && _phon[ti] != 0
+            && (LoneChanged(ti, below) ? _lone.Of[ti].LexKey is not null : _lexPos[ti] >= 0 || below && _lex1Of.ContainsKey(ti))
             && (!below || typedLower.Length >= 2 || _e[ti].Freq >= Math.Log10(SameSoundOnlyLetterFloor + 1)))
         {
-            refPhon = _phon[ti];
-            return _lexPos[ti] >= 0 ? _fKeys[_lexPos[ti]] : _lex1Of[ti];   // « lait » folds to « let », is pronounced « le »
+            refPhon = PhonOf(ti, below);
+            // 0.13.0 (D42): below N, a word a lone e changes by its finished-word key (« je » → je /ə/, « ce » → se /ə/)
+            if (LoneChanged(ti, below)) return PhoneticKey.WithVowels(_lone.Of[ti].LexKey!, _lone.Of[ti].LexVow);
+            // « lait » folds to « let », is pronounced « le »; 0.12.x: with its own vowels (/ɛ/)
+            return _lexPos[ti] >= 0 ? PhoneticKey.WithVowels(_fKeys[_lexPos[ti]], _fVow[_lexPos[ti]])
+                                    : PhoneticKey.WithVowels(_lex1Of[ti], _lex1Vow.TryGetValue(ti, out var v1) ? v1 : 0);
         }
+        ti = -1;
         return fold;
     }
 
@@ -123,12 +166,13 @@ public sealed partial class PredictionEngine
     /// pushed out, so a group word with no such place is left out.
     /// </summary>
     private Suggestion[] PlaceSameSound(Suggestion[] res, Dictionary<string, (double score, MatchKind kind)> best, string typedLower,
-                                        string fold, int k, bool known, SameSoundPlacement mode, Func<string, double, double>? adj,
+                                        in SoundKey fold, int k, bool known, SameSoundPlacement mode, Func<string, double, double>? adj,
                                         Func<string, bool> name, bool[] xe, Func<int, double> score, GrammarLexicon g,
                                         Func<Suggestion, bool> isProtected, ExcludedWords x)
     {
         var idx = new List<int>(8);
-        SameSoundGroup(typedLower, fold, xe, x, g, idx);
+        var tset = new HashSet<int>();
+        SameSoundGroup(typedLower, fold, xe, x, g, idx, tolerant: tset);
         if (idx.Count == 0) return res;
         string? top = res.Length > 0 ? res[0].Word : null;
 
@@ -140,7 +184,7 @@ public sealed partial class PredictionEngine
             MatchKind kind = MatchKind.Phonetic;
             double sc;
             if (best.TryGetValue(w, out var v)) { sc = v.score; if (v.kind == MatchKind.Prefix) kind = MatchKind.Prefix; }
-            else sc = score(i);
+            else sc = score(i) - (tset.Contains(i) ? WTolerantVowel : 0);   // 0.12.x: through a ticked vowel pair
             bool pinned = string.Equals(w, top, StringComparison.Ordinal) || string.Equals(_e[i].OrthoLower, typedLower, StringComparison.Ordinal);
             c.Add((new Suggestion(w, adj is null ? sc : adj(w, sc), kind, name(w)), i, pinned));
         }
@@ -237,7 +281,7 @@ public sealed partial class PredictionEngine
         var t = (typed ?? "").Trim();
         var idx = new List<int>(8);
         var x = _excluded;
-        if (t.Length > 0) SameSoundGroup(t.ToLowerInvariant(), PhoneticKey.Fold(t), Xe(x), x, _grammar, idx);
+        if (t.Length > 0) SameSoundGroup(t.ToLowerInvariant(), PhoneticKey.FoldKey(t), Xe(x), x, _grammar, idx);
         var o = new string[idx.Count];
         for (int j = 0; j < o.Length; j++) o[j] = _e[idx[j]].Ortho;
         return o;
@@ -273,8 +317,9 @@ public sealed partial class PredictionEngine
     {
         typed = (typed ?? "").Trim();
         if (typed.Length == 0 || k <= 0) return Array.Empty<Suggestion>();
-        var (h, pinned) = RankedGroup(typed, context, sentenceStart, x, below: true);
-        if (h.Count == 0) return Array.Empty<Suggestion>();
+        var me = new MuteETrace();
+        var (h, pinned) = RankedGroup(typed, context, sentenceStart, x, below: true, belowBar: true, trace: me);
+        if (h.Count == 0) { CountMuteE(me, h); return Array.Empty<Suggestion>(); }
         // the typed word stays in the bar (its last slot at worst), whatever k: Predict(k) stays a prefix of Predict(n)
         int bar = Math.Max(2, ExactBar);
         if (pinned is { } pw)
@@ -282,7 +327,9 @@ public sealed partial class PredictionEngine
             int at = h.IndexOf(pw);
             if (at >= bar) { h.RemoveAt(at); h.Insert(bar - 1, pw); }
         }
-        return h.Count > k ? h.GetRange(0, k).ToArray() : h.ToArray();
+        var r = h.Count > k ? h.GetRange(0, k).ToArray() : h.ToArray();
+        CountMuteE(me, r);
+        return r;
     }
 
     /// <summary>
@@ -292,7 +339,9 @@ public sealed partial class PredictionEngine
     /// words (owner Q-D), each scored by the language model in <paramref name="context"/>, one per lemma, best first. Left
     /// out: the visible words (any case), a word whose lemmas a visible word already covers (« seins » after « sein »; never the
     /// typed word itself, which comes back when the bar does not show it: an exact typed word trimmed off page 1 is on page 2).
-    /// Nothing with <see cref="SameSoundMode"/> Off, under <see cref="SameSoundFrom"/> letters, or after a
+    /// 0.13.0 (D43): in <see cref="SameSoundPlacement.First"/> mode the rest of the same-sound block (the below-N group, from
+    /// <see cref="SoundFirstFrom"/> letters: <see cref="SameSoundMoreFrom"/>).
+    /// Nothing with <see cref="SameSoundMode"/> Off, under <see cref="SameSoundMoreFrom"/> letters, or after a
     /// capital inside a sentence (a name is asked for). Through the exclusion safety net (<see cref="Net"/>), then
     /// <paramref name="max"/>. A query apart: <see cref="Predict"/>, <see cref="PredictSameSoundOnly"/> and
     /// <see cref="PredictNext"/> never change (page 1 stays byte for byte).
@@ -301,11 +350,20 @@ public sealed partial class PredictionEngine
                                                    bool sentenceStart, int max = 12)
     {
         typed = (typed ?? "").Trim();
-        if (max <= 0 || SameSoundMode == SameSoundPlacement.Off || typed.Length < SameSoundFrom
+        var mode = SameSoundMode;   // one read: the keyboard may switch it meanwhile
+        if (max <= 0 || mode == SameSoundPlacement.Off || typed.Length < SameSoundFromFor(mode)
             || !sentenceStart && char.IsUpper(typed[0])) return Array.Empty<Suggestion>();
         var x = _excluded;   // one snapshot for the query and its safety net
         var entries = new Dictionary<string, int>(StringComparer.Ordinal);
-        var (h, _) = RankedGroup(typed, context, sentenceStart, x, below: false, entries);
+        // 0.13.0 (D43): in First mode the pages hold the rest of the block Predict put first (the below-N group); when that
+        // block is empty Predict fell back to the 0.11.2 group (from SameSoundFrom letters), and so do the pages
+        bool first = mode == SameSoundPlacement.First;
+        var (h, _) = RankedGroup(typed, context, sentenceStart, x, below: first, entries);
+        if (first && h.Count == 0 && typed.Length >= SameSoundFrom)
+        {
+            entries.Clear();
+            (h, _) = RankedGroup(typed, context, sentenceStart, x, below: false, entries);
+        }
         if (h.Count == 0) return Array.Empty<Suggestion>();
         var gq = _grammar;
         var seen = new HashSet<string>(visible, StringComparer.OrdinalIgnoreCase);   // the typed word too when it is visible
@@ -339,29 +397,75 @@ public sealed partial class PredictionEngine
     /// <param name="entries">when not null, filled with each lexicon word's entry index (its lemmas; personal words have
     /// none), keyed by its word (the words are distinct).</param>
     /// <returns>The words, best first, and the typed word's suggestion (<c>Pinned</c>) when it is among them.</returns>
+    /// <param name="belowBar">0.13.0 (plan below-n-elided): the query is the below-N bar itself (<see cref="PredictSameSoundOnly"/>):
+    /// its elided forms come for any letters; in the D43 block and its arrows only for letters that are no word (« kil »,
+    /// « cè »: a typed word such as « ces », « sait », « mai » keeps its block without c'est, s'est, m'est — measured,
+    /// evaluation.md § Formes élidées sous N lettres).</param>
     private (List<Suggestion> Words, Suggestion? Pinned) RankedGroup(string typed, IReadOnlyList<string>? context, bool sentenceStart,
-                                                                     ExcludedWords x, bool below, Dictionary<string, int>? entries = null)
+                                                                     ExcludedWords x, bool below, Dictionary<string, int>? entries = null,
+                                                                     bool belowBar = false, MuteETrace? trace = null)
     {
         var none = (new List<Suggestion>(), (Suggestion?)null);
         var xe = Xe(x);
         var typedLower = typed.ToLowerInvariant();
-        var fold = PhoneticKey.Fold(typed);
+        // 0.13.0 (D42, limited variant): below N the letters are read as a finished word (« ge » → je); from N letters (the
+        // pages after the bar) as Predict reads them
+        var fk = below ? TypedFinished(typed) : PhoneticKey.FoldKey(typed);
+        var fold = fk.Key;
         var gq = _grammar;   // one grammar snapshot for the query
         var u = _user;       // one personal-words snapshot
         bool capital = !sentenceStart && char.IsUpper(typed[0]);
         var idx = new List<int>(8);
+        var tset = new HashSet<int>();   // 0.12.x: the group words reached through a ticked vowel pair
         // a capital inside a sentence asks for a name: no lexicon group (Predict holds its sound pass back there too)
-        string key = capital ? fold : SameSoundGroup(typedLower, fold, xe, x, gq, idx, below);
-        int refPhon = 0;
-        if (!capital) GroupKey(typedLower, fold, below, out refPhon);
-        bool sounded = SoundsFinalS(typedLower);
+        var gk = capital ? fk : SameSoundGroup(typedLower, fk, xe, x, gq, idx, below, tset);
+        string key = gk.Key;
+        int refPhon = 0, refEntry = -1;
+        if (!capital) GroupKey(typedLower, fk, below, out refPhon, out refEntry);
+        bool sounded = SoundsFinalS(typedLower) || below && SoundsOnlyFinalS(typedLower);
+        // 0.13.0 (plan gj-letter, D44, owner Q3): with « g / j (lettre) » ticked, the groups of the letters' j variants too
+        // (« gu » → jus), each word after the exact ones (− WTolerantLetter, − WTolerantVowel through a ticked vowel pair).
+        // Not a word the letters begin (« mang » → manj sounds like « mange », a completion of the letters spelled with g:
+        // it stays a completion, measured 2026-12-17)
+        List<(int I, double Pen)>? gjIdx = null;
+        if (!capital)
+        {
+            var gjv = GjVariantsFor(typed, sentenceStart, Tolerance);
+            var ts = gjv.Count > 0 ? PhoneticKey.StripLower(typedLower) : "";
+            foreach (var jv in gjv)
+            {
+                var jfk = below ? TypedFinished(jv) : PhoneticKey.FoldKey(jv);
+                var ji = new List<int>(8);
+                var jt = new HashSet<int>();
+                SameSoundGroup(jv, jfk, xe, x, gq, ji, below, jt);
+                foreach (var i in ji)
+                    if (!PhoneticKey.StripLower(_e[i].OrthoLower).StartsWith(ts, StringComparison.Ordinal))
+                        (gjIdx ??= new List<(int, double)>(8)).Add((i, WTolerantLetter + (jt.Contains(i) ? WTolerantVowel : 0)));
+            }
+        }
+        // 0.13.0 (plan forgotten-mute-e, D46): the groups of the letters with a forgotten mute e (« fam » → fame → femme), each
+        // word after the exact ones (− WTolerantMuteE); not for letters that are a word (owner Q3), never a joined form, and,
+        // outside the below-N bar, never a word the letters literally begin (owner Q5: « pom » → pomme stays a completion)
+        List<(int I, double Pen)>? meIdx = null;
+        if (!capital)
+        {
+            var mev = MuteEVariantsFor(typed, sentenceStart, below, refPhon != 0 || u.Contains(typed));
+            if (mev.Count > 0)
+            {
+                if (trace is not null) trace.Asked = true;
+                meIdx = MuteEGroup(typedLower, mev, below, belowBar, idx, xe, x, gq);
+            }
+        }
+        // 0.13.0 (plan below-n-elided): the elided forms whose whole sound is the group's key (« cè » → c'est), found before
+        // the early exit (« kil » has no group word but qu'il), scored once the context is read
+        var (c1, c2, c3) = PrevWords(context);
+        var jrows = below && !capital && (belowBar || refPhon == 0) ? BelowJoinedFor(typed, typedLower, gk, refPhon, refEntry, c1, xe, x, gq, belowBar) : null;
         // I3 review: no group word, no personal word and no ✓ tile for the letters (« m », « l »…) — an empty bar, decided
         // before the context's n-grams are read (cold, they took 1.8 s in the test VM for nothing)
-        if (idx.Count == 0 && u.IsEmpty && !(!capital && typed[^1] is not ('\'' or '’') && ExactEligible(typed, sentenceStart, false, x)
+        if (idx.Count == 0 && gjIdx is null && meIdx is null && jrows is null && u.IsEmpty && !(!capital && typed[^1] is not ('\'' or '’') && ExactEligible(typed, sentenceStart, false, x)
                                               && _idxOf.TryGetValue(typedLower, out var t0) && !xe[t0] && !_bare[t0] && !char.IsUpper(_e[t0].Ortho[0])))
             return none;
 
-        var (c1, c2, c3) = PrevWords(context);
         var ctx = ContextMaps(c1, c2, c3);
         double eb = ElisionBonus(c1);
         var gt = GrammarTerm(c1, c2, c3, ref _expect, gq);
@@ -377,10 +481,24 @@ public sealed partial class PredictionEngine
             foreach (var q in c) if (string.Equals(q.S.Word, w, StringComparison.Ordinal)) return true;
             return false;
         }
+        // 0.13.0 (owner 2026-12-17, the grammatical guard, with the elided forms on): after a determiner no lexicon form
+        // with an elision either (« un lun » is no « l'un »)
+        bool guard = below && SameSoundOnlySplits && AfterDeterminer(c1);
+        bool Guarded(int i) => guard && GuardedJoin(context, _e[i].Ortho);
         foreach (var i in idx)
-            if (!Has(_e[i].Ortho))
-                c.Add((new Suggestion(_e[i].Ortho, Lex(i), Kind(_e[i].OrthoLower)), i,
+            if (!Has(_e[i].Ortho) && !Guarded(i))
+                c.Add((new Suggestion(_e[i].Ortho, Lex(i) - (tset.Contains(i) ? WTolerantVowel : 0), Kind(_e[i].OrthoLower)), i,
                        string.Equals(_e[i].OrthoLower, typedLower, StringComparison.Ordinal)));
+        if (gjIdx is not null)
+            foreach (var (i, pen) in gjIdx)
+                if (!Has(_e[i].Ortho) && !Guarded(i)) c.Add((new Suggestion(_e[i].Ortho, Lex(i) - pen, Kind(_e[i].OrthoLower)), i, false));
+        if (meIdx is not null)
+            foreach (var (i, pen) in meIdx)
+                if (!Has(_e[i].Ortho))
+                {
+                    c.Add((new Suggestion(_e[i].Ortho, Lex(i) - pen, Kind(_e[i].OrthoLower)), i, false));
+                    if (trace is not null) (trace.Words ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
+                }
 
         // decision 2: a personal or lesson word only when it sounds like the letters — a word the lexicon knows by its own
         // Lexique key under the group's rules (« tasse » /tas/ is not « ta », « bus » not « bu »), another by its fold
@@ -390,17 +508,24 @@ public sealed partial class PredictionEngine
         {
             foreach (var kk in key == fold ? new[] { fold } : new[] { key, fold })
             {
-                if (!PhoneticKey.HasVowel(kk)) continue;   // « j », « l »: no word's whole sound (not « je », « le »)
-                for (int p = LowerBound(u.FoldKeys, kk); p < u.FoldKeys.Length && u.FoldKeys[p] == kk; p++)
+                if (!PhoneticKey.HasVowel(kk)) continue;   // « j », « l »: no word's whole sound (0.13.0: below N « je », « le »)
+                foreach (var (ui, _) in UserRows(u, kk, below))
                 {
-                    var e = u.Entries[u.FoldIdx[p]];
-                    if (e.Form.Length < 2 || x.IsExcluded(e.Form) || Has(e.Form) || !PersonalSoundsLike(e.Lower, key, fold, refPhon, sounded)) continue;
+                    var e = u.Entries[ui];
+                    if (e.Form.Length < 2 || x.IsExcluded(e.Form) || Has(e.Form)) continue;
+                    var vm = PersonalSoundsLike(e.Lower, gk, fk, refPhon, sounded, below, below && SoundsOnlyFinalS(typedLower));
+                    if (vm == VowelMatch.None) continue;
                     double wt = !e.Name ? e.Weight : capital ? e.Weight * NameCapitalLift : e.Weight * NameLowercaseShare;
-                    double sc = UserScore(e.Lower, wt, e.Name) + (capital && e.Name ? NameCapitalBonus : 0);
+                    double sc = UserScore(e.Lower, wt, e.Name) + (capital && e.Name ? NameCapitalBonus : 0)
+                                - (vm == VowelMatch.Tolerant ? WTolerantVowel : 0);
                     c.Add((new Suggestion(e.Form, sc, Kind(e.Lower), e.Name), -1, string.Equals(e.Lower, typedLower, StringComparison.Ordinal)));
                 }
             }
         }
+        // 0.13.0 (plan below-n-elided): the best elided forms (owner Q4: 3 at most), green, no lemma, never pinned
+        if (jrows is not null)
+            foreach (var s in ScoreBelowJoined(jrows, ctx, c1, c2, gq))
+                if (!Has(s.Word)) c.Add((s, -1, false));
         // the ✓ rule: the typed word, spelled right, has a tile — a lexicon word under the group's floor (a personal one is
         // already in: its fold is the letters'; a lexicon or pack name is no group word)
         if (!capital && !Has(typed) && typed[^1] is not ('\'' or '’') && ExactEligible(typed, sentenceStart, false, x)
@@ -464,10 +589,63 @@ public sealed partial class PredictionEngine
     {
         var t = (typed ?? "").Trim();
         if (t.Length == 0) return ("", "");
-        var fold = PhoneticKey.Fold(t);
+        var fk = TypedFinished(t);   // 0.13.0 (D42): below N, the letters as a finished word
+        var fold = fk.Key;
         if (!sentenceStart && char.IsUpper(t[0])) return (fold, fold);
-        return (GroupKey(t.ToLowerInvariant(), fold, true, out _), fold);
+        return (GroupKey(t.ToLowerInvariant(), fk, true, out _, out _).Key, fold);
     }
+
+    /// <summary>0.12.x (Predict.Eval <c>--min-letters-probe</c>, plan sound-key-vowels): may a below-N bar for
+    /// <paramref name="typed"/> hold <paramref name="word"/>? One of its sound keys (<see cref="SoundKeysOf"/>) is the
+    /// letters' key or fold, with a vowel, no dropped final /s/ unless the letters sound it, and vowels that meet the letters'
+    /// (exactly, or through the profile's ticked vowel pairs).</summary>
+    internal bool SoundsAs(string typed, string word, bool sentenceStart)
+    {
+        if (SoundsAsCore(typed, word, sentenceStart)) return true;
+        // 0.13.0 (D44, owner Q3): with « g / j (lettre) » ticked, a word that sounds like one of the letters' j variants
+        foreach (var jv in GjVariantsFor((typed ?? "").Trim() is { Length: > 0 } t0 ? t0 : " ", sentenceStart, Tolerance))
+            if (SoundsAsCore(jv, word, sentenceStart)) return true;
+        // 0.13.0 (D46): a word that sounds like one of the letters' forgotten-e forms (« fam » → femme)
+        var t1 = (typed ?? "").Trim();
+        if (t1.Length > 0 && !Elision.IsJoined(word) && ForgottenMuteE && PhoneticKey.MuteEForms(t1).Count > 0)
+        {
+            var forms = MuteEVariantsFor(t1, sentenceStart, true, false);
+            if (forms.Count > 0 && !IsWordForMuteE(t1, true))
+                foreach (var f in forms)
+                    if (SoundsAsCore(f, word, sentenceStart)) return true;
+        }
+        return false;
+    }
+
+    private bool SoundsAsCore(string typed, string word, bool sentenceStart)
+    {
+        var t = (typed ?? "").Trim();
+        if (t.Length == 0) return false;
+        if (Elision.IsJoined(word)) return JoinedSoundsAsBelow(t, word, sentenceStart);   // 0.13.0 (plan below-n-elided)
+        var fk = TypedFinished(t);   // 0.13.0 (D42): below N, the letters as a finished word
+        var gk = !sentenceStart && char.IsUpper(t[0]) ? fk : GroupKey(t.ToLowerInvariant(), fk, true, out _, out _);
+        var lower = t.ToLowerInvariant();
+        bool soundedOnly = SoundsOnlyFinalS(lower), sounded = SoundsFinalS(lower) || soundedOnly;
+        var tol = Tolerance;
+        var wl = word.ToLowerInvariant();
+        bool any = false;
+        foreach (var i in LexEntriesOf(wl, true))
+        {
+            any = true;
+            var k = EntryKey(i, true)!;
+            if (!PhoneticKey.HasVowel(k) || !sounded && _endsS[i] || soundedOnly && !_endsS[i]) continue;
+            if (k == gk.Key && PhoneticKey.Match(gk, 0, EntryVowels(i, true), tol, VowelAnchor) != VowelMatch.None) return true;
+            if (k == fk.Key && PhoneticKey.Match(fk, 0, EntryVowels(i, true), tol, VowelAnchor) != VowelMatch.None) return true;
+        }
+        if (any || !_user.Contains(word)) return false;
+        var pk = PhoneticKey.FinishedKey(word);
+        if (!PhoneticKey.HasVowel(pk.Key) || !sounded && FoldEndsS(wl) || soundedOnly && !FoldEndsS(wl)) return false;
+        return pk.Key == gk.Key && PhoneticKey.Match(gk, 0, pk.Vowels, tol, VowelAnchor) != VowelMatch.None
+               || pk.Key == fk.Key && PhoneticKey.Match(fk, 0, pk.Vowels, tol, VowelAnchor) != VowelMatch.None;
+    }
+
+    /// <summary>0.12.x: the vowels of the entry's own Lexique key (0 = none).</summary>
+    private ulong EntryVowels(int i) => _lexPos[i] >= 0 ? _fVow[_lexPos[i]] : _lex1Vow.TryGetValue(i, out var v) ? v : 0;
 
     /// <summary>0.12.0 (the probe): every sound key of <paramref name="word"/> and whether that sound ends in an /s/ the key
     /// drops — the Lexique key of each lexicon entry spelled so (homographs: « est » /ɛ/ and /ɛst/; a personal word the
@@ -477,8 +655,9 @@ public sealed partial class PredictionEngine
     {
         var o = new List<(string, bool)>(2);
         var lower = word.ToLowerInvariant();
-        foreach (var i in LexEntriesOf(lower)) o.Add((EntryKey(i)!, _endsS[i]));
-        if (o.Count == 0 && _user.Contains(word)) o.Add((PhoneticKey.Fold(word), FoldEndsS(lower)));
+        if (Elision.IsJoined(word)) { JoinedSoundKeys(word, o); return o; }   // 0.13.0 (plan below-n-elided): c'est → se
+        foreach (var i in LexEntriesOf(lower, true)) o.Add((EntryKey(i, true)!, _endsS[i]));   // 0.13.0: as below N reads them
+        if (o.Count == 0 && _user.Contains(word)) o.Add((PhoneticKey.FinishedKey(word).Key, FoldEndsS(lower)));
         return o;
     }
 
@@ -486,15 +665,23 @@ public sealed partial class PredictionEngine
     private string? EntryKey(int i) => _lexPos[i] >= 0 ? _fKeys[_lexPos[i]] : _lex1Of.TryGetValue(i, out var k1) ? k1 : null;
 
     /// <summary>The lexicon entries spelled <paramref name="lower"/> (any case) that have their own Lexique key.</summary>
-    private IEnumerable<int> LexEntriesOf(string lower)
+    /// <param name="fin">0.13.0: in the finished-word reading (below N: « je » has the key <c>je</c>).</param>
+    private IEnumerable<int> LexEntriesOf(string lower, bool fin)
     {
         if (!_strip.TryGetValue(PhoneticKey.StripLower(lower), out var l)) yield break;
         foreach (var i in l)
-            if (string.Equals(_e[i].OrthoLower, lower, StringComparison.Ordinal) && _phon[i] != 0 && EntryKey(i) is not null) yield return i;
+            if (string.Equals(_e[i].OrthoLower, lower, StringComparison.Ordinal) && _phon[i] != 0 && EntryKey(i, fin) is not null) yield return i;
     }
 
     /// <summary>Letters ending in s / ce sound the final /s/ a key drops as a plural (« sos » → sauce).</summary>
     private static bool SoundsFinalS(string lower) => lower.EndsWith('s') || lower.EndsWith("ce", StringComparison.Ordinal);
+
+    /// <summary>0.13.0 (D43, owner 2026-12-17): typed letters ending in « ss », « sse » or « sses » can only sound a final /s/
+    /// (« oss », « grosse »): no mute plural s there. The keys drop every final /s/ (both sides), so the finished-word reading
+    /// keeps only the words whose pronunciation ends in /s/. Not under <see cref="PhoneticKey.LoneEAnchor"/> (the 0.12 group).</summary>
+    private static bool SoundsOnlyFinalS(string lower) =>
+        !PhoneticKey.LoneEAnchor && (lower.EndsWith("ss", StringComparison.Ordinal) || lower.EndsWith("sse", StringComparison.Ordinal)
+                                     || lower.EndsWith("sses", StringComparison.Ordinal));
 
     /// <summary>A spelling whose fold may have dropped a sounded final /s/: an s, ce, sse or a consonant + se (« bus »,
     /// « place », « plasse », « danse »; not « rose », /z/).</summary>
@@ -505,17 +692,33 @@ public sealed partial class PredictionEngine
     /// lexicon knows: one of its entries has the group's key and passes the group's rule (the typed word's pronunciation
     /// <paramref name="refPhon"/>, else no dropped final /s/ unless the letters sound it). Another: its fold is the key or
     /// the letters' fold, and it does not end in s / ce unless the letters do.</summary>
-    private bool PersonalSoundsLike(string lower, string key, string fold, int refPhon, bool sounded)
+    /// <returns>0.12.x (D40): <see cref="VowelMatch.None"/> when it does not; else whether its vowels meet the letters'
+    /// exactly or only through a ticked vowel pair (a personal « tou » joins « tu » only with u / ou).</returns>
+    /// <param name="fin">0.13.0 (D42): below N, in the finished-word reading.</param>
+    /// <param name="soundedOnly">0.13.0 (D43): the letters end in « ss » / « sse »: only a sounded final /s/.</param>
+    private VowelMatch PersonalSoundsLike(string lower, in SoundKey key, in SoundKey fold, int refPhon, bool sounded, bool fin,
+                                          bool soundedOnly = false)
     {
         bool known = false;
-        foreach (var i in LexEntriesOf(lower))
+        var tol = Tolerance;
+        var best = VowelMatch.None;
+        foreach (var i in LexEntriesOf(lower, fin))
         {
             known = true;
-            if (EntryKey(i) == key && (refPhon != 0 ? _phon[i] == refPhon : !(_endsS[i] && !sounded))) return true;
+            if (EntryKey(i, fin) == key.Key && (refPhon != 0 ? PhonOf(i, fin) == refPhon : !(_endsS[i] && !sounded) && !(soundedOnly && !_endsS[i])))
+            {
+                var m = SoundMatch(key, 0, EntryVowels(i, fin), tol);
+                if (m == VowelMatch.Exact) return m;
+                if (m == VowelMatch.Tolerant) best = m;
+            }
         }
-        if (known) return false;
-        var f = PhoneticKey.Fold(lower);
-        return (f == key || f == fold) && (sounded || !FoldEndsS(lower));
+        if (known) return best;
+        var f = fin ? PhoneticKey.FinishedKey(lower) : PhoneticKey.FoldKey(lower);
+        if (!(sounded || !FoldEndsS(lower)) || soundedOnly && !FoldEndsS(lower)) return VowelMatch.None;
+        var r = VowelMatch.None;
+        if (f.Key == key.Key) r = SoundMatch(key, 0, f.Vowels, tol);
+        if (r != VowelMatch.Exact && f.Key == fold.Key && SoundMatch(fold, 0, f.Vowels, tol) is var m2 && m2 != VowelMatch.None) r = m2;
+        return r;
     }
 
     /// <summary>Every lemma of <paramref name="a"/> is in <paramref name="b"/>.</summary>

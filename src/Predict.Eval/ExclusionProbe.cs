@@ -11,7 +11,8 @@ namespace PredictEval;
 /// context and after « le », « la », « un », « il est », « c'est », with ch/j and with all five sound pairs; its edit-1
 /// variants and its fold checked (<see cref="PredictionEngine.Check"/>; <c>--edits</c> also predicts them); the next word after
 /// its 20 most frequent corpus predecessors (bigrams and trigrams); 0.11.0: glued after a clitic and a subject + clitic (bar and ≈); the same prefixes with every listed form as a personal
-/// word and a « Mes fautes » target; 0.12.0 (I6): from <see cref="PredictionEngine.SameSoundFrom"/> letters each prefix also
+/// word and a « Mes fautes » target; 0.12.0 (I6): from <see cref="PredictionEngine.SameSoundMoreFrom"/> letters (0.13.0: 1 in
+/// the default First mode) each prefix also
 /// asks <see cref="PredictionEngine.SameSoundMore"/> (the arrow's next pages). A failure is a listed form in a top-8 / ≈ list, or a word the safety net had to drop
 /// (<see cref="PredictionEngine.ExcludedLate"/> grew: a source that does not filter). <b>Ids and counts only</b>: a form is
 /// named by its <c>forms.tsv</c> id (<c>F00012</c>), a grammar form by its rank in ordinal order (<c>G0003</c>).
@@ -23,6 +24,8 @@ internal static class ExclusionProbe
     /// <summary>0.11.0: the glued prefixes of the probe (« » alone = a 0.10.2 joined form; a subject = a three-word one).</summary>
     private static readonly string[] GluedSubjects = { "", "j", "je", "tu", "il", "ils", "elle", "on" };
     private static readonly string[] GluedClitics = { "m", "t", "s", "l", "n" };
+    /// <summary>0.13.0 (plan below-n-elided): the bare forms of the below-N elided forms, as typed.</summary>
+    private static readonly string[] BelowBare = { "j", "m", "t", "s", "c", "n", "l", "d", "qu", "k" };
 
     public static int Run(PredictionEngine eng, string dbPath, string? formsTsv, bool edits)
     {
@@ -63,10 +66,10 @@ internal static class ExclusionProbe
         }
 
         var keepTol = eng.Tolerance;
-        foreach (var pairs in new[] { SoundPairs.ChJ, SoundPairsInfo.All })
+        foreach (var pairs in new[] { SoundPairs.ChJ, SoundPairsInfo.Voicing, SoundPairsInfo.All })
         {
             eng.Tolerance = pairs;
-            var tag = pairs == SoundPairs.ChJ ? "chj" : "all5";
+            var tag = pairs == SoundPairs.ChJ ? "chj" : pairs == SoundPairsInfo.Voicing ? "all5" : "all7";
             foreach (var f in forms)
             {
                 var fid = id[f];
@@ -77,7 +80,7 @@ internal static class ExclusionProbe
                         var pre = f[..p];
                         Bar(fid, $"{tag} prefix {p} ctx {c}", () => eng.Predict(pre, ctx.Length == 0 ? null : ctx, 8, ctx.Length == 0));
                         // 0.12.0 (I6, D39): the arrow's next pages (nothing visible: the whole group but the typed word)
-                        if (p >= eng.SameSoundFrom)
+                        if (p >= eng.SameSoundMoreFrom)
                             Bar(fid, $"{tag} same-sound pages {p} ctx {c}", () => eng.SameSoundMore(pre, ctx.Length == 0 ? null : ctx, Array.Empty<string>(), ctx.Length == 0));
                     }
                 Check(fid, $"{tag} check", f);
@@ -107,6 +110,21 @@ internal static class ExclusionProbe
         }
         Console.WriteLine(FormattableString.Invariant($"probe: + glued forms: {queries} queries, {sw.Elapsed.TotalSeconds:0.0} s"));
 
+        // 0.13.0 (plan below-n-elided): each form glued after a bare form, asked as the below-N bar (its elided forms: « l » +
+        // the form must never bring « l'form »), at a sentence start and after « il »
+        foreach (var f in forms)
+        {
+            var fid = id[f];
+            var lower = f.ToLowerInvariant();
+            foreach (var b in BelowBare)
+            {
+                var typed = b + lower;
+                Bar(fid, "below-N glued", () => eng.PredictSameSoundOnly(typed, null, 11, true));
+                Bar(fid, "below-N glued after il", () => eng.PredictSameSoundOnly(typed, new[] { "il" }, 11, false));
+            }
+        }
+        Console.WriteLine(FormattableString.Invariant($"probe: + below-N glued forms: {queries} queries, {sw.Elapsed.TotalSeconds:0.0} s"));
+
         // the next word after each form's corpus predecessors (one scan of each table, then the top 20 per form)
         var (bi, tri) = Predecessors(dbPath, forms);
         foreach (var f in forms)
@@ -129,7 +147,7 @@ internal static class ExclusionProbe
             {
                 var pre = f[..p];
                 Bar(fid, $"personal prefix {p}", () => eng.Predict(pre, new[] { "le" }, 8));
-                if (p >= eng.SameSoundFrom) Bar(fid, $"personal same-sound pages {p}", () => eng.SameSoundMore(pre, new[] { "le" }, Array.Empty<string>(), false));   // I6
+                if (p >= eng.SameSoundMoreFrom) Bar(fid, $"personal same-sound pages {p}", () => eng.SameSoundMore(pre, new[] { "le" }, Array.Empty<string>(), false));   // I6
             }
             var typo = PhoneticKey.StripLower(f) + "x";
             Bar(fid, "« Mes fautes » spelling", () => eng.Predict(typo, null, 8, true));

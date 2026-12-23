@@ -74,6 +74,7 @@ public class HelpTests
     [InlineData("apres-n-lettres", false, "SettingsMinLetters")]   // 0.12.0 (D36): « Proposer des mots après N lettres »
     [InlineData("entrainement", true, "SettingsTraining")]         // 0.12.0 (D37): « Mode entraînement » (Mots tab)
     [InlineData("fleche-meme-son", false, "SettingsSameSoundPages")]   // 0.12.0 (D39): the arrows ◀ ▶ of the same-sound pages
+    [InlineData("meme-son-d-abord", false, "SettingsSameSoundFirst")]   // 0.13.0 (D43): « Mots de même son en premier (homophones) »
     [InlineData(null, false, "Settings")]        // Aperçu, the Enregistrer / Annuler buttons
     [InlineData(null, true, "MyWords")]          // elsewhere on the « Mots » tab
     [InlineData("inconnu", false, "Settings")]
@@ -173,7 +174,7 @@ public class HelpTests
         // every « ? » of Réglages (aide:<name> tags) leads to a topic other than the default page
         var xaml = File.ReadAllText(Path.Combine(AppLikeDir(), "src", "Predict.Keyboard", "SettingsWindow.xaml"));
         var names = Regex.Matches(xaml, @"Tag=""aide:([a-z-]+)""").Select(m => m.Groups[1].Value).Distinct().ToList();
-        Assert.Equal(8, names.Count);   // 0.12.0: + apres-n-lettres (D36), + fleche-meme-son (D39)
+        Assert.Equal(9, names.Count);   // 0.12.0: + apres-n-lettres (D36), + fleche-meme-son (D39); 0.13.0: + meme-son-d-abord (D43)
         Assert.All(names, n => Assert.NotEqual(HelpTopic.Settings, HelpLinks.ForSettings(n, false)));
     }
 }

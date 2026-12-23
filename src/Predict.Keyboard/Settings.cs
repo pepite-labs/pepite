@@ -47,13 +47,18 @@ internal sealed record ReadingSettings(bool Enabled = true, bool? ClipboardFallb
 
 /// <summary>« Sons que l'élève confond » (plan dys-sound-tolerance Phase 2, D33): the voicing pairs whose swap the engine
 /// tolerates (« chardin » → jardin). ch/j is on by default (owner Q-B), the four others are off; per profile, inherited
-/// from « Classe » and lockable per leaf (<c>words.soundPairs.chj</c> …) like any other setting.</summary>
-internal sealed record SoundPairSettings(bool ChJ = true, bool FV = false, bool KG = false, bool TD = false, bool PB = false)
+/// from « Classe » and lockable per leaf (<c>words.soundPairs.chj</c> …) like any other setting. 0.12.x (plan sound-key-vowels,
+/// D40): the vowel pairs « é / è » (<c>words.soundPairs.ee</c>, on by default, owner Q2) and « u / ou » (<c>.uou</c>, off,
+/// Q1); a file without them takes these defaults (Q8, nothing rewritten). 0.13.0 (plan gj-letter, D44): the letter
+/// confusion « g / j (lettre) » (<c>.gj</c>, off by default: owner 2026-12-17, after the bars of 3), the same way.</summary>
+internal sealed record SoundPairSettings(bool ChJ = true, bool FV = false, bool KG = false, bool TD = false, bool PB = false,
+                                         bool UOu = false, bool EE = true, bool GJ = false)
 {
     /// <summary>The pairs as the engine's <see cref="PredictionEngine.Tolerance"/>.</summary>
     public SoundPairs ToEngine() =>
         (ChJ ? SoundPairs.ChJ : 0) | (FV ? SoundPairs.FV : 0) | (KG ? SoundPairs.KG : 0) |
-        (TD ? SoundPairs.TD : 0) | (PB ? SoundPairs.PB : 0);
+        (TD ? SoundPairs.TD : 0) | (PB ? SoundPairs.PB : 0) | (UOu ? SoundPairs.UOu : 0) | (EE ? SoundPairs.EE : 0) |
+        (GJ ? SoundPairs.GJ : 0);
 }
 
 /// <summary>PBKDF2 hash of the adult PIN (designed in iteration 3, used from iteration 6).</summary>
@@ -76,17 +81,39 @@ internal sealed record AppSettings(
     ReadingSettings? Reading = null, bool Welcome = true, bool SpellingIndicator = true, bool NamePictures = true,
     ClickMode Click = ClickMode.ListenDouble, bool KeysListenFirst = true, bool ListenShiftKeys = false, bool ListenButton = false,
     SoundPairSettings? Sounds = null, int MinLetters = AppSettings.DefaultMinLetters, bool Training = false,
-    PluralPictures Plural = PluralPictures.Twice, bool SameSoundPages = true)
+    PluralPictures Plural = PluralPictures.Twice, bool SameSoundPages = true, bool SameSoundFirst = true)
 {
     public const int Schema = 1;
     public const int MinWords = 1, MaxWords = 8;
     /// <summary>0.12.0 (teacher feedback, D36): « Proposer des mots après N lettres ». Below N letters the bar holds only the
-    /// words that sound exactly like the letters, with none it is empty (no next word after a space). Default 1 for everyone,
-    /// upgraders included (owner decisions 1, 8); the window offers 1–4; 0 = « dès l'espace » (the bar before 0.12.0, next word
-    /// included) is valid only in a settings or machine file (school deployments), never offered in the window.</summary>
-    public const int DefaultMinLetters = 1, MinMinLetters = 0, MaxMinLetters = 4, FirstOfferedMinLetters = 1;
+    /// words that sound exactly like the letters, with none it is empty (no next word after a space). The window offers 1–4;
+    /// 0 = « dès l'espace » (the bar before 0.12.0, next word included) is valid only in a settings or machine file (school
+    /// deployments), never offered in the window. 0.13.0 (D36 amended, owner 2026-12-17): the built-in default is 3 for the
+    /// profiles made from 0.13.0 on, and stays <see cref="LegacyMinLetters"/> = 1 for the profiles made before
+    /// (<see cref="Builtin"/>, <see cref="Profile.DefaultsRevision"/>).</summary>
+    public const int DefaultMinLetters = 3, LegacyMinLetters = 1, MinMinLetters = 0, MaxMinLetters = 4, FirstOfferedMinLetters = 1;
+
+    /// <summary>0.13.0 (D36 amended): which built-in defaults a profile sits on. <see cref="LegacyDefaults"/> = a profile made
+    /// before 0.13.0 (no <c>defaultsRevision</c> in its file: « Proposer des mots après » 1), <see cref="CurrentDefaults"/> =
+    /// made by 0.13.0 or later (3). The built-in layer is the lowest one, so the machine defaults, « Classe », the profile's
+    /// own choice and the machine locks all still win over it; nothing is rewritten in an existing file.</summary>
+    public const int LegacyDefaults = 1, CurrentDefaults = 2;
+
+    /// <summary>Every built-in revision (« Classe » is saved against all of them, <see cref="SettingsLayering.NewUserLayer"/>).</summary>
+    public static readonly IReadOnlyList<int> Revisions = new[] { LegacyDefaults, CurrentDefaults };
+
+    /// <summary>The built-in defaults of a profile of revision <paramref name="defaultsRevision"/> (a later revision, written by
+    /// a newer Pépite, reads as the current one). FROZEN: a profile's file does not hold the values it never chose, so
+    /// changing any default here silently changes every existing profile. A new default needs a new revision (a new
+    /// constant, a case here, <see cref="Revisions"/>); <c>MinLettersDefaultTests.Builtin_Defaults_Are_Frozen</c> pins both
+    /// layers as literal JSON and fails on any change.</summary>
+    public static AppSettings Builtin(int defaultsRevision) =>
+        defaultsRevision < CurrentDefaults ? new AppSettings() with { MinLetters = LegacyMinLetters } : new AppSettings();
     // 0.12.0 (teacher feedback I6, D39): « Flèches ◀ ▶ : autres mots de même son » (SameSoundPages, on by default, per
     // profile, lockable): when the bar cannot show every same-sound word, the arrows page through them (F9 / Maj+F9)
+    // 0.13.0 (D43, owner Q6): « Mots de même son en premier (homophones) » (SameSoundFirst, on by default for every profile —
+    // the same value in both revisions, so no new revision — per profile, lockable, inherited from « Classe »): from the
+    // first letter the words that sound exactly like the letters come before the completions
     // 0.12.0 (teacher feedback, D37): « Mode entraînement » (Training, off by default, per profile, lockable): no word while the
     // pupil writes, the marker alone (✓ included) on the finished word and the word read; see KeyboardController.Update
 
@@ -170,6 +197,8 @@ internal sealed record AppSettings(
                 ["pluralPictures"] = PluralNames[Plural],
                 // 0.12.0 (D39): the arrows ◀ ▶ of the same-sound pages; on by default, per profile, lockable
                 ["sameSoundPages"] = SameSoundPages,
+                // 0.13.0 (D43): the same-sound block first (homophones); on by default, per profile, lockable
+                ["sameSoundFirst"] = SameSoundFirst,
                 // 2026-11-25 owner: listen before inserting — the click mode (default listenDouble: a click listens, a
                 // double click or a right-click inserts) and the F-keys mode (default: 1st press listens, 2nd inserts),
                 // independent, also for users who never set them; A (Shift+F1…F8 speaks; off), D (speaker band; off)
@@ -179,6 +208,8 @@ internal sealed record AppSettings(
                 ["soundPairs"] = new JsonObject
                 {
                     ["chj"] = Sounds.ChJ, ["fv"] = Sounds.FV, ["kg"] = Sounds.KG, ["td"] = Sounds.TD, ["pb"] = Sounds.PB,
+                    ["ee"] = Sounds.EE, ["uou"] = Sounds.UOu,   // 0.12.x (D40)
+                    ["gj"] = Sounds.GJ,                         // 0.13.0 (D44)
                 },
             },
             ["bar"] = bar,
@@ -208,10 +239,12 @@ internal sealed record AppSettings(
         };
     }
 
-    /// <summary>Tolerant parse of a (merged) settings object, then <see cref="Validated"/>.</summary>
-    public static AppSettings FromJson(JsonObject? o)
+    /// <summary>Tolerant parse of a (merged) settings object, then <see cref="Validated"/>. A missing or mistyped value takes
+    /// the value of <paramref name="defaults"/> (null = the current built-in defaults; <see cref="SettingsLayering.Merge(JsonObject?, JsonObject?, JsonObject?, JsonObject?, JsonObject?, int)"/>
+    /// passes the profile's <see cref="Builtin"/>).</summary>
+    public static AppSettings FromJson(JsonObject? o, AppSettings? defaults = null)
     {
-        var d = new AppSettings();
+        var d = defaults ?? new AppSettings();
         var sd = d.Speech;
         var w = o?["words"] as JsonObject;
         var b = o?["bar"] as JsonObject;
@@ -254,15 +287,19 @@ internal sealed record AppSettings(
             ListenShiftKeys: Bool(w?["listenShiftKeys"]) ?? d.ListenShiftKeys,
             ListenButton: Bool(w?["listenButton"]) ?? d.ListenButton,
             Sounds: new SoundPairSettings(Bool(sp?["chj"]) ?? spd.ChJ, Bool(sp?["fv"]) ?? spd.FV, Bool(sp?["kg"]) ?? spd.KG,
-                                          Bool(sp?["td"]) ?? spd.TD, Bool(sp?["pb"]) ?? spd.PB),
-            // 0.12.0 (D36): absent (every file before 0.12.0) = the default 1, no schema bump; out of range clamped by Validated
+                                          Bool(sp?["td"]) ?? spd.TD, Bool(sp?["pb"]) ?? spd.PB,
+                                          Bool(sp?["uou"]) ?? spd.UOu, Bool(sp?["ee"]) ?? spd.EE, Bool(sp?["gj"]) ?? spd.GJ),
+            // 0.12.0 (D36): absent = the default (0.13.0: of the profile's revision, 1 or 3; see Builtin), no schema bump; out
+            // of range clamped by Validated
             MinLetters: Int(w?["minLetters"]) ?? d.MinLetters,
             // 0.12.0 (D37): absent (every file before 0.12.0) = off
             Training: Bool(w?["training"]) ?? d.Training,
             // 0.12.0 (D38): absent (every file before 0.12.0) = twice, the default for everyone
             Plural: ParseEnum(w?["pluralPictures"], PluralNames, d.Plural),
             // 0.12.0 (D39): absent (every file before 0.12.0) = on
-            SameSoundPages: Bool(w?["sameSoundPages"]) ?? d.SameSoundPages).Validated();
+            SameSoundPages: Bool(w?["sameSoundPages"]) ?? d.SameSoundPages,
+            // 0.13.0 (D43): absent (every file before 0.13.0) = on, the default for every profile (owner Q6)
+            SameSoundFirst: Bool(w?["sameSoundFirst"]) ?? d.SameSoundFirst).Validated();
     }
 
     private static T ParseEnum<T>(JsonNode? n, IReadOnlyDictionary<T, string> names, T def) where T : struct

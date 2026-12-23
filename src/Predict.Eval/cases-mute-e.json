@@ -1,0 +1,304 @@
+[
+  {
+    "category": "mute-e",
+    "context": "une",
+    "typed": "fam",
+    "intended": "femme"
+  },
+  {
+    "category": "mute-e",
+    "context": "c'est ma",
+    "typed": "fam",
+    "intended": "femme"
+  },
+  {
+    "category": "mute-e",
+    "context": "il est grand",
+    "typed": "kom",
+    "intended": "comme"
+  },
+  {
+    "category": "mute-e",
+    "context": "un",
+    "typed": "om",
+    "intended": "homme"
+  },
+  {
+    "category": "mute-e",
+    "context": "cet",
+    "typed": "om",
+    "intended": "homme"
+  },
+  {
+    "category": "mute-e",
+    "context": "sur la",
+    "typed": "sen",
+    "intended": "scène"
+  },
+  {
+    "category": "mute-e",
+    "context": "la salle est",
+    "typed": "plen",
+    "intended": "pleine"
+  },
+  {
+    "category": "mute-e",
+    "context": "ma",
+    "typed": "kopin",
+    "intended": "copine"
+  },
+  {
+    "category": "mute-e",
+    "context": "une",
+    "typed": "kris",
+    "intended": "crise"
+  },
+  {
+    "category": "mute-e",
+    "context": "le roi est sur son",
+    "typed": "tron",
+    "intended": "trône"
+  },
+  {
+    "category": "mute-e",
+    "context": "la",
+    "typed": "ren",
+    "intended": "reine"
+  },
+  {
+    "category": "mute-e",
+    "context": "le",
+    "typed": "telefon",
+    "intended": "téléphone"
+  },
+  {
+    "category": "mute-e",
+    "context": "de la",
+    "typed": "krem",
+    "intended": "crème"
+  },
+  {
+    "category": "mute-e",
+    "context": "son",
+    "typed": "am",
+    "intended": "âme"
+  },
+  {
+    "category": "mute-e",
+    "context": "une",
+    "typed": "kan",
+    "intended": "canne"
+  },
+  {
+    "category": "mute-e",
+    "context": "un",
+    "typed": "jen",
+    "intended": "jeune"
+  },
+  {
+    "category": "mute-e",
+    "context": "la",
+    "typed": "semen",
+    "intended": "semaine"
+  },
+  {
+    "category": "mute-e",
+    "context": "il faut que je",
+    "typed": "pren",
+    "intended": "prenne"
+  },
+  {
+    "category": "mute-e",
+    "context": "le",
+    "typed": "dom",
+    "intended": "dôme"
+  },
+  {
+    "category": "mute-e",
+    "context": "à la",
+    "typed": "plag",
+    "intended": "plage"
+  },
+  {
+    "category": "mute-e",
+    "context": "de la",
+    "typed": "glac",
+    "intended": "glace"
+  },
+  {
+    "category": "mute-e-plural",
+    "context": "des",
+    "typed": "fams",
+    "intended": "femme"
+  },
+  {
+    "category": "mute-e-plural",
+    "context": "les",
+    "typed": "oms",
+    "intended": "homme"
+  },
+  {
+    "category": "mute-e-plural",
+    "context": "mes",
+    "typed": "kopins",
+    "intended": "copine"
+  },
+  {
+    "category": "mute-e-prefix",
+    "context": "une",
+    "typed": "lun",
+    "intended": "lune",
+    "minLetters": 4
+  },
+  {
+    "category": "mute-e-prefix",
+    "context": "une",
+    "typed": "pom",
+    "intended": "pomme",
+    "minLetters": 4
+  },
+  {
+    "category": "mute-e-prefix",
+    "context": "la",
+    "typed": "plum",
+    "intended": "plume",
+    "minLetters": 5
+  },
+  {
+    "category": "mute-e-prefix",
+    "context": "la",
+    "typed": "flam",
+    "intended": "flamme",
+    "minLetters": 5
+  },
+  {
+    "category": "mute-e-prefix",
+    "context": "la",
+    "typed": "gam",
+    "intended": "gamme",
+    "minLetters": 4
+  },
+  {
+    "category": "mute-e-prefix",
+    "context": "une",
+    "typed": "lam",
+    "intended": "lame",
+    "minLetters": 4
+  },
+  {
+    "category": "mute-e-guard",
+    "typed": "kan",
+    "intended": "quand"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "le",
+    "typed": "fon",
+    "intended": "fond"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "il",
+    "typed": "ren",
+    "intended": "rend"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "je",
+    "typed": "pren",
+    "intended": "prend"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "le",
+    "typed": "tron",
+    "intended": "tronc"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "il y a",
+    "typed": "lontan",
+    "intended": "longtemps"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "tu en veux",
+    "typed": "kon",
+    "intended": "combien",
+    "minLetters": 1
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "il",
+    "typed": "fon",
+    "intended": "font"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "le",
+    "typed": "pon",
+    "intended": "pont"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "le",
+    "typed": "ban",
+    "intended": "banc"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "au",
+    "typed": "fon",
+    "intended": "fond"
+  },
+  {
+    "category": "mute-e-guard",
+    "context": "le",
+    "typed": "plom",
+    "intended": "plomb"
+  },
+  {
+    "category": "mute-e-word",
+    "typed": "en",
+    "intended": "en",
+    "never": [
+      "haine"
+    ]
+  },
+  {
+    "category": "mute-e-word",
+    "context": "il y",
+    "typed": "an",
+    "intended": "an",
+    "never": [
+      "âne"
+    ]
+  },
+  {
+    "category": "mute-e-word",
+    "typed": "on",
+    "intended": "on"
+  },
+  {
+    "category": "mute-e-word",
+    "typed": "un",
+    "intended": "un"
+  },
+  {
+    "category": "mute-e-word",
+    "context": "le",
+    "typed": "son",
+    "intended": "son"
+  },
+  {
+    "category": "mute-e-word",
+    "context": "c'est",
+    "typed": "bon",
+    "intended": "bon"
+  },
+  {
+    "category": "mute-e-word",
+    "typed": "ton",
+    "intended": "ton"
+  }
+]

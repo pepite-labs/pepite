@@ -97,12 +97,44 @@ using Predict.Core;
 //                               labelling (--neg-dump, appended; held-out text: keep it outside the repository); --neg-offered:
 //                               every group offered, one per line (scan_dumps.py --text); [--nv-margin F] Negation.NousVousMargin
 //        0.11.0, sound confusions (any mode; plan dys-sound-tolerance):
-//        [--sound-pairs none|chj|chj,fv,kg,td,pb|all5] [--w-tolerant F] [--tolerant-from N] [--tolerant-check-from N]
-//                               PredictionEngine.Tolerance / WTolerant / TolerantFrom / TolerantCheckFrom
+//        [--sound-pairs none|chj|chj,fv,kg,td,pb|all5|ee|uou|all7] [--w-tolerant F] [--tolerant-from N] [--tolerant-check-from N]
+//                               PredictionEngine.Tolerance / WTolerant / TolerantFrom / TolerantCheckFrom (default chj, ee)
+//        0.12.x, vowels in the sound key (plan sound-key-vowels): [--w-tolerant-vowel F] PredictionEngine.WTolerantVowel;
+//        [--vowel-anchor]       every e-like vowel joins the others (the regression anchor: with --sound-pairs chj,ee,uou and
+//                               --w-tolerant-vowel 0, the 0.12.0 results byte for byte)
+//        0.13.0, « g / j (lettre) » (plan gj-letter, D44): --sound-pairs …,gj | all8; [--w-tolerant-letter F] [--gj-from N]
+//                               PredictionEngine.WTolerantLetter / GjFrom; a « gj: » line (the Predict queries that looked for
+//                               j- words, and those whose bar showed one) when any query did
+//        Predict.Eval <db> <heldout.txt> --gj-noise [--max N]   the prefixes with an eligible g of the held-out words that
+//                               start with g: GJ off vs on (the run's pairs ± gj), bars of 8 and of 3 — the bars with a j-
+//                               word, the bars the gold word left, and the top-1 changes
+//        0.13.0, the forgotten mute e (plan forgotten-mute-e, D46; « fam » → femme): [--mute-e 0|1] [--w-tolerant-mute-e F]
+//                               PredictionEngine.ForgottenMuteE (on) / WTolerantMuteE; a « mute-e: » line (the same-sound
+//                               queries that looked up forgotten-e forms, and those whose result showed a word found so) when
+//                               any query did; cases: Predict.Eval/cases-mute-e.json
+//        Predict.Eval <db> <heldout.txt> --mute-e-noise [--max N]   each held-out word typed letter by letter after the words
+//                               before it: the prefixes with a forgotten-e form (letters that are no word), those whose key the
+//                               e changes, by case (nasal m / n, c / g, s → z, plural « es »); there, the forgotten mute e off
+//                               vs on, bars of 8 and of 3: a new word in the bar, the gold word pushed out, the top-1 changes
+//        0.13.0, a lone final e (plan lone-final-e, limited variant, D42): [--lone-e-anchor] no finished-word reading below N
+//                               and in the ≈ list (« ge » → nothing, as in 0.12), read before the load, no line printed:
+//                               the 0.12 results byte for byte
+//        0.13.0, elided forms below N letters (plan below-n-elided; « cè » → c'est): [--below-splits 0|1] [--below-split-max N]
+//                               PredictionEngine.SameSoundOnlySplits / SameSoundOnlySplitMax (on, 3); with --min-letters-probe the
+//                               probe also counts the joined forms offered and the nonsense ones (target 0) and times the below-N
+//                               queries (p50 / p99); --glued --min-letters N adds the elided pairs whose glued spelling (and, for
+//                               c' s' n' qu' + est, bare + « è ») has fewer than N letters: top-1 / hit@8 in the below-N bar;
+//                               cases: Predict.Eval/cases-min-elided.json (min-elided, min-elided-guard)
 //        0.11.2, same-sound words (any mode; « sin » → saint, sein, sain):
 //        [--same-sound off|inbar|afterfirst] [--same-sound-from N] [--same-sound-first-from N] [--same-sound-floor F]
 //        [--same-sound-max N]   PredictionEngine.SameSoundMode / SameSoundFrom / SameSoundFirstFrom / SameSoundFloor /
 //                               SameSoundMax (0 = ⌈ExactBar / 2⌉, at most 4); cases: Predict.Eval/cases-homophones.json
+//        0.13.0, same-sound words first (plan same-sound-first, D43; the default, « --same-sound first »; afterfirst = the
+//                               setting off): [--sound-first-from N] [--sound-first-margin F|inf] [--sound-first-max N]
+//                               PredictionEngine.SoundFirstFrom (1) / SoundFirstMargin (+∞: the block always first) /
+//                               SoundFirstMax (0 = the whole bar); [--sound-first-floor F] SoundFirstFloor (2 per million:
+//                               a rarer lexicon word of the block goes to the arrows; 0 = off); held-out and cases print a « block first » line (the
+//                               Predict queries that asked for the block, and those where it was placed)
 //        Predict.Eval <db> dys-sound/dys-sound-cases.json [--split dev|test|all]   cases and spelling cases with an "id":
 //                               even = dev, odd = test (default all); spelling: per « dys-* » category with a target, ≈ recall,
 //                               the target among the candidates, first in the Check order, first with the words before
@@ -119,6 +151,7 @@ using Predict.Core;
 //        [--min-letters-probe]  held-out: every word of a below-N bar must have the letters' sound key (or be the typed word),
 //                               with a vowel and no dropped final /s/ unless the letters end in s / ce; [--user <mots.json>] adds personal words;
 //                               the violations are counted (target 0), the first ones printed
+//        cases: an optional "soundPairs" (0.12.x: the case's own pairs, --sound-pairs syntax)
 //        cases: an optional "minLetters" (the case's own N) and "never" (words that must not be in its bar); an empty
 //                               "intended" = the bar must be empty (Predict.Eval/cases-min-letters.json)
 //        0.12.0, the « page suivante » arrow of the same-sound words (plan teacher-feedback-0.12 I6, D39):
@@ -136,6 +169,9 @@ var db = args.Length > 0 ? args[0] : "Data.Build/out/prediction.sqlite";
 var target = args.Length > 1 ? args[1] : "Predict.Eval/cases.json";
 int Arg(string name, int def) { int i = Array.IndexOf(args, name); return i >= 0 && i + 1 < args.Length ? int.Parse(args[i + 1]) : def; }
 
+// 0.13.0 (plan lone-final-e): the regression anchor is process-wide and read by the load; no line is printed for it, so an
+// anchor run's output can be compared with the 0.12 binary's byte for byte
+if (args.Contains("--lone-e-anchor")) PhoneticKey.LoneEAnchor = true;
 using var engine = PredictionEngine.Load(db);
 Console.WriteLine(engine.UnlistedCount > 0 ? $"spelling reference: {engine.UnlistedCount} unlisted" : "spelling reference: absent");
 if (args.Contains("--no4gram")) engine.UseFourgrams = false;
@@ -262,24 +298,53 @@ if (new[] { "--est", "--no-est", "--split3", "--no-split3", "--expr", "--no-expr
 // 0.11.0: sound confusions (plan dys-sound-tolerance); the line is printed only when a flag is given, so the default run's
 // output is as before
 if (ArgS("--sound-pairs") is { } soundPairs) engine.Tolerance = SoundPairsInfo.Parse(soundPairs);
+if (ArgS("--w-tolerant-vowel") is { } wtv) engine.WTolerantVowel = double.Parse(wtv, System.Globalization.CultureInfo.InvariantCulture);
+if (args.Contains("--vowel-anchor")) engine.VowelAnchor = true;
 engine.WTolerant = ArgD("--w-tolerant", engine.WTolerant);
 engine.TolerantFrom = Arg("--tolerant-from", engine.TolerantFrom);
 engine.TolerantCheckFrom = Arg("--tolerant-check-from", engine.TolerantCheckFrom);
-if (args.Contains("--sound-pairs") || args.Contains("--w-tolerant") || args.Contains("--tolerant-from") || args.Contains("--tolerant-check-from"))
-    Console.WriteLine(FormattableString.Invariant($"sound pairs: {SoundPairsInfo.Describe(engine.Tolerance)}, WTolerant {engine.WTolerant}, from {engine.TolerantFrom}, check from {engine.TolerantCheckFrom}, max swaps {engine.TolerantMaxSwaps}"));
+// 0.13.0 (plan gj-letter, D44): « g / j (lettre) »'s penalty and its first letter
+engine.WTolerantLetter = ArgD("--w-tolerant-letter", engine.WTolerantLetter);
+engine.GjFrom = Arg("--gj-from", engine.GjFrom);
+if (args.Contains("--sound-pairs") || args.Contains("--w-tolerant") || args.Contains("--tolerant-from") || args.Contains("--tolerant-check-from")
+    || args.Contains("--w-tolerant-vowel") || args.Contains("--vowel-anchor") || args.Contains("--w-tolerant-letter") || args.Contains("--gj-from"))
+    Console.WriteLine(FormattableString.Invariant($"sound pairs: {SoundPairsInfo.Describe(engine.Tolerance)}, WTolerant {engine.WTolerant}, WTolerantVowel {engine.WTolerantVowel}{(engine.VowelAnchor ? " (vowel anchor)" : "")}, from {engine.TolerantFrom}, check from {engine.TolerantCheckFrom}, max swaps {engine.TolerantMaxSwaps}")
+                      + ((engine.Tolerance & SoundPairs.GJ) != 0 || args.Contains("--w-tolerant-letter") || args.Contains("--gj-from")
+                          ? FormattableString.Invariant($", WTolerantLetter {engine.WTolerantLetter}, gj from {engine.GjFrom}") : ""));
 // 0.11.2: same-sound words; the line is printed only when a flag is given, so the default run's output is as before
 if (ArgS("--same-sound") is { } sameSound) engine.SameSoundMode = ParseSameSound(sameSound);
 engine.SameSoundFrom = Arg("--same-sound-from", engine.SameSoundFrom);
 engine.SameSoundFirstFrom = Arg("--same-sound-first-from", engine.SameSoundFirstFrom);
 engine.SameSoundFloor = ArgD("--same-sound-floor", engine.SameSoundFloor);
 engine.SameSoundMax = Arg("--same-sound-max", engine.SameSoundMax);
-if (new[] { "--same-sound", "--same-sound-from", "--same-sound-first-from", "--same-sound-floor", "--same-sound-max" }.Any(args.Contains))
-    Console.WriteLine(FormattableString.Invariant($"same-sound words: {engine.SameSoundMode}, from {engine.SameSoundFrom}, first from {engine.SameSoundFirstFrom}, floor {engine.SameSoundFloor} per million, max {engine.SameSoundMax}"));
+// 0.13.0 (plan same-sound-first, D43): the block first (the default) — from N letters, its margin, its page-1 cap
+engine.SoundFirstFrom = Arg("--sound-first-from", engine.SoundFirstFrom);
+if (ArgS("--sound-first-margin") is { } sfm)
+    engine.SoundFirstMargin = sfm == "inf" ? double.PositiveInfinity : double.Parse(sfm, System.Globalization.CultureInfo.InvariantCulture);
+engine.SoundFirstMax = Arg("--sound-first-max", engine.SoundFirstMax);
+engine.SoundFirstFloor = ArgD("--sound-first-floor", engine.SoundFirstFloor);
+if (new[] { "--same-sound", "--same-sound-from", "--same-sound-first-from", "--same-sound-floor", "--same-sound-max",
+            "--sound-first-from", "--sound-first-margin", "--sound-first-max", "--sound-first-floor" }.Any(args.Contains))
+    Console.WriteLine(FormattableString.Invariant($"same-sound words: {engine.SameSoundMode}, from {engine.SameSoundFrom}, first from {engine.SameSoundFirstFrom}, floor {engine.SameSoundFloor} per million, max {engine.SameSoundMax}")
+                      + (engine.SameSoundMode == SameSoundPlacement.First
+                          ? FormattableString.Invariant($"; block first from {engine.SoundFirstFrom}, margin {engine.SoundFirstMargin}, page-1 max {engine.SoundFirstMax}, page-1 floor {engine.SoundFirstFloor}") : ""));
 static SameSoundPlacement ParseSameSound(string s) => s switch
 {
     "off" => SameSoundPlacement.Off, "inbar" => SameSoundPlacement.InBar, "afterfirst" => SameSoundPlacement.AfterFirst,
-    _ => throw new ArgumentException("--same-sound off|inbar|afterfirst: " + s),
+    "first" => SameSoundPlacement.First,
+    _ => throw new ArgumentException("--same-sound off|inbar|afterfirst|first: " + s),
 };
+// 0.13.0 (plan below-n-elided): the elided forms of the finished-word same-sound group (« cè » → c'est); the line only with
+// a flag, so the default run's output is as before
+if (ArgS("--below-splits") is { } bsp) engine.SameSoundOnlySplits = bsp != "0";
+engine.SameSoundOnlySplitMax = Arg("--below-split-max", engine.SameSoundOnlySplitMax);
+if (args.Contains("--below-splits") || args.Contains("--below-split-max"))
+    Console.WriteLine($"below-N elided forms: {(engine.SameSoundOnlySplits ? "on" : "off")}, max {engine.SameSoundOnlySplitMax}");
+// 0.13.0 (plan forgotten-mute-e, D46): the forgotten mute e; the line only with a flag, so the default run's output is as before
+if (ArgS("--mute-e") is { } mute) engine.ForgottenMuteE = mute != "0";
+engine.WTolerantMuteE = ArgD("--w-tolerant-mute-e", engine.WTolerantMuteE);
+if (args.Contains("--mute-e") || args.Contains("--w-tolerant-mute-e"))
+    Console.WriteLine(FormattableString.Invariant($"forgotten mute e: {(engine.ForgottenMuteE ? "on" : "off")}, WTolerantMuteE {engine.WTolerantMuteE}, ≈ slots {engine.MuteECheckSlots}"));
 // 0.11.0 (plan hyphen-names): the compounds after a typed hyphen and the compound name slot; the line only with a flag
 if (args.Contains("--no-hyphen")) engine.HyphenCompounds = false;
 if (args.Contains("--no-compound-slot")) engine.CompoundNameSlot = false;
@@ -322,12 +387,25 @@ else if (target.EndsWith(".txt"))
     else if (args.Contains("--slot-report")) RunSlotReport(engine, target, Arg("--max", 2000));
     else if (args.Contains("--glued")) RunGlued(engine, target, Arg("--max", 2000));
     else if (args.Contains("--glued-noise")) RunGluedNoise(engine, target, Arg("--max", 2000));
+    else if (args.Contains("--gj-noise")) RunGjNoise(engine, target, Arg("--max", 2000));
+    else if (args.Contains("--mute-e-noise")) RunMuteENoise(engine, target, Arg("--max", 2000));
     else if (args.Contains("--sweep")) RunSweep(engine, target, Arg("--max", 15000), Arg("--n", 6000));
     else RunHeldout(engine, target, Arg("--max", 20000));
 }
 else RunCases(engine, target);
 // 0.11.0: the words a source let through and the safety net dropped (must be 0)
 if (!engine.Excluded.IsEmpty) Console.WriteLine($"excluded: late drops {engine.ExcludedLate}");
+// 0.13.0 (plan same-sound-first): how often Predict put the same-sound block first (only in First mode, so that an
+// « --same-sound afterfirst » run's output is HEAD's)
+if (engine.SameSoundMode == SameSoundPlacement.First && engine.SoundFirstCount is var (sfa, sfp) && sfa > 0)
+    Console.WriteLine(FormattableString.Invariant($"block first: {sfp} of {sfa} Predict queries that asked for it = {sfp / (double)sfa:0.0000}"));
+// 0.13.0 (plan gj-letter, D44): the queries that looked for j- words (only when one did: the output is otherwise as before)
+if (engine.GjCount is var (gja, gjs) && gja > 0)
+    Console.WriteLine(FormattableString.Invariant($"gj: {gja} Predict queries looked for j- words, {gjs} bars showed one = {gjs / (double)gja:0.0000}"));
+// 0.13.0 (plan forgotten-mute-e, D46): the same-sound queries that looked up forgotten-e forms (only when one did and the
+// switch is on: a « --mute-e 0 » run's output is HEAD's)
+if (engine.ForgottenMuteE && engine.MuteECount is var (mea, mes) && mea > 0)
+    Console.WriteLine(FormattableString.Invariant($"mute-e: {mea} same-sound queries looked up forgotten-e forms, {mes} showed a word found so = {mes / (double)mea:0.0000}"));
 // 0.11.0 (plan hyphen-names): the bars the compound name slot changed (only when it did: the output is otherwise as before)
 if (engine.CompoundSlotFired > 0) Console.WriteLine($"compound name slot: {engine.CompoundSlotFired} bars");
 
@@ -803,8 +881,15 @@ void RunCases(PredictionEngine eng, string casesPath)
     {
         // empty "typed" = next-word prediction; the list is shown as the bar shows it (elisions with their apostrophe)
         int minN = c.MinLetters ?? minAll;
-        var sugg = minN > 0 && (c.Typed ?? "").Trim().Length < minN && HyphenOf(c.Context) is null
-            ? MinBar(eng, c.Context, c.Typed, DEEP) : CaseBar(eng, c.Context, c.Typed, DEEP);
+        var runPairs = eng.Tolerance;
+        IReadOnlyList<Suggestion> sugg;
+        try
+        {
+            if (c.SoundPairs is { } csp) eng.Tolerance = SoundPairsInfo.Parse(csp);
+            sugg = minN > 0 && (c.Typed ?? "").Trim().Length < minN && HyphenOf(c.Context) is null
+                ? MinBar(eng, c.Context, c.Typed, DEEP) : CaseBar(eng, c.Context, c.Typed, DEEP);
+        }
+        finally { eng.Tolerance = runPairs; }
         // an empty "intended": the bar must be empty (a guard of the below-N bar)
         int rank = c.Intended.Length == 0 ? (sugg.Count == 0 ? 1 : 0) : RankInBar(sugg, c.Intended, c.Context);
         if (c.Intended.Length == 0) { emptyN++; if (sugg.Count == 0) emptyOk++; }
@@ -868,8 +953,9 @@ void RunHeldout(PredictionEngine eng, string path, int maxWords)
     // --min-letters-probe checks each below-N word's sound key (target 0 violations)
     int minLetters = Arg("--min-letters", 0);
     bool minProbe = args.Contains("--min-letters-probe");
-    long probeQueries = 0, probeWords = 0, probeBad = 0, probeExcluded = 0;
+    long probeQueries = 0, probeWords = 0, probeBad = 0, probeExcluded = 0, probeJoined = 0, probeNonsense = 0, probeJoinedBars = 0;
     var probeShown = new List<string>();
+    var probeTimes = new List<double>();   // 0.13.0 (plan below-n-elided): the below-N queries' time, µs
     IReadOnlyList<Suggestion> Bar(List<string> c, string typedT, int p, int k, bool start)
     {
         if (minLetters <= 0 || p >= minLetters) return p == 0 ? eng.PredictNext(c, k) : eng.Predict(typedT.Substring(0, p), c, k, start);
@@ -878,17 +964,31 @@ void RunHeldout(PredictionEngine eng, string path, int maxWords)
         var s = eng.PredictSameSoundOnly(pre, c, k, start);
         if (minProbe)
         {
+            // warm: the same query again (its context's n-grams are cached by now; the cold read is the n-gram tables')
+            long q0 = Stopwatch.GetTimestamp();
+            eng.PredictSameSoundOnly(pre, c, k, start);
+            probeTimes.Add((Stopwatch.GetTimestamp() - q0) * 1e6 / Stopwatch.Frequency);
+        }
+        if (minProbe)
+        {
             probeQueries++;
-            var (key, fold) = eng.SameSoundOnlyKeys(pre, start);
+            if (s.Any(x => Elision.IsJoined(x.Word))) probeJoinedBars++;
             foreach (var x in s)
             {
                 probeWords++;
                 if (eng.Excluded.IsExcluded(x.Word)) probeExcluded++;
+                if (Elision.IsJoined(x.Word))
+                {
+                    probeJoined++;
+                    // 0.13.0 (plan below-n-elided): never « s'a », « t'il », « c'et »… (the split pass's and A3–A5's rules)
+                    if (NonsenseJoined(x.Word) || Elision.IsJoined(x.Word, out var jb, out var jm) && !Elision.BelowJoinOk(jb, jm)
+                        || c.Count > 0 && AgreementContext.IsDeterminer(c[^1]) && !(c[^1] == "ce" && jb is "n" or "qu"))   // owner: no elided form after a determiner
+                    { probeNonsense++; if (probeShown.Count < 10) probeShown.Add($"{pre} -> {x.Word} (nonsense)"); }
+                }
                 if (string.Equals(x.Word, pre, StringComparison.OrdinalIgnoreCase)) continue;   // the typed word (the ✓ rule)
-                // the letters' key (or fold), with a vowel, and no dropped final /s/ unless the letters sound it
-                bool ok = false, sounded = pre.EndsWith('s') || pre.EndsWith("ce", StringComparison.Ordinal);
-                foreach (var (sk, endsS) in eng.SoundKeysOf(x.Word))
-                    if ((sk == key || sk == fold) && PhoneticKey.HasVowel(sk) && (sounded || !endsS)) { ok = true; break; }
+                // the letters' key (or fold), with a vowel, and no dropped final /s/ unless the letters sound it; 0.12.x (D40):
+                // and vowels that meet the letters' (exactly, or through the ticked vowel pairs)
+                bool ok = eng.SoundsAs(pre, x.Word, start);
                 if (!ok) { probeBad++; if (probeShown.Count < 10) probeShown.Add($"{pre} -> {x.Word}"); }
             }
         }
@@ -1004,6 +1104,11 @@ done:
     if (minProbe)
     {
         Console.WriteLine($"  min-letters probe: {probeQueries} below-{minLetters} bars, {probeWords} words, violations {probeBad} (target 0), excluded words {probeExcluded} (target 0)");
+        // 0.13.0 (plan below-n-elided): the joined forms offered below N, the nonsense ones, the below-N queries' time
+        probeTimes.Sort();
+        double PQ(double q) => probeTimes.Count == 0 ? 0 : probeTimes[Math.Min(probeTimes.Count - 1, (int)(q * probeTimes.Count))];
+        Console.WriteLine(FormattableString.Invariant(
+            $"  min-letters probe: joined forms offered {probeJoined} in {probeJoinedBars} bars, nonsense joined {probeNonsense} (target 0); below-N query (warm) p50 {PQ(0.5):0.0} µs, p99 {PQ(0.99):0.0} µs, max {(probeTimes.Count > 0 ? probeTimes[^1] : 0):0.0} µs"));
         foreach (var v in probeShown) Console.WriteLine($"    violation: {v}");
     }
     if (exactReport && exw[0] > 0)
@@ -1112,6 +1217,50 @@ done:
         Console.WriteLine(FormattableString.Invariant($"  {b + "'",-8} {a[0],5} {a[1] / (double)Math.Max(1, a[0]),7:0.000} {a[2] / (double)Math.Max(1, a[0]),7:0.000}"));
     if (rankN > 0) Console.WriteLine(FormattableString.Invariant($"RankCorrections: {rankN} lists, mean {rankMs / rankN:0.000} ms"));
     RunGluedFollowup(eng, path, max);
+    if (Arg("--min-letters", 0) is var gn && gn > 0) RunGluedBelow(eng, path, max, gn);
+}
+
+// 0.13.0 (plan below-n-elided): each elided pair of the text whose glued spelling (« tes » for t'es, « lo » is no spelling of
+// it: the text's own letters) has fewer than N letters, and « est » after c' s' n' qu' typed bare + « è » (« cè », « kè » for
+// qu'est), asked as the below-N bar (PredictSameSoundOnly, the words before it as the context): the joined form's top-1 and
+// hit@8 (as the bar shows it), per bare form. --max pairs.
+void RunGluedBelow(PredictionEngine eng, string path, int max, int n)
+{
+    var rx = new Regex(@"(?<![a-zà-ÿœ\-])(qu|[ldjmnstc])['’]([a-zà-ÿœ]+)(?![a-zà-ÿœ\-'’])", RegexOptions.Compiled);
+    var tok = new Regex("[a-zà-ÿœ]+", RegexOptions.Compiled);
+    var by = new SortedDictionary<string, long[]>(StringComparer.Ordinal);   // label: n, top-1, hit@8
+    long pairs = 0;
+    foreach (var line in File.ReadLines(path))
+    {
+        var low = line.ToLowerInvariant();
+        foreach (Match m in rx.Matches(low))
+        {
+            var bare = m.Groups[1].Value;
+            var word = TokenFold.Fold(m.Groups[2].Value);
+            if (!eng.Knows(word)) continue;
+            var joined = Elision.Join(bare, word);
+            var ctx = Tokens(tok, low[..m.Index]);
+            bool atStart = ctx.Count == 0;
+            var typedList = new List<(string Label, string Typed)>();
+            var glued = bare + m.Groups[2].Value;
+            if (glued.Length < n) typedList.Add(("glued " + bare + "'", glued));
+            if (word == "est" && bare is "c" or "s" or "n" or "qu") typedList.Add(("est: " + bare + " + è", (bare == "qu" ? "k" : bare) + "è"));
+            foreach (var (label, typed) in typedList)
+            {
+                if (typed.Length >= n) continue;
+                var bar = Elision.Apply(eng.PredictSameSoundOnly(typed, ctx, 11, atStart)).Take(8).ToList();
+                int r = RankOf(bar, joined);
+                if (!by.TryGetValue(label, out var a)) by[label] = a = new long[3];
+                a[0]++; if (r == 1) a[1]++; if (r is > 0 and <= 8) a[2]++;
+            }
+            if (typedList.Count > 0 && ++pairs >= max) goto done;
+        }
+    }
+done:
+    long tn = by.Values.Sum(a => a[0]), t1 = by.Values.Sum(a => a[1]), t8 = by.Values.Sum(a => a[2]);
+    Console.WriteLine(FormattableString.Invariant($"\nelided forms below {n} letters (PredictSameSoundOnly, bar of 8): {pairs} pairs, {tn} queries, top-1 {t1 / (double)Math.Max(1, tn):0.000}, hit@8 {t8 / (double)Math.Max(1, tn):0.000}"));
+    foreach (var (label, a) in by)
+        Console.WriteLine(FormattableString.Invariant($"  {label,-14} {a[0],6} {a[1] / (double)Math.Max(1, a[0]),7:0.000} {a[2] / (double)Math.Max(1, a[0]),7:0.000}"));
 }
 
 // 0.11.0 (plan glued-words-followup.md): the new kinds, each section on its own, after the 0.10.2 lines (unchanged). (a) c'est
@@ -1266,6 +1415,162 @@ done:
     }
 }
 
+// 0.13.0 --gj-noise (plan gj-letter, D44): the held-out words that start with g, typed letter by letter after the words
+// before them; at each prefix with an eligible g (SoundPairsInfo.GjVariants) the bar with the run's pairs without and with
+// « g / j (lettre) », as a bar of 8 and (review 2026-12-17) a bar of 3 (ExactBar 3, as the keyboard sets it): the bars that
+// show a j- word (a word that begins like a variant, not like the letters), the bars the gold word left (in the bar off,
+// not on), and the top-1 changes. --max words.
+void RunGjNoise(PredictionEngine eng, string path, int max)
+{
+    var tok = new Regex("[a-zà-ÿœ]+", RegexOptions.Compiled);
+    var run = eng.Tolerance;
+    int keepBar = eng.ExactBar;
+    long words = 0, bars = 0, top1 = 0, goldTop1Off = 0, goldTop1On = 0;
+    var withJ = new long[2]; var left = new long[2];   // [bar of 8, bar of 3]
+    var byLen = new SortedDictionary<int, long[]>();   // prefix length: bars, with a j- word (8), gold left (8), with a j- word (3), gold left (3)
+    var sw = Stopwatch.StartNew();
+    List<string> Bar(string typed, List<string> ctx, bool start, SoundPairs pairs, int n)
+    {
+        eng.Tolerance = pairs;
+        eng.ExactBar = n;
+        return Elision.Apply(eng.Predict(typed, ctx, n, start)).Take(n).Select(s => s.Word).ToList();
+    }
+    try
+    {
+        foreach (var line in File.ReadLines(path))
+        {
+            var toks = Tokens(tok, line);
+            for (int j = 0; j < toks.Count; j++)
+            {
+                var tgt = toks[j];
+                if (tgt.Length < 2 || tgt[0] != 'g' || !eng.Knows(tgt)) continue;
+                var ctx = toks.GetRange(0, j);
+                for (int p = 1; p <= tgt.Length; p++)
+                {
+                    var typed = tgt[..p];
+                    var vs = SoundPairsInfo.GjVariants(typed);
+                    if (vs.Count == 0) continue;
+                    bars++;
+                    if (!byLen.TryGetValue(Math.Min(p, 5), out var bl)) byLen[Math.Min(p, 5)] = bl = new long[5];
+                    bl[0]++;
+                    for (int b = 0; b < 2; b++)
+                    {
+                        int n = b == 0 ? keepBar : 3;
+                        var off = Bar(typed, ctx, j == 0, run & ~SoundPairs.GJ, n);
+                        var on = Bar(typed, ctx, j == 0, run | SoundPairs.GJ, n);
+                        bool hasJ = on.Any(w => !off.Contains(w) && vs.Any(v => PhoneticKey.StripLower(w).StartsWith(PhoneticKey.StripLower(v), StringComparison.Ordinal)));
+                        if (hasJ) { withJ[b]++; bl[1 + 2 * b]++; }
+                        if (off.Any(w => Eq(w, tgt)) && !on.Any(w => Eq(w, tgt))) { left[b]++; bl[2 + 2 * b]++; }
+                        if (b != 0) continue;
+                        if (off.Count > 0 && on.Count > 0 && !string.Equals(off[0], on[0], StringComparison.Ordinal)) top1++;
+                        if (off.Count > 0 && Eq(off[0], tgt)) goldTop1Off++;
+                        if (on.Count > 0 && Eq(on[0], tgt)) goldTop1On++;
+                    }
+                }
+                if (++words >= max) goto done;
+            }
+        }
+    }
+    finally { eng.Tolerance = run; eng.ExactBar = keepBar; }
+done:
+    sw.Stop();
+    double nb = Math.Max(1, bars);
+    Console.WriteLine($"gj noise: {words} g- words (from {Path.GetFileName(path)}), {bars} prefixes with an eligible g, {sw.ElapsedMilliseconds} ms\n");
+    Console.WriteLine(FormattableString.Invariant(
+        $"bar of {keepBar}: with a j- word {withJ[0]} ({100 * withJ[0] / nb:0.00} %)   gold left the bar {left[0]} ({100 * left[0] / nb:0.00} %)   top-1 changed {top1} ({100 * top1 / nb:0.00} %)   gold top-1 off {goldTop1Off} -> on {goldTop1On}"));
+    Console.WriteLine(FormattableString.Invariant(
+        $"bar of 3: with a j- word {withJ[1]} ({100 * withJ[1] / nb:0.00} %)   gold left the bar {left[1]} ({100 * left[1] / nb:0.00} %)"));
+    foreach (var (len, a) in byLen)
+    {
+        double n = Math.Max(1, a[0]);
+        Console.WriteLine(FormattableString.Invariant(
+            $"  {(len >= 5 ? "5+" : len.ToString()),2} letters: n {a[0],6}   bar of {keepBar}: with a j- word {100 * a[1] / n,6:0.00} %, gold left {100 * a[2] / n,6:0.00} %   bar of 3: with a j- word {100 * a[3] / n,6:0.00} %, gold left {100 * a[4] / n,6:0.00} %"));
+    }
+}
+
+// 0.13.0 --mute-e-noise (plan forgotten-mute-e, D46): each held-out word typed letter by letter after the words before it; at
+// each prefix whose letters are no word and have a forgotten-e form (PhoneticKey.MuteEForms) — by case: a final m / n (nasal),
+// c / g, s (→ z) and the plural « es » form — the prefixes whose key the e changes (the forms the block looks up); there the
+// bar without and with the forgotten mute e, as a bar of 8 and a bar of 3 (ExactBar 3, as the keyboard sets it): a new word
+// in the bar, the gold word pushed out of it, the top-1 changes. --max words.
+void RunMuteENoise(PredictionEngine eng, string path, int max)
+{
+    var tok = new Regex("[a-zà-ÿœ]+", RegexOptions.Compiled);
+    bool keepOn = eng.ForgottenMuteE;
+    int keepBar = eng.ExactBar;
+    long words = 0, prefixes = 0, withForm = 0, eligible = 0, top1 = 0, goldTop1Off = 0, goldTop1On = 0;
+    var newWord = new long[2]; var left = new long[2];   // [bar of 8, bar of 3]
+    string[] cases = { "nasal m/n", "c/g", "s -> z", "plural es" };
+    var byCase = new long[cases.Length, 2];   // forms, key changed
+    var sw = Stopwatch.StartNew();
+    List<string> Bar(string typed, List<string> ctx, bool start, bool on, int n)
+    {
+        eng.ForgottenMuteE = on;
+        eng.ExactBar = n;
+        return Elision.Apply(eng.Predict(typed, ctx, n, start)).Take(n).Select(s => s.Word).ToList();
+    }
+    try
+    {
+        foreach (var line in File.ReadLines(path))
+        {
+            var toks = Tokens(tok, line);
+            for (int j = 0; j < toks.Count; j++)
+            {
+                var tgt = toks[j];
+                if (tgt.Length < 2 || !eng.Knows(tgt)) continue;
+                var ctx = toks.GetRange(0, j);
+                for (int p = 2; p <= tgt.Length; p++)
+                {
+                    var typed = tgt[..p];
+                    prefixes++;
+                    eng.ForgottenMuteE = true;
+                    var (forms, kept) = eng.MuteEProbe(typed, j == 0);
+                    if (forms.Count == 0) continue;
+                    withForm++;
+                    char last = typed[^1];
+                    foreach (var f in forms)
+                    {
+                        int c = f.EndsWith("es", StringComparison.Ordinal) && last == 's' && f.Length == typed.Length + 1 ? 3
+                              : last is 'm' or 'n' ? 0 : last is 'c' or 'g' ? 1 : last == 's' ? 2 : -1;
+                        if (c < 0) continue;
+                        byCase[c, 0]++;
+                        if (kept.Contains(f)) byCase[c, 1]++;
+                    }
+                    if (kept.Count == 0) continue;
+                    eligible++;
+                    for (int b = 0; b < 2; b++)
+                    {
+                        int n = b == 0 ? keepBar : 3;
+                        var off = Bar(typed, ctx, j == 0, false, n);
+                        var on = Bar(typed, ctx, j == 0, true, n);
+                        if (on.Any(w => !off.Contains(w))) newWord[b]++;
+                        if (off.Any(w => Eq(w, tgt)) && !on.Any(w => Eq(w, tgt))) left[b]++;
+                        if (b != 0) continue;
+                        if (off.Count > 0 && on.Count > 0 && !string.Equals(off[0], on[0], StringComparison.Ordinal)) top1++;
+                        if (off.Count > 0 && Eq(off[0], tgt)) goldTop1Off++;
+                        if (on.Count > 0 && Eq(on[0], tgt)) goldTop1On++;
+                    }
+                }
+                if (++words >= max) goto done;
+            }
+        }
+    }
+    finally { eng.ForgottenMuteE = keepOn; eng.ExactBar = keepBar; }
+done:
+    sw.Stop();
+    double np = Math.Max(1, prefixes), ne = Math.Max(1, eligible);
+    Console.WriteLine($"mute-e noise: {words} words (from {Path.GetFileName(path)}), {prefixes} prefixes of 2+ letters, {sw.ElapsedMilliseconds} ms\n");
+    Console.WriteLine(FormattableString.Invariant(
+        $"letters with a forgotten-e form (no word): {withForm} ({100 * withForm / np:0.00} %); key changed (looked up): {eligible} ({100 * eligible / np:0.00} %)"));
+    for (int c = 0; c < cases.Length; c++)
+        Console.WriteLine(FormattableString.Invariant(
+            $"  {cases[c],-10}: forms {byCase[c, 0],7}, key changed {byCase[c, 1],7} ({100.0 * byCase[c, 1] / Math.Max(1, byCase[c, 0]):0.00} %)"));
+    Console.WriteLine(FormattableString.Invariant(
+        $"bar of {keepBar}: a new word {newWord[0]} ({100 * newWord[0] / ne:0.00} %)   gold pushed out {left[0]} ({100 * left[0] / ne:0.00} %)   top-1 changed {top1} ({100 * top1 / ne:0.00} %)   gold top-1 off {goldTop1Off} -> on {goldTop1On}"));
+    Console.WriteLine(FormattableString.Invariant(
+        $"bar of 3: a new word {newWord[1]} ({100 * newWord[1] / ne:0.00} %)   gold pushed out {left[1]} ({100 * left[1] / ne:0.00} %)"));
+}
+
 // ------------------------------------------------------------------ plan 10B: spelling indicator
 // spelling-cases.json: [ { cat, text, expect: known|sounds|unknown|none|notred|notknown|nononsense, target?, among? } ]. Gates (plan 10B): no correct
 // lexicon word red; SoundsLike recall on the phonetic misspellings >= 0.8; numbers, acronyms, names, elisions, hyphenated
@@ -1289,6 +1594,9 @@ void RunSpelling(PredictionEngine eng, string path)
     // 0.11.0 (glued words follow-up): the new « glued-* » categories (not glued-neg): n, ≈, among; and the ≈ list top-1 of the
     // cases outside them (the 0.10.2 gate: the same lists as before these categories)
     var gluedNew = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
+    // 0.13.0 (plan forgotten-mute-e, D46): the « mute-e* » categories — n, ≈, the target / among in the candidates, a « never »
+    // word offered (target 0); printed only when such cases exist
+    var muteE = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
     int oldN = 0, oldFreq = 0, oldCtx = 0;
     var tokRx = new Regex("[a-zà-ÿœ]+", RegexOptions.Compiled);
     foreach (var c in cases)
@@ -1335,6 +1643,14 @@ void RunSpelling(PredictionEngine eng, string path)
             glued++;
             if (mark == SpellingMark.SoundsLike) gluedSounds++;
             if (mark == SpellingMark.SoundsLike && c.Among != null && chk.Candidates.Contains(c.Among, StringComparer.Ordinal)) gluedAmong++;
+        }
+        if (c.Cat.StartsWith("mute-e", StringComparison.Ordinal))
+        {
+            if (!muteE.TryGetValue(c.Cat, out var me)) muteE[c.Cat] = me = new int[4];
+            me[0]++;
+            if (mark == SpellingMark.SoundsLike) me[1]++;
+            if ((c.Target ?? c.Among) is { } mw && chk.Candidates.Contains(mw, StringComparer.Ordinal)) me[2]++;
+            if (c.Never is { } nv && chk.Candidates.Any(nv.Contains)) { me[3]++; misses.Add($"  (mute-e) a never word offered in « {c.Text.TrimEnd()} »"); }
         }
         bool newGlued = c.Cat.StartsWith("glued-", StringComparison.Ordinal) && c.Cat != "glued-neg";
         if (newGlued)
@@ -1419,6 +1735,8 @@ void RunSpelling(PredictionEngine eng, string path)
         Console.WriteLine(FormattableString.Invariant($"{cat} (0.11.0): {d[0]} cases, ≈ {d[1]}/{d[0]} = {d[1] / (double)d[0]:0.000}, target among {d[2]}/{d[0]} = {d[2] / (double)d[0]:0.000}, first (Check order) {d[3]}/{d[0]} = {d[3] / (double)d[0]:0.000}, first with the words before {d[4]}/{d[0]} = {d[4] / (double)d[0]:0.000}"));
     if (listN > 0)
         Console.WriteLine(FormattableString.Invariant($"≈ list top-1 (the intended correction, {listN} lists): Check order {listFreq}/{listN} = {listFreq / (double)listN:0.000}, with the words before {listCtx}/{listN} = {listCtx / (double)listN:0.000}"));
+    foreach (var (cat, me) in muteE)
+        Console.WriteLine(FormattableString.Invariant($"{cat} (0.13.0): {me[0]} cases, ≈ {me[1]}/{me[0]} = {me[1] / (double)me[0]:0.000}, target among the candidates {me[2]}/{me[0]}, never words offered {me[3]} (target 0)"));
     foreach (var (cat, g) in gluedNew)
         Console.WriteLine(FormattableString.Invariant($"{cat} (0.11.0): {g[0]} cases, ≈ {g[1]}/{g[0]} = {g[1] / (double)g[0]:0.000}, among the candidates {g[2]}/{g[0]} = {g[2] / (double)g[0]:0.000}"));
     if (gluedNew.Count > 0 && oldN > 0)
@@ -1496,10 +1814,13 @@ static string Trunc(string s, int n) => s.Length <= n ? s : s[..n] + "…";
 /// <param name="Id">0.11.0: the case's number in a generated set (even = dev, odd = test, <c>--split</c>).</param>
 /// <param name="MinLetters">0.12.0: the case is asked as below « Proposer des mots après N lettres » with this N.</param>
 /// <param name="Never">0.12.0: words that must not be in the case's bar (« mai » → never « même »).</param>
+/// <param name="SoundPairs">0.12.x (plan sound-key-vowels): the case's own « Sons que l'élève confond » (<c>--sound-pairs</c>
+/// syntax: « chj », « chj,ee,uou »…), else the run's.</param>
 record Case(string Category, string? Context, string Typed, string Intended, string? Also = null, int? Id = null,
-            int? MinLetters = null, string[]? Never = null);
+            int? MinLetters = null, string[]? Never = null, string? SoundPairs = null);
 /// <param name="Among">0.10.2 (glued words): a correction that must be among the ≈ candidates (not necessarily first).</param>
-record SpellCase(string Cat, string Text, string Expect, string? Target, string? Among = null, int? Id = null);
+/// <param name="Never">0.13.0 (plan forgotten-mute-e): words that must not be among the ≈ candidates (the « mute-e* » categories).</param>
+record SpellCase(string Cat, string Text, string Expect, string? Target, string? Among = null, int? Id = null, string[]? Never = null);
 struct Stat
 {
     public int N, Top1, Hit; public double Mrr;

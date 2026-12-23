@@ -40,7 +40,10 @@ public class SameSoundTests : IDisposable
             cmd.ExecuteNonQuery();
         }
         SqliteConnection.ClearAllPools();
+        // 0.13.0 (D43): these tests pin the 0.11.2 placement — « Mots de même son en premier (homophones) » off; the block
+        // first (the default) is SoundFirstTests'
         _e = PredictionEngine.Load(_db);
+        _e.SameSoundMode = SameSoundPlacement.AfterFirst;
     }
 
     public void Dispose()
@@ -199,6 +202,7 @@ public class SameSoundTests : IDisposable
         var e = PredictionEngine.Load(Path.Combine(Out, "prediction.sqlite"));
         e.Grammar = GrammarLexicon.Load(Path.Combine(Out, "grammar.sqlite"), e);
         if (!e.Excluded.IsEmpty) e.Excluded = e.Excluded.WithGrammar(Path.Combine(Out, "grammar.sqlite"), e);
+        e.SameSoundMode = SameSoundPlacement.AfterFirst;   // 0.13.0: the 0.11.2 placement (the setting off), as above
         return e;
     });
 

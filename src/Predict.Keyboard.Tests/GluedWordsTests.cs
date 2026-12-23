@@ -75,6 +75,24 @@ public class GluedWordsTests : IDisposable
         Assert.Contains("t'aime", w);
     }
 
+    /// <summary>0.13.0 (D43): a joined form in the same-sound block that does not fit on page 1 stays in the bar's window
+    /// (the arrows hold only group words), so it is never lost.</summary>
+    [Theory]
+    [InlineData(0.0)] [InlineData(0.5)]
+    public void A_Joined_Form_Off_Page_One_Stays_In_The_Bar(double wSplit)
+    {
+        _e.WSplit = wSplit;
+        var keep = _e.SoundFirstMax;
+        try
+        {
+            _e.SoundFirstMax = 1;   // one block word on page 1: thème (alone, it ranks first)
+            var w = Words("tème");
+            Assert.Equal("thème", w[0]);
+            Assert.Contains("t'aime", w);
+        }
+        finally { _e.SoundFirstMax = keep; }
+    }
+
     [Fact]
     public void After_A_Hyphen_There_Is_No_Til()
     {
@@ -87,13 +105,18 @@ public class GluedWordsTests : IDisposable
     public void Splits_Off_Is_The_Result_Without_Them()
     {
         var queries = new[] { ("tème", new[] { "je" }), ("tème", Array.Empty<string>()), ("til", new[] { "a" }), ("lai", new[] { "je" }) };
-        _e.Splits = false;
-        var before = queries.Select(q => _e.Predict(q.Item1, q.Item2, 8).ToArray()).ToList();
-        foreach (var r in before) Assert.DoesNotContain(r, x => Elision.IsJoined(x.Word));
-        _e.Splits = true;
-        foreach (var q in queries) _e.Predict(q.Item1, q.Item2, 8);
-        _e.Splits = false;
-        for (int i = 0; i < queries.Length; i++) Assert.Equal(before[i], _e.Predict(queries[i].Item1, queries[i].Item2, 8).ToArray());
+        _e.SameSoundOnlySplits = false;   // 0.13.0: the elided forms of the same-sound block have their own switch
+        try
+        {
+            _e.Splits = false;
+            var before = queries.Select(q => _e.Predict(q.Item1, q.Item2, 8).ToArray()).ToList();
+            foreach (var r in before) Assert.DoesNotContain(r, x => Elision.IsJoined(x.Word));
+            _e.Splits = true;
+            foreach (var q in queries) _e.Predict(q.Item1, q.Item2, 8);
+            _e.Splits = false;
+            for (int i = 0; i < queries.Length; i++) Assert.Equal(before[i], _e.Predict(queries[i].Item1, queries[i].Item2, 8).ToArray());
+        }
+        finally { _e.Splits = true; _e.SameSoundOnlySplits = true; }
     }
 
     [Fact]
@@ -101,8 +124,9 @@ public class GluedWordsTests : IDisposable
     {
         Assert.Contains("l'ai", Words("lai", "je"));
         _e.SplitKnown = false;
+        _e.SameSoundOnlySplits = false;   // 0.13.0: the same-sound block's own elided forms (« lai » sounds like l'ai) apart
         try { Assert.DoesNotContain("l'ai", Words("lai", "je")); }
-        finally { _e.SplitKnown = true; }
+        finally { _e.SplitKnown = true; _e.SameSoundOnlySplits = true; }
     }
 
     [Fact]

@@ -506,6 +506,13 @@ letter edits) bridges.
   A word reached through a ticked pair is **green** even when the edit pass scores it higher (owner 2026-11-27: « la
   dable » → table with t/d ticked; the better score is kept, so the rank does not move).
 - Speed: ≤ 10 extra binary searches per query and per `Check`; `--bench` within noise, `Check` p99 13.5 µs.
+- **0.12.x (D40, § 5o)**: two **vowel pairs** join the five voicing pairs in `SoundPairs` — `EE` « é / è » (on by default)
+  and `UOu` « u / ou » (off). They swap no symbol (`Variants` ignores them): they act on the key's vowel nibbles, through
+  `SoundMatch`, at their own penalty `WTolerantVowel`.
+- **0.13.0 (D44, § 5r)**: a **letter confusion** joins them in the same setting — `GJ` « g / j (lettre) », a hard g written
+  for the j sound (« gardin » → jardin). It swaps typed letters, not key symbols (`SoundPairsInfo.GjVariants`), so
+  `Variants`, `Voicing`, `Vowels` and `All` are unchanged; unlike the consonant pairs, its j- words also enter the
+  same-sound lists (owner Q3, as the vowel pairs).
 
 ## 5i. Mots exclus (0.11.0, plan offensive-words, D35)
 
@@ -685,6 +692,8 @@ planned 0.12 candidate sources), placed after the ranking and `CapNames`, before
   pass does.
 - **Data**: no rebuild. At load, per entry, the position in `_fKeys` of its own Lexique key (`_lexPos`, which also guards the
   pronunciation hash: a group word must sit on the typed word's key) and « ends in /s/ » (`_endsS`): ≈ +0.6 MB.
+- **0.13.0 (D43)**: this placement is now the setting « Mots de même son en premier (homophones) » off; on (the default),
+  the same group, read as below N, comes first from the first letter (§ 5q).
 - **Switches**: `SameSoundMode` = `AfterFirst` (owner, option B2) / `InBar` / `Off` (the 0.11 results, byte for byte),
   `SameSoundFrom` = 3, `SameSoundFirstFrom` = 3, `SameSoundFloor` = 1 per million, `SameSoundMax` = 0 (= ⌈ExactBar / 2⌉,
   at most 4); Predict.Eval / Cli `--same-sound off|inbar|afterfirst`, `--same-sound-from`, `--same-sound-first-from`,
@@ -705,7 +714,8 @@ sentenceStart)`, a query of its own (the keyboard picks it; `Predict` is untouch
        · a one-symbol key is looked up (« o » → eau, au, aux, haut, oh; « a » → a, à, as, ah)
        · a one-symbol Lexique key the sound index does not hold (its letters fold to another key: « haut » /o/,
          « et » /e/) comes from a small side index (_lex1, read only here)
-       · a key with no vowel is no word's whole sound: « j », « l » offer nothing (not « je », « le »)
+       · a key with no vowel is no word's whole sound: « j », « l » offer nothing (0.13.0: typed « je », « ge », « le »
+         are read as finished words, keys je / le with their e, § 5p)
        · a one-letter form is a word from SameSoundOnlyLetterFloor = 1 000 / M (à, a, y), never a letter's name
          (« o » 57 / M, « b » /be/: typed « b » is not looked up as /be/)
    + « Mes mots » / lesson words that sound like the letters (decision 2; names too, with the personal pass's share and
@@ -723,7 +733,61 @@ No prefix, tolerant, edit, split, name or compound pass. Near sounds merge as in
 (« é » → et, est, ai, eux, hé…; « u » → ou, où, eu): the fold is all there is. Predict.Eval `--min-letters N` (held-out
 and cases; `minLetters` / `never` in a case), `--min-letters-probe` (every below-N word has the letters' key or is the
 typed word), Predict.Cli `--probe --min-letters N`; curated `cases-min-letters.json`. Measured in evaluation.md
-§ Proposer après N lettres.
+§ Proposer après N lettres. 0.12.x (D40, § 5o): the near sounds no longer merge there — « u » gives eu, eut (exact
+/y/), not ou / où / hou / houx unless u / ou is ticked; « é » gives et, not est; « tè » gives tes and « té » thé (tes only
+with é / è ticked, ranked after the exact words).
+
+**0.13.0 — the elided forms below N (plan `below-n-elided`, owner Q1–Q5 2026-12-16, D36 amended).** « cè » showed no
+« c'est » with N = 3: the group held words only. `RankedGroup(below: true)` now also offers the elided forms whose
+**whole** pronunciation is the letters' sound (`PredictionEngine.BelowJoined.cs`):
+
+```
+ table (built once, at the first query that needs it):  every pair « bare'word » with
+   A1  the corpus count of « bare word » ≥ SplitMinCount (50) and the split pass's pair rule (SplitPair)
+   A2  the word with its own pronunciation (its SAMPA kept at load, ≤ 8 symbols); « est » only after c' s' n' qu'
+       and l' m' (Q3: « il me l'est », « cela m'est égal »; never t'est, d'est)
+   A3–A5  Elision.BelowJoinOk: « à » only after qu'; « a » after n' m' t' l' qu'; « y » after any; « où » after d';
+       never « ou », « et »; « au(x) » after qu'; il(s) after qu' s'; elle(s) after qu' d'; on after qu' l'
+   key = FromLexiquePhonKey(BareSampa[b] + SAMPA(word), "bare'word")   the split vowel key, the school norm's final
+       vowel (D40 Q4): c'est /sɛ/ è, t'es è, j'ai é, l'ai é; BareSampa = Z m t s s n l d k (jusqu' lorsqu' puisqu': none)
+   2 426 rows on the shipped database (Predict.Cli --below-joined lists them)
+ query (typed letters, group key gk of the finished-word reading, § 5p):
+   none when SameSoundOnlySplits is off, after a capital inside a sentence, right after an elided word (« d'o »), or
+   when the letters hold an apostrophe or a hyphen
+   rows whose key = gk.Key and whose vowels meet gk's — exactly, or through a ticked vowel pair (Tolerant, −WTolerantVowel)
+   letters that are a word: its pronunciation (or one that differs only by é / è, as the group's R3 rule) — « ces »,
+     « sait » → c'est; « ce » (/sə/) never (Q1); else the group's final-/s/ rules, and letters ending in « ce » or a
+     consonant + « se » only a form ending in /s/ (their fold drops that /s/: « conse » is not qu'on)
+   A6: the word injectable (not excluded, not unlisted), the bare form not excluded, not « same-sound: never », above
+     SameSoundFloor
+   grammatical guard (owner 2026-12-17): none right after a determiner — the list the agreement rules read for their
+     Determiner expectation (AgreementContext.IsDeterminer: le la les un une des du au ce cet cette ces mon ma mes ton ta
+     tes son sa ses notre votre nos vos leurs, numerals…; no grammar file needed) + leur, quel(le)(s), chaque, aucun(e),
+     certain(e)s, différent(e)s; « de la » ends in « la ». « ce » before n' / qu' is the pronoun (« ce n'est », « ce
+     qu'il ») and passes. « un do » → dos, « un ti » → titre, « une lam » → lampe, « le co » → conseil
+   the D43 block and its arrows (belowBar false): never qu'au / qu'aux (owner 2026-12-17: « le co », « co » are conseil,
+     côté…; they stay below N, « ko » → qu'au, and in the split pass of the normal prediction)
+   scored by JoinedScore (the split pass's formula, factored out: Lm(ctx, bare) + Lm(ctx ⊕ bare, word) + lift +
+     grammar − WSplit), the best SameSoundOnlySplitMax = 3 (Q4); green, no lemma, never pinned, ranked with the words
+```
+
+The rows are looked up before the I3 early exit (« kil » has no group word, but qu'il). The table remembers the
+`SplitMinCount` it was built with and is rebuilt when the knob changes (an Eval / Cli setting). Known limit (D44): with
+« g / j (lettre) » ticked the letters' j variants bring their group words, not elided forms (« gé » gives no j'ai). The keyboard shows them as any
+joined tile: « C'est » at a sentence start, « C'EST » for « CÈ », the document's apostrophe. **D43**: the same
+`RankedGroup(below: true)` is the same-sound block of `Predict` (§ 5q) and its arrows, so from the first letter the block
+holds them too (« même son d'abord »; « je pense kil » → qu'il first, « cé » → c'est first) — **but only for letters that
+are no word** (`belowBar` false and the typed word has its own pronunciation: « ces », « sait », « mai » keep their block
+without c'est, s'est, m'est; the below-N bar keeps them for any letters). Measured: with them for words too, the
+`g-invented` « ces » family lost top-1 0.89 → 0.61 (a typed « ses » / « ces » → c'est first), `cases.json` split-neg 1.00 → 0.93,
+dys « mai » → maison left the 8. A joined form `Predict`'s split pass already put in the window (`JoinedSoundsLike`) is
+the same written string: it is not added twice, and keeps the better of its two scores (the window reads « lai » as /le/
+or /lɛ/, the group by the typed word's own /lɛ/). With the elided forms on, the grammatical guard also keeps a joined form
+of the window out of the block after a determiner (« un do »: dos first, d'eau stays a completion). `SameSoundOnlySplits = false`
+(Predict.Eval / Predict.Cli `--below-splits 0`) gives the results without them, byte for byte. Predict.Eval: the
+`--min-letters-probe` counts the joined forms offered and the nonsense ones (target 0) and times the warm below-N query;
+`--glued --min-letters N`; `cases-min-elided.json`; `--probe-exclusions` also asks each listed form glued after a bare
+form. Measured in evaluation.md § Formes élidées sous N lettres.
 
 ## 5n. The next pages of the same-sound words (0.12.0, teacher feedback I6, D39)
 
@@ -742,11 +806,232 @@ without `--min-letters 4`, byte-identical to HEAD):
    → Net() (exclusion list, teacher words, D35) → max
 ```
 
+0.13.0 (D43): in First mode (§ 5q) the pages are the rest of the block — `RankedGroup(below: true)`, the same group the
+bar's block and the below-N bar use — from `SoundFirstFrom` letters.
+
 `SameSoundOnlyCore` = `RankedGroup(below: true)` + the typed word pinned within `ExactBar` + k, byte for byte the I2
 code (the factoring was checked on the dumps). Below N the keyboard does not call `SameSoundMore`: it asks
 `PredictSameSoundOnly` for 12 more words (fewer words are the first ones of more) and pages the words after those shown.
 Measured in evaluation.md § Flèches des mots de même son (Predict.Eval `--same-sound-pages`; the exclusion probe asks
 `SameSoundMore` for every prefix from 3 letters).
+
+## 5o. Vowels in the sound key (0.12.x, plan sound-key-vowels, D40)
+
+Owner 2026-12-16: below N, « u » offered Ou / Où / Hou / Houx, and « té » gave t'es: the key's one `e` (§ 0.8.3) and one
+`u` merged /e ɛ ø œ ə/ and /y u/. The coarse key stays **byte for byte** the 0.12.0 key (sorted, looked up, every pass and
+index as before; checked by a SHA-256 of every row's two keys, `SoundKeyVowelsTests`); each key now also carries its
+**vowel nibbles** (`SoundKey`: `Key`, `Vowels` = one 4-bit nibble per coarse `e` / `u` symbol, left to right, slots
+from 16 on are wildcards; `Slots`; `USlots`):
+
+```
+ e slot   1 /e/ (é, er, ez; Lexique e)   2 /ɛ/ (è ê; Lexique E)   4 /ø œ/ (eu, œ; 2 9)   8 /ə/ (°)
+ u slot   1 /y ɥ/ (u; Lexique y 8)       2 /u/ (ou; Lexique u)
+ typed:   é → 1 · è ê ë → 2 · ai ei → 1|2 · eu oe œ → 4|8 · plain e → 1|2|4|8 · u û ù → 1 (y) · ou où → 2 (u)
+ match    Exact    every nibble pair shares a bit
+          Tolerant only after the ticked vowel pairs close the typed nibble (é / è: 1|2; u / ou: 1|2)
+          None     otherwise — /ø œ/ is a class of its own (owner Q3): é / è never reach it, a plain e or eu does
+```
+
+- **Index rows** (`_fVow` parallel to `_fKeys`, `_lex1Vow`, the expression keys `_exprVow`, personal words
+  `UserLexicon.FoldVow`): a Lexique row has its pronunciation's nibbles; a grapheme row has its spelling's, refined by the
+  pronunciation where the spelling is ambiguous (`PhoneticKey.Borrow`: a plain e, ai, eu keep what they share with the
+  Lexique key when both keys have the same slots; é, è, u, ou keep their own). So a spelling typed in full always meets
+  its own row exactly (no wrong red; `VowelSelfMismatches` = none over the whole database).
+- **Final vowel by the school norm** (owner Q4, amended 2026-12-16; `PhoneticKey.FinalVowel`, used by
+  `FromLexiquePhonKey(sampa, ortho)` when the pronunciation ends in e / E; Lexique writes « ai » /ɛ/ but « est » /e/): « et »,
+  -é -ée -és -ées -er -ers -ez, and -ai verb forms (ai, j'ai, l'ai, parlerai, chantai) → é; -ais -ait -aît -aient, « es »,
+  « t'es », -est, -et / -ets in a longer word, -è -ê -ès -êt, the -ai nouns / adjectives (vrai, balai, mai, gai, quai…)
+  and the determiners les des mes tes ses ces → è; anything else keeps Lexique's value. **No « both » value**: with é / è
+  off the sound is exact, one value per word; every hesitation of the norm is left to the pair.
+- **One helper** `SoundMatch(typed, typedFrom, row, pairs)` for every pass that reads a key: the sound pass (a tolerant row
+  is scored after the exact ones, − `WTolerantVowel`, green, a protected tile and an edit-pass « tolerant word » like the
+  voicing pairs' — D33), the voicing tolerant pass (the vowels must still meet; both penalties add), `Check` (exact rows in
+  tier 1, tolerant ones in the second tier with the voicing confusions), the splits / `CheckSplits` / three-word forms
+  (the typed slots from the rest's start: « cè » → c'est exact, « cé » → c'est only with é / è), the expressions, the
+  personal pass, `Homophone`'s fold fallback, the same-sound group (fold path: exact, or tolerant with the pair ticked;
+  a typed word's own-pronunciation path: same pronunciation and vowels that meet, plus (owner R3) the words of its key whose
+  pronunciation differs only by é / è or u / ou (`_phonV`, a hash with e = E, y = u) when their vowels meet its own — the
+  school norm's final vowel: « lait » brings les, « ces » brings sait — or meet them through a ticked pair as tolerant
+  with a penalty above 0 (« tu » → tout with u / ou); none of these with `VowelAnchor`), and
+  through the group `PredictSameSoundOnly`, `SameSoundMore`, the personal words by sound (`PersonalSoundsLike`: a
+  personal « tou » joins « tu » only with u / ou). `Predict.Eval/Grammar.cs` stays on the coarse fold on purpose (its
+  sibling classes are spelling-level).
+- **`WTolerantVowel`** = 0.5 (owner Q6: the best of a light sweep 0.5 / 1.0 / 1.5, evaluation.md § Vowels in the sound key); 0 =
+  no tier (a tolerant word counts as exact). **`VowelAnchor`** (tools' `--vowel-anchor`, never a setting) also joins
+  /ø/ and /ə/: with both vowel pairs and a zero penalty the results are the 0.12.0 ones byte for byte (the regression
+  anchor).
+- Cost: a few shifts and masks per candidate row, no allocation per row, no new lookup; one `ulong` per index row
+  (≈ 2 MB).
+
+## 5p. A lone final « e » read as a finished word (0.13.0, plan lone-final-e, limited variant, D42)
+
+Owner 2026-12-17: « ge » proposed nothing — the key drops a final mute e, so « je » folds to `j`, a key with no vowel,
+which below N is no word's sound (§ 5m). The rule: a final e / schwa is dropped **only when another vowel comes before
+it**; the e of a word whose only vowel it is stays. It applies **only where the letters are read as a finished word**:
+
+```
+ PhoneticKey.FoldKey(w) / FromLexiquePhonKey(p, o)     the 0.12 keys (loneEMute: true) — the index, Predict, the glued
+                                                       forms, SameSoundMore / PlaceSameSound, personal index
+ PhoneticKey.FoldKey(w, loneEMute: false)               « je » → je, « les » → le, « que » → ke; « pomme » → pom as before
+ PhoneticKey.AsFinished(key, written)                   a lone e narrowed by what was written, one vowel group only:
+                                                       « e » → /ə/ (Q1), « es » → /ɛ/ (Q3), « eu, eux, eus, eut » → /ø/ (Q2)
+ PhoneticKey.FinishedKey(w)                             = AsFinished(FoldKey(w, false), w); the 0.12 key under the anchor
+ PhoneticKey.SchoolPhon(ortho, sampa)                   consonants + « e » pronounced only /ø œ/ → /ə/: « ce », « re » (Q4)
+```
+
+- **Side index** (`PredictionEngine.LoneE.cs`, `LoneEIndex`, built at the load): the entries whose finished-word rows differ
+  from their 0.12 rows — key, vowels or pronunciation hash (37 entries on the 2026-12 database: je le de ne se me te que ce
+  re, les des mes tes ses ces, and spellings whose 0.12 fold ate the inner e: cesse, presse, messe, stress…). In the
+  finished-word reading such an entry's `_fKeys` / `_lex1` rows are skipped and its rows from the side index read instead
+  (`EntryKey(i, fin)`, `EntryVowels(i, fin)`, `PhonOf`, `PhonVOf`); every other entry reads as in 0.12. Only entries whose
+  0.12 key has no vowel, ends in a lone e, or whose pronunciation `SchoolPhon` changes are recomputed at the load.
+- **Readers**: `SameSoundGroup` / `GroupKey` with `below: true` (so `PredictSameSoundOnly` / `RankedGroup(below)`),
+  `PersonalSoundsLike` below N, the probe helpers `SameSoundOnlyKeys`, `SoundsAs`, `SoundKeysOf`, and `Check` (the main
+  rows, the personal words, the voicing variants). Typed letters go through `TypedFinished` (`FinishedKey`, except a
+  spelling the load kept on its 0.12 key). Personal words keep their 0.12 index; for a key that may hold a lone e their
+  finished key is recomputed from the 0.12 key's rows (`UserRows`). `CheckSplits` reads the 0.12 key (owner Q5).
+- **Guard**: a spelling whose lone e Lexique does not sound (mme, mlle, tee, tees) keeps its 0.12 key on both sides: « me »
+  never brings Mme, « Mme » at a sentence start is never ≈ me.
+- **Why not everywhere**: the whole rule in the prefix search of `Predict` (and SameSoundMore) cost 0.06–0.11 pt KSS on three
+  held-out sets — a kept e makes a two-symbol sound range at 2 letters (« des » → de / des / deux before dessin) — so the
+  normal prediction keeps the 0.12 keys and is byte for byte the 0.12.x one (evaluation.md § A lone final e).
+- **0.13.0 (D43)**: the same-sound block `Predict` puts first (§ 5q) is `RankedGroup(below: true)`, so from N letters too
+  the block reads the letters as a finished word (« ge » → je first, « ce » → se, ce); the prefix search, the index, the
+  glued forms and the « setting off » placement keep the 0.12 keys.
+- `PhoneticKey.LoneEAnchor` (tools' `--lone-e-anchor`, read before the load, never a setting): no side index, the 0.12
+  results byte for byte. Cost: one dictionary lookup per candidate row in the finished-word paths, ≈ 40 small rows.
+
+## 5q. Same-sound words first (0.13.0, plan same-sound-first, D43)
+
+Owner 2026-12-17 (user feedback: « au » should show « eau » before « auto »): « mettre l'accent sur les sons qui se
+prononcent les mêmes, avant la prédiction de mots sur base de ce qui manque encore ». **The same sound comes before the
+keystroke savings** (Q2: the KSS loss is measured and documented, not a gate). `SameSoundPlacement.First`, the engine's
+default; `AfterFirst` (§ 5l) is the setting « Mots de même son en premier (homophones) » off.
+
+```
+ Predict(typed ≥ SoundFirstFrom = 1 letter, no capital inside a sentence, not after « head- », ExactBar ≥ 2)
+   ranking as before, with a spare bar (n + ExactBar words) so the window still holds n words once the block is taken out
+   block = RankedGroup(typed, context, below: true)        the below-N group (§ 5m): finished-word reading (§ 5p), one-symbol
+                                                          keys, the one-letter floor, same-sound « Mes mots », the ✓ typed
+                                                          word, LM + context + agreement, one tile per lemma, by score;
+                                                          0.13.0 (§ 5m, plan below-n-elided): its elided forms too, at
+                                                          most 3, for letters that are no word (« kil » → qu'il)
+         + the joined forms of the window that sound like the letters (« je tème » → t'aime, « je lai » → l'ai): the bare
+           form's key + the main word's Lexique key = the letters' fold; merged by score (« ce » is not c'est)
+   page-1 floor (owner option B, 2026-12-17): a lexicon word of the block under SoundFirstFloor = 2 per million (not the
+           typed word, a personal word or a joined form) leaves page 1 for the arrows (« sin » → ceint, « déch » → dèche)
+   empty block (« m », « j »: no vowel) → the § 5l placement from SameSoundFrom letters (as the setting off)
+   fixes = the « Mes fautes » targets of the window's first ExactBar: they go BEFORE the block (owner 2026-12-17: the
+           teacher's explicit choice for this pupil, « oss » → aussi); a block word equal to one leaves the block
+   keep  = the other own words of the window's first ExactBar (personal word, name) not in the block; one that is a block
+           word but for its case (« Pierre » for « pierre ») takes that word's place in it
+   page 1 = [fixes] [block, at most ExactBar − |fixes| − |keep| words, possibly none (SoundFirstMax, 0 = all)] [keep]
+           [the rest of the window]; a joined form of the window off page 1 stays in it (0.13.0: the arrows hold the group's own
+           elided forms, § 5m, not the window's)
+           the typed word, when the block has it, ranked by the context (Q7), on page 1 at worst in the block's last slot
+           the block words that do not fit are left out of the window: SameSoundMore holds them (the arrows, § 5n)
+   then PlaceExact (Present) and the compound name slot as before; cut to k (Predict(k) a prefix of Predict(n))
+```
+
+- **From the first letter** (Q4): any letters whose key has a vowel (« o » → au, aux, oh, eau, haut; « a » → à, a, as,
+  ah); a lone consonant has no block. Below N the bar is the block alone, as before (`PredictSameSoundOnly`, § 5m,
+  unchanged): the block from N is the same group, then the completions.
+- **The whole bar if needed** (Q5): no half-bar cap (`SameSoundLimit` is the § 5l placement's only); the rest of the block
+  goes behind ◀ ▶. `SameSoundMore` in First mode = `RankedGroup(below: true)` from `SameSoundMoreFrom` (= `SoundFirstFrom`)
+  letters, minus the visible words; an empty block falls back to the § 5l group from `SameSoundFrom` letters, as `Predict`
+  does.
+- **Colours** unchanged: blue when the word begins with the letters, green otherwise.
+- **A final « ss » is sounded** (owner 2026-12-17): the keys drop every final /s/ on both sides, so read as a finished word
+  (below N, the block, the pages) letters ending in « ss », « sse », « sses » keep only the words whose pronunciation ends
+  in /s/ (`SoundsOnlyFinalS`: « oss » → os, hausse, never au, eau); a single final « s » keeps both readings, as since
+  0.11.2 (« os », « bus », « sos » → sauce). The dictionary side is unchanged; `--lone-e-anchor` turns it off.
+- **A bar of one word** (`ExactBar` < 2) never gets the block (as the 0.11.2 step); the keyboard's `words.count` 1.
+- **Not after a typed hyphen**: `PredictAfterHyphen`'s list of the letters after « head- » keeps the § 5l placement (the
+  bar is about the compound; « peut-ê » → être).
+- **Margin** `SoundFirstMargin` (+∞, Q1: the block always first): with a finite value, the completions of the window
+  that score more than it above the block's best word stay ahead of the block (a tool knob, not a setting).
+- **Switches**: `SameSoundMode` = `First` (default) / `AfterFirst` (the setting off: the 0.12 / 0.13-before results, byte for
+  byte) / `InBar` / `Off`; `SoundFirstFrom` = 1, `SoundFirstMargin` = +∞, `SoundFirstMax` = 0, `SoundFirstFloor` = 2 per
+  million (an engine constant, not a user setting; 0 = off); Predict.Eval / Cli `--same-sound first`, `--sound-first-from
+  N`, `--sound-first-margin F|inf`, `--sound-first-max N`, `--sound-first-floor F`; Predict.Eval prints a
+  « block first » line (how many `Predict` queries placed a non-empty block). The keyboard: `words.sameSoundFirst`
+  (keyboard-design). Measured in evaluation.md § Mots de même son en premier (homophones).
+
+## 5r. « g / j (lettre) » — a letter confusion (0.13.0, plan gj-letter, D44)
+
+User feedback 2026-12-17: « proposer des mots en j lorsque l'élève écrit g ». A soft g (ge, gi, gy) is already /ʒ/ in the
+key; a **hard** g (g + a / o / u, or a final g) is read /g/, so « gupe », « gardin », « déga » found no j- word (only the
+orange edit pass, on nearly complete words). `SoundPairs.GJ` (= 128, `SoundPairsInfo.Letters`) is a per-profile box like
+the sound pairs, but it acts on the **typed letters**:
+
+```
+ GjVariants(typed)   eligible g = the last letter, or g + a à â o ô u û; not « gu » + vowel (guerre, guide), not gn / gr /
+                     gl, not a soft g, not a g after a g; the first 3 such positions, every subset of 1–2 of them written j
+                     (at most 6 strings, never the input): « gup » → jup, « gag » → jag, gaj, jaj
+ Predict (typed ≥ GjFrom letters, no capital inside a sentence, not prefix-only), after the voicing pass:
+   literal prefix of each variant in _aoKeys        LM + WPrefix·gate + elision − WTolerantLetter (+ agreement term);
+                     a range over GjScanMax = 64 entries (« g » → every j- word): its 64 most frequent (cached) + the
+                     words the context's n-grams or the personal list lift + its bare elided forms (« j », « jusqu »), the lifts cached per map / list and variant
+                     (GjLiteral; the others rank below them)
+   sound prefix of FoldKey(variant), ≥ TolerantFrom LM + elision − WTolerantLetter (− WTolerantVowel through a vowel pair)
+   green (Phonetic), a word already scored keeps its score; protected from the same-sound step (tolSet), and compared
+   by the edit pass when WTolerantLetter > WEdit (tolWords), as a ticked pair's word
+ UserPass: the same two lookups over the personal words (« gongl » → a personal « jonglerie »); FixKeys and names unchanged
+ Check (≈): each variant's _strip row and TypedFinished(variant) key join the second tier (D42 side index as usual);
+            a known word (« gare », « gambe ») is ✓ and never ≈
+ RankedGroup (below N, the D43 block, the arrows ◀ ▶): the same-sound group of each variant (finished-word reading below
+            N), each word − WTolerantLetter, ranked with the exact ones (so after them unless the context lifts it);
+            never a word the typed letters begin (« mang » → « manj » sounds like « mange », a completion spelled with g)
+```
+
+- **Not the reverse (j → g)**: a written j is always /ʒ/; j → g would put gros / grand / groupe in every j- bar.
+- **Unticked, or letters without an eligible g**: nothing changes (no variant, no code path) — the off switch is the
+  D43 results byte for byte (measured, evaluation.md § g / j (lettre)).
+- **Switches**: `Tolerance & GJ`; `WTolerantLetter`, `GjFrom`; Predict.Eval / Cli `--sound-pairs …,gj | all8`,
+  `--w-tolerant-letter F`, `--gj-from N`; Predict.Eval prints a « gj: » line (queries that looked for j- words, bars that
+  showed one) and `--gj-noise` (held-out g- words: bars with a j- word, gold word pushed out, top-1 changes).
+- **Not done (later, sizing only)**: other letter confusions on the same mechanism (b/d, m/n, p/q, « gerre » → guerre).
+
+Known limit (0.13.0, plan below-n-elided): the j variants bring their group words, not the elided forms of § 5m — « gé »
+with g / j ticked gives no j'ai below N (« jé » does).
+
+## 5s. A forgotten mute e (0.13.0, plan forgotten-mute-e, D46)
+
+Owner request 2026-12-22: « "fam" ne donne pas "femme" ». The fold reads a final vowel + m / n as a nasal vowel (« fam » →
+`fA`, femme is `fam`), a final c / g as hard, a final s after a vowel as /s/ (« kris » → `kri`, crise is `kriz`); none of
+the lookups reached the word a pupil meant when he forgot its mute e. The engine now also looks up the letters **with**
+that e:
+
+```
+ PhoneticKey.MuteEForms(typed)   typed + « e »; and typed[..^1] + « es » when typed ends in one s (not ss), 3 letters or more
+                                 (« fams » → fames); nothing for < 2 letters, a final vowel letter, ' or -, no vowel letter
+ MuteEVariantsFor                only with the switch on and the same-sound block on (SameSoundPlacement.First), letters
+                                 that are no word (the refPhon test of GroupKey, or a personal word: en, on, bon, son get
+                                 nothing; kan, dom under the floor do), no capital inside a sentence; a form is kept when
+                                 its key (finished-word reading below N and in Check) differs from the letters' (key or
+                                 vowels) and has 2 symbols or more with a vowel
+ RankedGroup (the D43 block, the below-N bar, the arrows ◀ ▶)
+                                 each kept form's SameSoundGroup (Lexique rows, exclusions, « same-sound: never », floors,
+                                 vowel masks), each word − WTolerantMuteE (− WTolerantVowel through a ticked pair), ranked
+                                 with the exact words by the context; never a joined form or a word of the exact group;
+                                 outside the below-N bar never a word the letters literally begin (« pom » → pomme stays a
+                                 blue completion; « am » → âme, « dom » → dôme are no completions and stay)
+ Check (≈)                       the Lexique rows of TypedFinished(form) (never a spelling row), offerable, not joined, not
+                                 « same-sound: never »; when there are some the earlier tiers fill max − MuteECheckSlots,
+                                 the forgotten-e words take the last slots (counted in Tolerant): « fam » ≈ fan, fans, fend,
+                                 fends, femme, femmes
+ SoundsAs (the probe)            also a word that one kept form sounds like
+```
+
+- **Ranking**: a fixed penalty (`WTolerantMuteE`, owner Q2), so a frequent forgotten-e word passes a rare exact one
+  (« fam » → femme before fend) but an exact word of the same frequency stays ahead. « Mes fautes » targets still come
+  before the block, the page-1 floor (`SoundFirstFloor`) and one tile per lemma still apply (« fams » → femme on page 1,
+  femmes behind the arrows and in the ≈ list).
+- **Unchanged**: the prefix search of `Predict` (no new candidate outside the block), the 0.11.2 placement (the block
+  off), the glued and elided forms, the g / j and voicing variants (no combination).
+- **Switches**: `ForgottenMuteE` (on; Predict.Eval / Cli `--mute-e 0|1`, off = the results without it byte for byte),
+  `WTolerantMuteE`, `MuteECheckSlots`; Predict.Eval prints a « mute-e: » line and has `--mute-e-noise`; Cli
+  `--bench-sound` has a « mute-e » group.
 
 ## 6. Design choices and rejected alternatives
 

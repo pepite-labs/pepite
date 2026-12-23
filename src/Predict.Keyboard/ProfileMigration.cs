@@ -78,7 +78,9 @@ internal static class ProfileMigration
         layer.Remove("state");
         layer.Remove("lock");
         if (VoiceId.MigrateJson(layer) is { } v) log?.Invoke($"migration: speech.voice migrated to {v}");
-        var p = new Profile(Profile.NewId(), Strings.DefaultProfileName, Avatar.Default, now(), layer);
+        // 0.13.0 (D36 amended): the settings of 0.6.1 keep the built-in defaults of before 0.13.0; a first start gets today's
+        var p = new Profile(Profile.NewId(), Strings.DefaultProfileName, Avatar.Default, now(), layer,
+                            DefaultsRevision: source is null ? AppSettings.CurrentDefaults : AppSettings.LegacyDefaults);
         var pf = new JsonFileStore(Path.Combine(profilesDir, p.Id, ProfileStore.ProfileFile), log, "profiles", moveBadAside: false, schema: Profile.Schema);
         pf.UpdateNow(r => Json.MergeInto(r, p.ToJson()));
 
@@ -133,6 +135,40 @@ internal static class ProfileMigration
         }
     }
 
+    /// <summary>0.13.0 (D36 amended), for the in-memory session only: did an older Pépite leave data on this account? True
+    /// when the settings of 0.6.1 (or their kept copy) exist, when <c>state.lastVersion</c> names a version before 0.13.0 (or
+/// an unreadable one), when a
+    /// profile file lacks <c>defaultsRevision</c> or cannot be read, or when an index exists without any profile file —
+    /// so a user of 0.12 whose folder fails keeps « Proposer des mots après » 1. Never throws (doubt = older data).</summary>
+    internal static bool HadOlderData(string root, string legacyDir, SettingsStore app, string? appVersion)
+    {
+        try
+        {
+            var legacy = Path.Combine(legacyDir, SettingsStore.FileName);
+            if (File.Exists(legacy) || File.Exists(legacy + KeptSuffix)) return true;
+            // a version before 0.13.0 (its profiles carry no defaultsRevision); a later version is judged by its profile files
+            if (app.LastVersion is { } last && (!Version.TryParse(last.Split('-', '+')[0], out var lv) || lv < new Version(0, 13, 0)))
+                return true;
+            var dir = Path.Combine(root, ProfileStore.DirName);
+            int files = 0;
+            if (Directory.Exists(dir))
+                foreach (var d in Directory.GetDirectories(dir).Where(d => Profile.IsValidId(Path.GetFileName(d))))
+                {
+                    var f = Path.Combine(d, ProfileStore.ProfileFile);
+                    if (!File.Exists(f)) continue;
+                    files++;
+                    try
+                    {
+                        if (JsonNode.Parse(File.ReadAllText(f)) is not JsonObject o ||
+                            Profile.ReadDefaultsRevision(o[Profile.DefaultsRevisionKey]) < AppSettings.CurrentDefaults) return true;
+                    }
+                    catch (Exception) { return true; }
+                }
+            return files == 0 && File.Exists(ProfileStore.IndexPath(root));
+        }
+        catch (Exception) { return true; }
+    }
+
     /// <summary>
     /// The start-up sequence (plan 09): the migration, then the app state and the profiles. Never throws: when the
     /// folder cannot be created or written (ACL, a file in its place, a full or offline redirected drive), the error is
@@ -161,7 +197,8 @@ internal static class ProfileMigration
             // read-only first: the second read neither moves a bad settings.json aside nor touches state.json
             app.MakeReadOnly();
             if (!appLoaded) try { app.Load(); } catch (Exception) { }
-            profiles.LoadInMemory(ReadLegacyLayer(legacyDir, log), ex.GetType().Name);
+            profiles.LoadInMemory(ReadLegacyLayer(legacyDir, log), ex.GetType().Name,
+                                  HadOlderData(root, legacyDir, app, appVersion) ? AppSettings.LegacyDefaults : AppSettings.CurrentDefaults);
         }
         return (app, profiles);
     }

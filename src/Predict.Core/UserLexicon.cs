@@ -33,6 +33,8 @@ public sealed class UserLexicon
     internal readonly Entry[] Entries;
     internal readonly string[] LowerKeys; internal readonly int[] LowerIdx;   // sorted lowercase forms
     internal readonly string[] FoldKeys; internal readonly int[] FoldIdx;     // sorted phonetic folds
+    /// <summary>0.12.x (D40): each entry's vowel nibbles (by entry index, its spelling's: a new word has no pronunciation).</summary>
+    internal readonly ulong[] FoldVow;
     internal readonly Dictionary<string, List<int>> Strip;                    // accent-stripped lowercase → entries
     internal readonly Dictionary<string, double> LowerBonus;                  // forms stored in lowercase → weight
     internal readonly string[] FixKeys; internal readonly string[] FixTargets;// sorted StripLower(typed) → target
@@ -72,10 +74,13 @@ public sealed class UserLexicon
         var folds = new List<(string key, int idx)>(Entries.Length);
         Strip = new Dictionary<string, List<int>>(Entries.Length, StringComparer.Ordinal);
         LowerBonus = new Dictionary<string, double>(StringComparer.Ordinal);
+        FoldVow = new ulong[Entries.Length];
         for (int i = 0; i < Entries.Length; i++)
         {
             var e = Entries[i];
-            var fk = PhoneticKey.Fold(e.Form);
+            var sk = PhoneticKey.FoldKey(e.Form);
+            var fk = sk.Key;
+            FoldVow[i] = sk.Vowels;
             if (fk.Length > 0) folds.Add((fk, i));
             var s = PhoneticKey.StripLower(e.Form);
             if (!Strip.TryGetValue(s, out var l)) Strip[s] = l = new List<int>(1);

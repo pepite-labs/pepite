@@ -54,6 +54,8 @@
     <!-- single instance and start-up feedback (welcome window) -->
     <Compile Include="..\Predict.Keyboard\StartupPolicy.cs" Link="StartupPolicy.cs" />
     <Compile Include="..\Predict.Keyboard\SingleInstance.cs" Link="SingleInstance.cs" />
+    <!-- 0.13.0 (D41): « Démarrer Pépite avec Windows », pure (the live registry class is never compiled into the tests) -->
+    <Compile Include="..\Predict.Keyboard\AutostartPolicy.cs" Link="AutostartPolicy.cs" />
     <!-- plan « aide intégrée »: help targets, the fallback chain, the tray menu order -->
     <Compile Include="..\Predict.Keyboard\HelpLinks.cs" Link="HelpLinks.cs" />
     <Compile Include="..\Predict.Keyboard\TrainingControls.cs" Link="TrainingControls.cs" />

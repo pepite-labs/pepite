@@ -61,8 +61,21 @@ internal enum NameProblem { Empty, TooLong, ControlChars, Duplicate }
 /// parsing is tolerant and unknown keys are written back (<see cref="Raw"/>). The first name is personal data: it stays
 /// in this file and on screen, never in a log (logs carry the id).
 /// </summary>
-internal sealed record Profile(string Id, string Name, Avatar Avatar, DateTime CreatedUtc, JsonObject Layer, JsonObject? Raw = null)
+/// <param name="DefaultsRevision">0.13.0 (D36 amended, owner 2026-12-17): the built-in defaults the profile sits on
+/// (<see cref="AppSettings.Builtin"/>). A profile made by 0.13.0 or later is <see cref="AppSettings.CurrentDefaults"/>
+/// (« Proposer des mots après » 3) and its file says so (<c>defaultsRevision</c>); a file without the key was made before
+/// (<see cref="AppSettings.LegacyDefaults"/>, 1) and is never rewritten for it. Copied by « Dupliquer » and by an import
+/// (an old <c>.pepite</c> keeps 1), so a profile keeps its behaviour wherever it goes.</param>
+internal sealed record Profile(string Id, string Name, Avatar Avatar, DateTime CreatedUtc, JsonObject Layer, JsonObject? Raw = null,
+                               int DefaultsRevision = AppSettings.CurrentDefaults)
 {
+    /// <summary>The key of <see cref="DefaultsRevision"/> in <c>profile.json</c> and in a <c>.pepite</c> file.</summary>
+    public const string DefaultsRevisionKey = "defaultsRevision";
+
+    /// <summary>The revision a file gives: an integer ≥ 1, else (absent, mistyped) <see cref="AppSettings.LegacyDefaults"/>.</summary>
+    public static int ReadDefaultsRevision(JsonNode? n) =>
+        n is JsonValue v && v.TryGetValue<int>(out var r) && r >= AppSettings.LegacyDefaults ? r : AppSettings.LegacyDefaults;
+
     public const int Schema = 1;
     public const int MaxProfiles = 40;   // « Classe » included (owner, Q13)
     public const int MaxName = 30;
@@ -117,6 +130,8 @@ internal sealed record Profile(string Id, string Name, Avatar Avatar, DateTime C
         o["avatar"] = Avatar.ToJson();
         o["created"] = CreatedUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
         o["settings"] = Json.Clone(Layer);
+        // absent = made before 0.13.0: a legacy file stays as it was
+        if (DefaultsRevision > AppSettings.LegacyDefaults) o[DefaultsRevisionKey] = DefaultsRevision; else o.Remove(DefaultsRevisionKey);
         return o;
     }
 
@@ -131,6 +146,7 @@ internal sealed record Profile(string Id, string Name, Avatar Avatar, DateTime C
                       ? d : DateTime.UnixEpoch;
         var layer = Json.Clone(o["settings"] as JsonObject);
         VoiceId.MigrateJson(layer);
-        return new Profile(folderId, name, Avatar.FromJson(o["avatar"]), created, layer, Json.Clone(o));
+        return new Profile(folderId, name, Avatar.FromJson(o["avatar"]), created, layer, Json.Clone(o),
+                           ReadDefaultsRevision(o[DefaultsRevisionKey]));
     }
 }

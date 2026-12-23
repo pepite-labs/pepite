@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.13.0 : Pépite entend la différence entre « é » et « è », et entre « u » et « ou ». Deux nouvelles cases pour les élèves qui les confondent.">
+<title>Pépite — les sons é / è et u / ou</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.13.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les barres de img/ sont de vraies barres : les mots que propose le moteur de la version 0.13.0
+     (Predict.Cli --probe, 17 décembre 2026), dessinés par Pepite.exe --render-bar --dpi 144 --no-pictures
+     --probe-kinds (couleur de chaque mot telle que le moteur la donne), sans pictogramme.
+     Licence : CC BY-SA 4.0. Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
+<!-- 0.13.0 : écrit le 17 décembre 2026 ; la date de publication n'est pas encore fixée. Avant la publication,
+     remplacer « [DATE À FIXER] » (et datetime="2026-12") par la date de publication. Ne pas déployer le site
+     avant la publication de la 0.13.0 (l'id « v0-13-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.13.0 n'est pas publiée). -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#change">Ce qui change</a></li>
+      <li><a href="#e">é / è</a></li>
+      <li><a href="#u">u / ou</a></li>
+      <li><a href="#regler">Les deux cases</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Les sons é / è et u / ou</h1>
+<p class="chapeau" id="v0-13-0">Nouveau dans Pépite 0.13.0&#8239;: Pépite entend maintenant la différence entre «&#8239;é&#8239;» et «&#8239;è&#8239;», et entre «&#8239;u&#8239;» et «&#8239;ou&#8239;». Deux nouvelles cases, dans les sons que l'élève confond, rapprochent ces sons pour l'élève qui en a besoin.</p>
+<p class="petit">Page publiée le <time datetime="2026-12">[DATE À FIXER]</time>. Pépite 0.13 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="change">Ce qui change</h2>
+<p>Jusqu'à la 0.12, pour trouver les mots «&#8239;qui se disent pareil&#8239;», Pépite mettait dans le même sac «&#8239;u&#8239;» et «&#8239;ou&#8239;», et aussi «&#8239;é&#8239;» et «&#8239;è&#8239;». Un élève qui tapait <q>u</q> voyait <b>ou</b> et <b>où</b>&#8239;: ce n'est pas le même son. Maintenant, chaque son a sa place, comme à l'école&#8239;: <q>u</q> donne <b>eu</b>, <b>hue</b>…, et <q>ou</q> donne <b>ou</b>, <b>où</b>.</p>
+<p>Pour la fin des mots, Pépite suit la prononciation enseignée à l'école&#8239;: <b>j'ai</b> se dit avec «&#8239;é&#8239;», <b>lait</b>, <b>les</b>, <b>ces</b> et <b>c'est</b> avec «&#8239;è&#8239;».</p>
+
+<h2 id="e">é / è (é, è, ê, ai)&#8239;: cochée au départ</h2>
+<p>Beaucoup d'élèves, et beaucoup de régions, ne font pas la différence entre «&#8239;é&#8239;» et «&#8239;è&#8239;». C'est pourquoi cette case est cochée pour tous&#8239;: <q>lé</q> donne aussi <b>lait</b>, <q>fé</q> donne aussi <b>fait</b>. Ces mots sont en vert, rangés avec les autres selon la phrase&#8239;: ils peuvent venir en tête, comme <b>les</b> et <b>lait</b> ci-dessous.</p>
+<figure class="capture"><img src="img/le-coche.png" width="791" height="87" alt="Case é / è cochée, après lé en début de phrase : le rond ✓, puis Les, Lait et Laid en vert, Lé en bleu, Let en vert, puis Léger, Légèrement et Légère en bleu, et les flèches ◀ ▶ avec 1/2."><figcaption>Case cochée&#8239;: <q>lé</q> donne aussi <b>lait</b>, <b>laid</b>.</figcaption></figure>
+<figure class="capture"><img src="img/le-decoche.png" width="857" height="67" alt="Case é / è décochée, après lé en début de phrase : le rond ✓, puis Lé, Léger, Légèrement et Légère en bleu, Laisser en vert, Légende et Légumes en bleu, Laissé en vert."><figcaption>Case décochée&#8239;: <q>lé</q> ne donne plus <b>lait</b>.</figcaption></figure>
+
+<h2 id="u">u / ou&#8239;: décochée au départ</h2>
+<p>Cochée, <q>tu</q> donne aussi <b>tout</b>, et <q>u</q> donne aussi <b>ou</b>. Elle sert à l'élève qui confond vraiment ces deux sons&#8239;; pour les autres, elle ajouterait des mots inutiles dans la barre.</p>
+<figure class="capture"><img src="img/u-decoche.png" width="638" height="67" alt="Case u / ou décochée, après u en début de phrase : Eu et Hue en vert, puis Un, Une, Unique, Uns, Utiliser et Univers en bleu."><figcaption>Case décochée (au départ)&#8239;: <q>u</q> donne <b>eu</b>, <b>hue</b>…, pas <b>ou</b>.</figcaption></figure>
+<figure class="capture"><img src="img/u-coche.png" width="622" height="87" alt="Case u / ou cochée, après u en début de phrase : Ou, Eu, Où, Hue, Hou et Ouh en vert, Un et Une en bleu, puis les flèches ◀ ▶ avec 1/2."><figcaption>Case cochée&#8239;: <q>u</q> donne aussi <b>ou</b> et <b>où</b>.</figcaption></figure>
+
+<h2 id="regler">Les deux cases</h2>
+<p>Dans <b>Réglages</b> › onglet <b>Mots</b> › <b>Sons que l'élève confond</b>, après p / b&#8239;: <b>é / è (é, è, ê, ai)</b> et <b>u / ou</b>. Une case cochée vaut partout où Pépite cherche des mots de même son&#8239;: la barre, la liste du rond ≈, la barre avant <a href="../apres-n-lettres/index.html">N lettres</a>, les <a href="../mots-de-meme-son-en-premier/index.html">mots de même son en premier (homophones)</a> et les flèches ◀ ▶. Le mot trouvé ainsi est en vert, rangé avec les autres selon la phrase.</p>
+<figure class="capture"><img src="img/reglages-sons.png" width="632" height="144" alt="Réglages, onglet Mots, Sons que l'élève confond : huit cases. Cochées : ch / j (ch, j, g, ge) et é / è (é, è, ê, ai). Décochées : f / v, k / g, t / d, p / b, u / ou et g / j (lettre)."><figcaption>Réglages › Mots&#8239;: «&#8239;é / è&#8239;» cochée et «&#8239;u / ou&#8239;» décochée, comme au départ.</figcaption></figure>
+<p>Comme les autres sons confondus, ces cases se règlent pour chaque élève ou pour «&#8239;Classe&#8239;», demandent le code enseignant avec la gestion enseignant, et un établissement peut les imposer (<samp>words.soundPairs.ee</samp>, <samp>words.soundPairs.uou</samp>, voir <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>). Un profil d'avant la 0.13 prend les valeurs de départ&#8239;: é / è cochée, u / ou décochée.</p>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/reglages.html#sons">les sons que l'élève confond</a>. Voir aussi <a href="../sons-confondus/index.html">les sons confondus</a> de la 0.11.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

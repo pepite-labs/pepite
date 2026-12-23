@@ -46,7 +46,10 @@
 <main id="contenu">
 <h1>Proposer des mots après N lettres</h1>
 <p class="chapeau" id="v0-12-0">Nouveau dans Pépite 0.12.0&#8239;: un réglage dit à partir de combien de lettres la barre propose des mots. Au départ, elle attend la première lettre&#8239;: après une espace, elle ne propose plus le mot suivant.</p>
-<p class="petit">Page publiée le <time datetime="2026-12-11">11 décembre 2026</time>. Pépite 0.12 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+<p class="petit">Page publiée le <time datetime="2026-12-11">11 décembre 2026</time>, mise à jour le <time datetime="2026-12">[DATE À FIXER]</time> pour la version 0.13.0. Pépite 0.12 et 0.13 sont des versions de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+<!-- 0.13.0 : l'encadré ci-dessous et la date « mise à jour le … » (à fixer à la publication de la 0.13.0) ; la page
+     de la 0.13.0 qu'il cite porte id="v0-13-0", ce qui retient aussi le déploiement jusqu'à cette publication. -->
+<div class="astuce"><p><b>Depuis la 0.13.0</b>, un nouveau profil commence à <b>3</b> lettres&#8239;; un profil qui existait déjà garde son réglage. Voir <a href="../trois-lettres-nouveaux-profils/index.html">3 lettres pour les nouveaux profils</a>. Avant N lettres, la barre propose aussi <b>c'est</b>, <b>j'ai</b>, <b>qu'il</b>… (<a href="../avant-n-lettres-c-est/index.html">voir</a>).</p></div>
 
 <div class="attention"><p><b>Un changement pour tous, aussi après une mise à jour.</b> Jusqu'à la version 0.11, après une espace, la barre proposait déjà le mot suivant (après <q>il fait</q>, par exemple). Depuis la 0.12.0, elle reste vide jusqu'à la première lettre du mot suivant, pour tous les profils, même quand vous installez la 0.12.0 par-dessus une ancienne version. Dès la première lettre, elle propose les mots comme avant. Pour retrouver l'ancienne façon, voir <a href="#avant">plus bas</a>.</p></div>
 
@@ -56,7 +59,7 @@
   <li>Tant que l'élève a tapé moins de lettres que le nombre choisi, la barre montre seulement les mots qui se prononcent <em>exactement</em> comme ses lettres.</li>
   <li>À partir de ce nombre de lettres, la barre propose tous les mots, comme d'habitude.</li>
 </ul>
-<p>Avec <b>1</b>, le choix de départ, la barre propose donc tous les mots dès la première lettre, comme dans la version 0.11&#8239;; seuls les mots proposés avant la première lettre (après une espace ou une apostrophe) ont disparu.</p>
+<p>Avec <b>1</b>, le choix de départ de la 0.12, la barre propose donc tous les mots dès la première lettre, comme dans la version 0.11&#8239;; seuls les mots proposés avant la première lettre (après une espace ou une apostrophe) ont disparu.</p>
 
 <h2 id="regler">Le réglage</h2>
 <p>Dans <b>Réglages</b> › onglet <b>Barre et voix</b> › partie <b>Mots</b>&#8239;: <b>Proposer des mots après … lettre(s)</b>, de 1 à 4.</p>
@@ -74,7 +77,7 @@
 
 <h2 id="pourquoi">Pourquoi</h2>
 <p>Pour un élève qui apprend à passer des sons aux lettres, une barre qui propose le mot entier dès l'espace fait le travail à sa place&#8239;: il choisit un mot sans l'avoir cherché. En attendant sa première lettre, ou plus, Pépite le laisse chercher d'abord, puis l'aide.</p>
-<p>Le prix&#8239;: l'élève tape un peu plus de lettres. Sur nos textes d'essai, la part des frappes économisées par Pépite baisse en moyenne d'environ 3 points avec 1 (sans le mot suivant), de 11 points avec 2, de 18,5 avec 3 et de 24,5 avec 4. C'est pourquoi le réglage de départ est 1&#8239;: dès la première lettre, la barre aide autant qu'avant.</p>
+<p>Le prix&#8239;: l'élève tape un peu plus de lettres. Sur nos textes d'essai, la part des frappes économisées par Pépite baisse en moyenne d'environ 3 points avec 1 (sans le mot suivant), de 11 points avec 2, de 18,5 avec 3 et de 24,5 avec 4. C'est pourquoi le réglage de départ est 1 (3 pour un nouveau profil depuis la 0.13.0)&#8239;: dès la première lettre, la barre aide autant qu'avant.</p>
 
 <h2 id="avant">L'ancienne façon (des mots dès l'espace)</h2>
 <p>La fenêtre Réglages propose seulement 1 à 4. L'ancienne façon, avec des mots dès l'espace et le mot suivant, reste possible dans un fichier de réglages&#8239;: la valeur <samp>"words.minLetters": 0</samp>, par exemple dans le fichier de configuration de l'établissement. La marche à suivre est dans <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>. Les Réglages affichent alors 0, avec la note <q>0 : dès l'espace, comme avant la version 0.12 (réglé dans le fichier de réglages).</q>, jusqu'à ce qu'une autre valeur soit choisie.</p>

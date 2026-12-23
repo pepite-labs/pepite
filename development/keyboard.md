@@ -12,15 +12,39 @@ Pepite.exe [path\to\prediction.sqlite] [--log] [--exit-after <seconds>]
 Pepite.exe --quit      (asks the running instance to exit cleanly — for scripted tests)
 Pepite.exe --render-bar <out.png> [--dpi 96|144|192] [--pictos <p>] [--no-pictures]
                     [--size S|M|L|XL] [--no-keys] [--font segoe-ui|opendyslexic|lexend|andika]
-                    [--spacing normal|wider|widest] [--probe-fonts] word1 word2 …
+                    [--spacing normal|wider|widest] [--probe-fonts] [--probe-kinds] word1 word2 …
                                 (draws the bar into a PNG and exits: no hook, nothing injected; the .txt
-                                 beside it gives the size, the font file used and `missing glyphs:`)
+                                 beside it gives the size, the font file used and `missing glyphs:`;
+                                 --probe-kinds, 0.13.0: each word's colour from the Predict.Cli --probe
+                                 notation — « eau~ » green, « jardin* » orange, « au » blue — instead of
+                                 the blue / green / orange cycle of the review sheets)
 ```
+
+**Pictures of a real bar (release pages): take the words from a probe that matches the app.** `Predict.Cli --probe`
+alone is **not** the app's bar: the app loads `grammar.sqlite` (shipped with every release), the Cli only with
+`--grammar`, and the grammar reorders the bar (without it: seins / saints after « le sin », mâts instead of maman for
+« ma », eaux / hauts after « l'au », sais after « il sè », eut / eût… for « u », as before ah after « il a »). The 0.13.0
+VM run (2026-12-23) found 9 Nouveautés pictures rendered from a grammar-less probe; with the flags below the Cli gave
+the live bar word for word (lower case) in all 17 cases checked.
+- `Predict.Cli <db> --probe --grammar Data.Build/out/grammar.sqlite [--names Data.Build/out/noms-pack/noms]
+  "ctx|typed[|start]"`, plus the profile's settings: `--min-letters N` below N (fresh profile: 3), `--sound-pairs
+  chj,ee[,uou|,gj]` for the boxes; `|start` for the first word of a text.
+- What the Cli does not print, add by hand from the app's rules: **capitals** at a sentence start (`|start`: the app
+  shows « Eu, Hue, Un… », `KeyboardPolicy.Shown`), the **✓ ring** (`--mark known` when the typed letters are a known
+  word, `SpellingIndicator.Typing`; never ≈ / ? while typing), the **arrows** (`--pager 1/2` when the block has more
+  words than the bar: the Cli lists only page 1, `SameSoundMore` makes the next pages), and the bar size (it asks
+  `wordCount + 3` and keeps 8).
+- Best of all, check against a live crop from the VM (`results.txt` of the run gives the shown words in order).
 
 - **Start-up** (0.6.1): a manual start shows the window « Pépite est prêt ! » (where the icon is, with a picture of
   the taskbar; « En savoir plus » opens the help page `aide\bienvenue.html`, else `LISEZ-MOI.txt`) once, at the very
   first start (Réglages → Démarrage « … au prochain démarrage » shows it once more). `--autostart`
-  (start with Windows; the future installer's Run-key entry passes it) shows only a notification « Pépite est prêt ».
+  (start with Windows; the installer's Run-key entry passes it) shows only a notification « Pépite est prêt », or
+  exits at once when this account turned « Démarrer Pépite avec Windows » off under an all-users install, or a machine
+  lock `locked.start.withWindows: false` says so (D41; `--after-update`, the silent upgrade's restart, never exits).
+- **Démarrer Pépite avec Windows** (0.13.0, D41): Réglages › Démarrage. Per-user install: adds / removes the HKCU Run
+  value (and deletes our HKCU `StartupApproved` value); all-users: `state.autostartOff` for this account; portable:
+  greyed. Applies to the whole Windows account, not a profile.
   A **second start** does not start a second copy: the running one shows « Pépite est déjà démarré » (Ouvrir les
   Réglages · Aide · OK); a second `--autostart` copy exits silently. `--no-welcome` (scripted tests) shows nothing.
 - Type in any app (Notepad, Word, a browser…). A bar appears **at the text caret** (or docked / where you
@@ -133,7 +157,8 @@ Pepite.exe --render-bar <out.png> [--dpi 96|144|192] [--pictos <p>] [--no-pictur
   nothing was typed or clicked since and the app's text, always read first, still ends with that word; in an app whose
   text cannot be read the word is added at the caret, not replaced (as before 0.8.3); otherwise too it is inserted at the
   caret; on ?: « Ajouter « mot » à mes mots ? » (no teacher PIN for a pupil; on « Classe » the
-  edit PIN, as the tray's « Ajouter un mot… »). Right click: say the word. Not marked: one letter, all capitals
+  edit PIN, as the tray's « Ajouter un mot… »). Right click: say the word. Not marked: one letter (except the words
+  « a », « à », « y », « ô »: ✓ when known, owner 2026-12-11; a lone capital only at a sentence start), all capitals
   (« SNCB »), a word glued to a digit, parts of « peut-être » / « aujourd'hui », addresses (« www. », « https:// »: a word
   ended by « . » or « : » is only ✓ until a space follows), a piece of word typed after a click the app could not read,
   unknown capitalised words (names); after « l' », « qu' »… the word is checked. ✓ only for words of the spelling
@@ -1300,6 +1325,142 @@ render sheets only). Bar of 3 words unless said; classic Notepad from the deskto
 | P14 | N = 4: « le si » (below N) with words.count 2 | the same-sound list pages; after « head- » (« peut- ») never an arrow |
 | P15 | Narrator: the arrows, F9 | names « Page précédente », « Page suivante, 1 sur 2 »; after a flip « Page 2 sur 2 : … » is read (notification, else live region); UIA Invoke on both arrows flips |
 | P16 | Réglages « Flèches ◀ ▶ » off; machine lock `words.sameSoundPages=false` | no arrows, F9 to Notepad; the box disabled with « Réglé par l'administrateur »; not greyed in training mode |
+
+## Mots de même son en premier (homophones) — tested (plan same-sound-first, 0.13.0, D43, VM predict-test-win11, 2026-12-23)
+
+Rows for the test VM `predict-test-win11` (not run yet: the engine and the setting were checked by unit tests and
+Predict.Eval only; release pass). Classic Notepad from the desktop session; `--log` for the decisions; screenshots under
+the test-runs folder of the plan (D15). Bars of 3 and 8 words, « Proposer des mots après » 1 and 3.
+
+| # | Scenario | Expected |
+|---|---|---|
+| H1 | N = 1, bar 8: « o » | au, aux, oh, eau, haut… first (green unless the word begins with « o »), then the completions |
+| H2 | N = 1, bar 8: « au » | au, aux, eau, haut… before aussi, autre |
+| H3 | N = 1 and 3, bar 8: « je bois de l'au » | eau first; « au » still in the bar |
+| H4 | bar 8: « le cou » | coup, coût, cou on page 1, then couple, cours… |
+| H5 | bar 8: « ce » | se, ce, then c'est, cette… |
+| H6 | bar 3: « o », « au », « sin » | the block fills the bar; ▶ (F9) shows the rest of the block, never a completion |
+| H7 | Réglages « Mots de même son en premier (homophones) » off | the bar of 0.12 / 0.13 before this change (« au » → au, aux, aussi…); log `same-sound first: off` |
+| H8 | machine lock `words.sameSoundFirst=false` | the box disabled with « Réglé par l'administrateur »; the bar as H7 |
+| H9 | a « Mes fautes » pair and a personal name among the completions | the « Mes fautes » target comes first, before the block (D43, predict-core-design § 5q); the personal name stays on page 1 after the block |
+| H10 | Narrator on the bar of H2 | the words read in the bar's order |
+
+**Results (2026-12-23, unsigned test installer of 244a7db, bar 8 unless said):** H1 « et o » → au, aux, oh, haut, eau, ho,
+then on, ont; H2 « et au » → au, aux, oh, haut, eau, ho before autres, aussi; H3 « je bois de l'au » → eau first at N = 1
+(eau, au, aux, oh, ho, haut, autre, autorité) and N = 3 (the block only); H4 « le cou » → coup, coût, cou, couple, cours…;
+H5 « et ce » → se, ce, c'est, cela…; H6 bar 3 « et o » → au, aux, oh, F9 → haut, eau, ho (block only); H7 box off →
+`same-sound first: off`, « au » → au, aux, autres, aussi…; H8 machine lock → box disabled « Réglé par l'administrateur »,
+bar as H7; H9 a « Mes fautes » pair oss → aussi puts aussi first (also for « au »: a fautes target of the window goes
+before the block, predict-core-design § 5q), a personal word
+« Aurore » keeps its place on page 1 (« auro »: 3rd with the box on and off) — all PASS. H10 NOT RUN (no Narrator
+listener in the VM; the tiles' UIA order is the bar's order). Screenshots `H*-crop.png` in the release VM evidence.
+
+## « g / j (lettre) » — tested (plan gj-letter, 0.13.0, D44, VM predict-test-win11, 2026-12-23)
+
+Rows for the test VM `predict-test-win11` (not run yet: the engine and the setting were checked by unit tests and
+Predict.Eval only; release pass). Classic Notepad from the desktop session; `--log` for the decisions; screenshots under
+the test-runs folder of the plan (D15). Bars of 3 and 8 words, « Proposer des mots après » 1 and 3, the box ticked unless
+said otherwise (it is off by default: tick it first).
+
+| # | Scenario | Expected |
+|---|---|---|
+| G1 | bar 8: « elle porte une gup » | jupe (green) in the bar |
+| G2 | bar 8 and 3: « mon gardin » | jardin first, green |
+| G3 | N = 1, bar 8: « g » | j- words (je, jour…) among the g- words; the g- words still there |
+| G4 | « il a mal à la gambe␣ » | « gambe » is a word (✓); the bar at « gamb » shows jambe |
+| G5 | N = 3, below N: « gu » | jus among the words (after the exact same-sound words, if any) |
+| G6 | « il est déga » | déjà in the bar; finished « déga␣ » ≈ déjà |
+| G7 | the box unticked (the default) | the bars of the same letters as before this change |
+| G8 | machine lock `words.soundPairs.gj` | the box disabled with « Réglé par l'administrateur »; the bars follow the locked value |
+| G9 | « Classe » ticks the box, a pupil with no own choice | the pupil's bar as G1; the pupil's own choice wins; a new profile shows the box unticked |
+
+**Results (2026-12-23):** G1 « elle porte une gup » → jupe (green) first; G2 « mon gardin » → jardin first at bar 8 and 3;
+G3 « et g » → je, j' among grand, grâce…; G4 « gamb » → jambe first, the finished « gambe » gets ✓; G5 N = 3 « et gu » →
+jus; G6 « il est déga » → déjà first, the finished « déga » ≈ dégâts, dégât, déjà; G7 unticked « gup » → guppy only;
+G8 locked `gj: true` → box disabled « Réglé par l'administrateur », « gup » → jupe; G9 « Classe » ticked → the pupil
+inherits (jupe), the pupil's own `gj: false` wins (guppy only); a new pupil created after « Classe » ticked the box shows
+it ticked (inherited), as the layering says — all PASS.
+
+## « e » muet oublié — tested (plan forgotten-mute-e, 0.13.0, D46, VM predict-test-win11, 2026-12-23)
+
+Row for the test VM `predict-test-win11` (not run yet: the engine was checked by unit tests and Predict.Eval only;
+release pass). Classic Notepad from the desktop session, default settings (same sound first on); screenshots under the
+test-runs folder of the plan (D15).
+
+| # | Scenario | Expected |
+|---|---|---|
+| ME1 | N = 3, bar 8: type « une fam », then « kom »; then « une fam » + space | femme~ first after « une fam » (green), comme~ in the bar after « kom »; the finished « fam » shows ≈ with femme, femmes last in the list (fan, fans, fend, fends before them); « bon », « son » bars as before |
+
+**Results (2026-12-23):** « une fam » → femme (green) first, then fend, famille…; « kom » → Comme, Qu'on…; « et kom » →
+qu'on, comme…; the finished « fam » ≈ fan, fans, fend, fends, femme, femmes on page 1, faon, faons behind ▶; « un bon »,
+« un son » ordinary bars — PASS. The first « une fam » after a start took 24.6 s (cold n-gram pages in the 3 GB VM).
+
+## « Démarrer Pépite avec Windows » — tested (plan autostart-setting, 0.13.0, D41, VM predict-test-win11, 2026-12-23)
+
+Rows for the test VM `predict-test-win11` (not run yet: the policy, the machine lock, `state.autostartOff` and the
+installer text were checked by unit tests on a fake registry only; release pass). Real logoff / logon for every « next
+logon »; `--log` for `autostart:` lines; `reg query` of `HKCU|HKLM\Software\Microsoft\Windows\CurrentVersion\Run`
+and `…\Explorer\StartupApproved\Run` before / after; screenshots of Réglages › Démarrage and of Paramètres ›
+Applications › Démarrage under the test-runs folder of the plan (D15).
+
+| # | Scenario | Expected |
+|---|---|---|
+| V1 | per-user install (task ticked): untick the box, Enregistrer, logoff / logon; tick again, logoff / logon | no HKCU Run value, Pépite not started; then the value is back (= the installer's line) and Pépite starts with the notification |
+| V2 | per-user: turn Pépite off in Paramètres › Applications › Démarrage, open Réglages; tick the box, Enregistrer | the box shows unticked; after Enregistrer our HKCU StartupApproved value is gone and Windows' list shows « Activé » |
+| V3 | per-user: record the StartupApproved bytes Windows writes for on and off | first byte with bit 0 set when off (03…), not set when on (02…); the box follows; record the bytes in this table |
+| V4 | all-users install (`/ALLUSERS`, task ticked), two standard accounts: account A unticks the box | A: `state.autostartOff` true, an `--autostart` start exits at once (log `autostart: off for this account, exiting`), no tray icon; B still starts; Windows' list still shows « Activé » for A (Q6, documented) |
+| V5 | all-users: account A turns Pépite off in Windows' Démarrage list | for the documentation only: does Windows write HKCU or HKLM StartupApproved, and does Pépite still start? (the box reads HKLM only for all-users) |
+| V6 | all-users: an administrator disables Pépite for the computer (HKLM StartupApproved off, Gestionnaire des tâches) | the box greyed « Désactivé pour cet ordinateur par l'administrateur »; an all-users install without the task: greyed « Non prévu par l'installation (voir l'administrateur) » |
+| V7 | machine file `locked.start.withWindows` true, then false; per-user and all-users | true: per-user Run value restored at start, a « disabled » HKCU StartupApproved deleted, the box greyed ticked; all-users starts despite `autostartOff`. false: per-user value deleted, every `--autostart` start exits; `--check-config` names it; `defaults.start.withWindows` logged as ignored |
+| V7b | for V7 true on an all-users install: an account had turned Pépite off in Windows' Démarrage list (see V5) | record whether that switch still keeps Pépite from starting despite the lock (DEPLOIEMENT § 5 says « à vérifier ») |
+| V8 | upgrades: per-user, box unticked, then the new setup silent with the Store parameters (`/VERYSILENT /NORESTART /CURRENTUSER`, owner 2026-12-17, `tools/store/store_update.py`); then again with `/TASKS=demarrage`; a silent upgrade while Pépite runs | the Run value is not written back (`autostart: Run value before setup 0`, upgrade summary without « démarrer avec Windows »); with `/TASKS` it is; the running copy restarts (`--autostart --after-update`) even for an all-users account with `autostartOff`; mirror: a per-user install made with `/TASKS="pepite"`, box ticked, silent upgrade without `/TASKS` → the Run value is kept (summary lists « démarrer avec Windows »), uninstall removes it; « Modifier les choix » shows the « demarrage » tick = the Run value before setup |
+| V9 | uninstall (per-user, then all-users) after V2 / V6 | no `Pepite-Prediction` value left under Run nor StartupApproved\Run of the install's hive (other accounts' HKCU StartupApproved values of an all-users install may stay: they start nothing) |
+| V10 | fresh Store-style install (`/VERYSILENT /NORESTART /CURRENTUSER`, owner 2026-12-17, `tools/store/store_update.py`) on a clean account | the task is ticked by default: HKCU Run value present, the box ticked, Pépite starts at the next logon |
+
+**Results (2026-12-23, real reboots for every logon; pupils `eleveA` / `eleveB` standard accounts):** V1 PASS (unticked
+→ no Run value, not started; ticked → the installer's exact line, started `--autostart`; the « Pépite est prêt »
+notification itself not captured). V2 PASS (Windows' switch off → the box unticked; ticked + Enregistrer → our HKCU
+StartupApproved value deleted, Windows' list « Activé »). V3 Windows wrote `01 00 00 00` + an 8-byte time when off and
+twelve `00` when on (bit 0 = off, as the code reads it; not 03 / 02). V4 PASS (A: `state.autostartOff` true, no
+Pépite at the next logon, a manual `--autostart` logs `autostart: off for this account, exiting`; B starts; Windows'
+list still « Activé » for A). V5: a standard account switching Pépite off in Windows' Démarrage list gets a UAC
+prompt for an administrator's password (the entry is the HKLM one): a pupil cannot do it alone. The prompt was not
+approved; with an administrator it is the HKLM StartupApproved value of V6 (whole computer). V6 PASS (HKLM
+StartupApproved `03…` written by an elevated script, as Task Manager would: no start, box greyed « Désactivé pour cet
+ordinateur par l'administrateur »; all-users reinstall with `/TASKS="pepite"`: HKLM Run removed, box greyed « Non prévu
+par l'installation (voir l'administrateur) »). V7 PASS — per-user: lock true → `machine lock on: run restored approved
+deleted`, box greyed ticked « Réglé par l'administrateur »; lock false → `run deleted`, an `--autostart` start exits
+(`off by the machine lock`), `defaults.start.withWindows ignored` in the load log; all-users: lock true starts A despite
+`autostartOff`, lock false keeps B from starting. `--check-config` returns 0 for these files; its text is not shown by
+the GUI exe (only the load log names the lock). V7b: with lock true, an HKLM StartupApproved « off » still keeps Pépite
+from starting (Windows does not launch it); a per-account switch is not reachable for a standard account (V5). V8 PASS
+(silent `/VERYSILENT /NORESTART /CURRENTUSER` with the box unticked: `Run value before setup 0`, not written back,
+the running copy back with `--autostart --after-update`; with `/TASKS=demarrage` the value is written; mirror with the
+box ticked: kept; « Modifier les choix » ticks « Démarrer Pépite avec Windows » = the value before setup). Seen once: a
+silent setup started ~5 s after Pépite's own restart (start-up not finished) closed it through Restart Manager and
+logged `restart: Pepite was not running in this session` — not restarted. Not checked: `--after-update` for an
+all-users account with `autostartOff`. V9 PASS (per-user and all-users uninstall: no Run nor StartupApproved value
+left in the install's hive). V10 PASS (Run present, box ticked, started at the next logon).
+
+## 0.13.0 release pass — other rows (VM predict-test-win11, 2026-12-23)
+
+Unsigned test installer of 244a7db; bar 8, « Proposer des mots après » 3 (a fresh profile) unless said; `--log`,
+`--audio null`; crops in the release VM evidence (D15).
+
+| Row | Result |
+|---|---|
+| fresh install → 3 | PASS: new profile `min-letters 3` (`defaultsRevision` 2); « la ma » → ma, mât, mas (`below 3: same sound`) |
+| a new pupil → 3; an upgraded profile keeps 1 | PASS: pupil « Zoe » from the Espace enseignant shows 3; the profile upgraded from 0.12.0 stays at 1 (log and Réglages) |
+| lone e | PASS: « ge » → Je; « et ge » → je; « et ce » → se, ce (no c'est); « et le » → le (no les); finished « ge » ≈ je; « Mme » + space: no ≈ |
+| elided | PASS: « cè » at a text start → Ses, C'est, Sais, Ces, S'est, Sers; « il sè » → s'est, sait, c'est, ses, ces, sers; N = 4 « je pense kil » → qu'il, qu'ils, kil; bar 3: ▶ reaches S'est (page 2); training mode: no bar (`(training)`) |
+| vowel boxes | PASS: defaults é / è on, u / ou off; « lé » with é / è → les, lait, laid…, without → lé, léger…; « u » off → eu, hue, un… (no ou), on → Ou, Eu, Où…; « tu » on → tout; machine lock `ee:false, uou:true, gj:true` → three boxes disabled « Réglé par l'administrateur » and the bars follow |
+| ✓ on a / à / y / ô | PASS: « il a », « il y », « à », « ô » all `mark=Known` |
+| upgrade from 0.12.0 | PASS: U1 a–m (13/13); U1b PASS (the ready page's memo read from the screenshot); U6b, U6c PASS; the upgraded profile keeps N = 1, same sound first on, é / è on, u / ou and g / j off, « je bois de l'au » → eau first; 0.12.0 installed without the autostart task → no Run value after the upgrade, box unticked |
+| notes T1–T10 | T1–T7, T9, T10 PASS; T8 (Piper listening) NOT RUN — no audio device, owner on hardware |
+
+T1's own check « bar in Notepad » failed once right after the install: the very first word after a first start
+waits for the context n-gram warm-up (1.6 s with `--log`; 35 s once under memory pressure in the 3 GB VM), and the
+script looked 1.5 s after typing. The bar then shows normally.
 
 ## Listen before inserting — to test (owner request 2026-11-25)
 

@@ -46,7 +46,8 @@ internal sealed class ProfilePicker : Window
         _reason = reason;
         _log = log;
         Ui.Setup(this, Strings.PickerTitle, "ProfilePicker");
-        var classFont = svc.Settings.EffectiveOf(null, svc.Store.Class?.Profile.Layer).Effective.Font;
+        var classFont = svc.Settings.EffectiveOf(null, svc.Store.Class?.Profile.Layer,
+                                                 svc.Store.Class?.Profile.DefaultsRevision ?? AppSettings.CurrentDefaults).Effective.Font;
         var rf = fonts.Resolve(classFont);
 
         var body = new DockPanel { Margin = new Thickness(24, 18, 24, 18) };

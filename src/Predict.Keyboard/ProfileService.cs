@@ -48,7 +48,8 @@ internal sealed class ProfileEditTarget : ISettingsTarget
     public string ProfileId { get; }
     public string? ProfileName => _svc.Store.Get(ProfileId)?.Profile.Name;
     private (AppSettings Effective, System.Collections.Generic.ISet<string> Locked) Eff =>
-        _svc.Settings.EffectiveOf(_svc.Store.ClassLayerFor(ProfileId), _svc.Store.Get(ProfileId)?.Profile.Layer);
+        _svc.Settings.EffectiveOf(_svc.Store.ClassLayerFor(ProfileId), _svc.Store.Get(ProfileId)?.Profile.Layer,
+                                  _svc.Store.Get(ProfileId)?.Profile.DefaultsRevision ?? AppSettings.CurrentDefaults);
     public AppSettings Current => Eff.Effective;
     public bool IsLocked(string path) => _svc.Settings.IsLocked(path);
 
@@ -57,7 +58,8 @@ internal sealed class ProfileEditTarget : ISettingsTarget
         var e = _svc.Store.Get(ProfileId);
         if (e is null || e.Unreadable) return;
         var (cur, locked) = Eff;
-        var layer = SettingsLayering.NewUserLayer(e.Profile.Layer, cur, edited, _svc.Settings.Machine, locked, _svc.Store.ClassLayerFor(ProfileId));
+        var layer = SettingsLayering.NewUserLayer(e.Profile.Layer, cur, edited, _svc.Settings.Machine, locked, _svc.Store.ClassLayerFor(ProfileId),
+                                                  e.Profile.DefaultsRevision, e.IsClass);
         _svc.SaveLayer(ProfileId, layer);
     }
 }
@@ -122,7 +124,8 @@ internal sealed class ProfileService
     public static SettingsService CreateSettings(ProfileStore store, MachineLayer machine, Action<string>? log)
     {
         var a = store.Active;
-        return new SettingsService(machine, a.Profile.Layer, store.ClassLayerFor(a.Id), SaveTo(store, a.Id), a.Id, log);
+        return new SettingsService(machine, a.Profile.Layer, store.ClassLayerFor(a.Id), SaveTo(store, a.Id), a.Id, log,
+                                   a.Profile.DefaultsRevision);
     }
 
     private static Action<JsonObject> SaveTo(ProfileStore store, string id) => layer => store.SetLayer(id, layer);
@@ -144,7 +147,7 @@ internal sealed class ProfileService
         _host.ResetForSwitch();
         _host.CancelSpeech();
         _host.CloseProfileWindows();
-        Settings.Retarget(e.Profile.Layer, Store.ClassLayerFor(id), SaveFor(id), id);
+        Settings.Retarget(e.Profile.Layer, Store.ClassLayerFor(id), SaveFor(id), id, e.Profile.DefaultsRevision);
         Store.SetActive(id);
         Words?.Rebuild("switch");
         Gate?.ClearGrace();
@@ -167,7 +170,7 @@ internal sealed class ProfileService
     public void ReloadActive()
     {
         var a = Store.Active;
-        Settings.Retarget(a.Profile.Layer, Store.ClassLayerFor(a.Id), SaveFor(a.Id), a.Id);
+        Settings.Retarget(a.Profile.Layer, Store.ClassLayerFor(a.Id), SaveFor(a.Id), a.Id, a.Profile.DefaultsRevision);
     }
 
     public ProfileEntry Add(string name, Avatar avatar)

@@ -17,6 +17,11 @@ internal sealed record PupilsSection(Func<bool> ManagementOn, Func<bool> CanSave
 /// same for every profile — <paramref name="Due"/> reads it, <paramref name="SetDue"/> writes it on « Enregistrer ».</summary>
 internal sealed record WelcomeFlag(Func<bool> Due, Action<bool> SetDue);
 
+/// <summary>« Démarrer Pépite avec Windows » (0.13.0, D41): not a profile setting but the Windows account's —
+/// <paramref name="View"/> reads the registry / app state now (<see cref="AutostartPolicy.View"/>), <paramref name="Apply"/>
+/// changes it on « Enregistrer » and returns null, or what failed (the window then shows a message).</summary>
+internal sealed record AutostartBox(Func<AutostartView> View, Func<bool, string?> Apply);
+
 /// <summary>
 /// « Réglages » (D8): edits a working copy of the settings with a live preview of the real bar buttons;
 /// « Enregistrer » applies and saves, « Annuler » / Esc / closing discards (owner decision 8). Values locked by the
@@ -38,6 +43,8 @@ public partial class SettingsWindow : Window
     private bool _loading = true;
     private bool _welcomeTouched;     // ShowWelcome changed in this window (else Enregistrer writes nothing for it)
     private readonly WelcomeFlag? _welcome;
+    private readonly AutostartBox? _autostart;
+    private bool _autostartShown;     // the box's state when the window opened: Enregistrer applies only a change
     private string? _defaultVoice;    // D24: piper:siwis when installed, else the first fr-FR SAPI voice: what "no saved voice" means
     // plan 10B: « Indicateur d'orthographe » on the « Mots » tab — a setting of the profile (saved by Enregistrer, layered,
     // lockable), above the word editor (whose changes are saved at once)
@@ -55,18 +62,25 @@ public partial class SettingsWindow : Window
     private readonly CheckBox SoundKGBox = new() { Content = Strings.SoundPairKGLabel, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox SoundTDBox = new() { Content = Strings.SoundPairTDLabel, VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox SoundPBBox = new() { Content = Strings.SoundPairPBLabel, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock LockSoundChJ = new(), LockSoundFV = new(), LockSoundKG = new(), LockSoundTD = new(), LockSoundPB = new();
+    // 0.12.x (D40): the vowel pairs, after p / b (owner Q7)
+    private readonly CheckBox SoundEEBox = new() { Content = Strings.SoundPairEELabel, VerticalAlignment = VerticalAlignment.Center };
+    private readonly CheckBox SoundUOuBox = new() { Content = Strings.SoundPairUOuLabel, VerticalAlignment = VerticalAlignment.Center };
+    // 0.13.0 (D44): the letter confusion « g / j (lettre) », after u / ou
+    private readonly CheckBox SoundGJBox = new() { Content = Strings.SoundPairGJLabel, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock LockSoundChJ = new(), LockSoundFV = new(), LockSoundKG = new(), LockSoundTD = new(), LockSoundPB = new(),
+                               LockSoundEE = new(), LockSoundUOu = new(), LockSoundGJ = new();
 
     /// <summary>Open Réglages for <paramref name="target"/> (one window: another profile's request replaces it).</summary>
     internal static void ShowSingle(ISettingsTarget target, PupilsSection? pupils, Speaker? speaker, PictureStore? pictures, FontCatalog fonts,
-                                    Action<string>? log, WordsContext? words = null, WelcomeFlag? welcome = null)
+                                    Action<string>? log, WordsContext? words = null, WelcomeFlag? welcome = null,
+                                    AutostartBox? autostart = null)
     {
         if (_open is { } w)
         {
             if (w._service.ProfileId == target.ProfileId) { w.Activate(); return; }
             w.Close();
         }
-        var win = _open = new SettingsWindow(target, pupils, speaker, pictures, fonts, log, words, welcome);
+        var win = _open = new SettingsWindow(target, pupils, speaker, pictures, fonts, log, words, welcome, autostart);
         win.Closed += (_, _) => { if (_open == win) _open = null; };
         win.Show();
         win.Activate();
@@ -80,9 +94,10 @@ public partial class SettingsWindow : Window
     internal static void RefreshPupils() => _open?.ShowPupils();
 
     internal SettingsWindow(ISettingsTarget service, PupilsSection? pupils, Speaker? speaker, PictureStore? pictures, FontCatalog fonts,
-                            Action<string>? log, WordsContext? words = null, WelcomeFlag? welcome = null)
+                            Action<string>? log, WordsContext? words = null, WelcomeFlag? welcome = null, AutostartBox? autostart = null)
     {
         _welcome = welcome;
+        _autostart = autostart;
         InitializeComponent();
         // plan 10A: the « Mots » tab edits the words of the profile shown (saved at once, not by Enregistrer); plan 10B: the
         // spelling indicator setting above it
@@ -186,6 +201,7 @@ public partial class SettingsWindow : Window
         Voice.SelectedIndex = 0;
 
         Load(_w);
+        ShowAutostart();
         WireEvents();
         Lock();
         _loading = false;
@@ -195,6 +211,7 @@ public partial class SettingsWindow : Window
         // the row's « ? » sits next to the combo box: its name is the setting's, not the « lettre(s) » after the box
         System.Windows.Automation.AutomationProperties.SetName(HelpMinLetters, Strings.HelpButtonName(Strings.MinLettersTitle));
         System.Windows.Automation.AutomationProperties.SetName(HelpSameSoundPages, Strings.HelpButtonName(Strings.SameSoundPagesTitle));
+        System.Windows.Automation.AutomationProperties.SetName(HelpSameSoundFirst, Strings.HelpButtonName(Strings.SameSoundFirstTitle));
         _ = FillVoicesAsync();
         PupilsButton.Click += (_, _) =>
         {
@@ -271,7 +288,7 @@ public partial class SettingsWindow : Window
         return panel;
     }
 
-    /// <summary>« Sons que l'élève confond » (D33): the header with its « ? » (→ <c>reglages.html#sons</c>), the five boxes on one
+    /// <summary>« Sons que l'élève confond » (D33, D40, D44): the header with its « ? » (→ <c>reglages.html#sons</c>), the eight boxes on one
     /// wrapping row (each with its lock note) to keep the Mots tab short on a 768-pixel screen, and the hint.</summary>
     private StackPanel SoundPairsPanel()
     {
@@ -286,7 +303,8 @@ public partial class SettingsWindow : Window
                                   HorizontalAlignment = HorizontalAlignment.Left };
         foreach (var (box, note, id) in new[] { (SoundChJBox, LockSoundChJ, "SoundPairChJ"), (SoundFVBox, LockSoundFV, "SoundPairFV"),
                                                 (SoundKGBox, LockSoundKG, "SoundPairKG"), (SoundTDBox, LockSoundTD, "SoundPairTD"),
-                                                (SoundPBBox, LockSoundPB, "SoundPairPB") })
+                                                (SoundPBBox, LockSoundPB, "SoundPairPB"), (SoundEEBox, LockSoundEE, "SoundPairEE"),
+                                                (SoundUOuBox, LockSoundUOu, "SoundPairUOu"), (SoundGJBox, LockSoundGJ, "SoundPairGJ") })
         {
             System.Windows.Automation.AutomationProperties.SetAutomationId(box, id);
             System.Windows.Automation.AutomationProperties.SetHelpText(box, Strings.SoundPairsHint);
@@ -399,6 +417,7 @@ public partial class SettingsWindow : Window
         ShowWelcome.IsChecked = _welcome is null || _service.IsLocked("start.welcome") ? s.Welcome : _welcome.Due();
         TrainingBox.IsChecked = s.Training;
         SameSoundPagesBox.IsChecked = s.SameSoundPages;   // 0.12.0 (D39)
+        SameSoundFirstBox.IsChecked = s.SameSoundFirst;   // 0.13.0 (D43)
         SpellingBox.IsChecked = s.SpellingIndicator;
         NamePicturesBox.IsChecked = s.NamePictures;
         SoundChJBox.IsChecked = s.Sounds.ChJ;
@@ -406,10 +425,32 @@ public partial class SettingsWindow : Window
         SoundKGBox.IsChecked = s.Sounds.KG;
         SoundTDBox.IsChecked = s.Sounds.TD;
         SoundPBBox.IsChecked = s.Sounds.PB;
+        SoundEEBox.IsChecked = s.Sounds.EE;
+        SoundUOuBox.IsChecked = s.Sounds.UOu;
+        SoundGJBox.IsChecked = s.Sounds.GJ;
         Rate.Value = s.Speech.Rate;
         Volume.Value = s.Speech.Volume;
         FreeHint.Visibility = s.Position == BarPosition.Free ? Visibility.Visible : Visibility.Collapsed;
         ShowTuning();
+    }
+
+    /// <summary>D41: the box from the registry / app state now (not from the profile): greyed with its note for a portable
+    /// copy, a machine lock, an all-users install without the task or disabled by an administrator. Without a context
+    /// (tests), greyed as a portable copy.</summary>
+    private void ShowAutostart()
+    {
+        var v = _autostart?.View() ?? new AutostartView(false, false, AutostartNote.Portable);
+        StartWithWindows.IsChecked = _autostartShown = v.Checked;
+        StartWithWindows.IsEnabled = v.Enabled;
+        LockStartWithWindows.Text = v.Note switch
+        {
+            AutostartNote.Portable => Strings.StartWithWindowsPortable,
+            AutostartNote.DisabledForComputer => Strings.StartWithWindowsDisabledForComputer,
+            AutostartNote.NotInstalled => Strings.StartWithWindowsNotInstalled,
+            _ => Strings.LockedNote,
+        };
+        LockStartWithWindows.Visibility = v.Note == AutostartNote.None ? Visibility.Collapsed : Visibility.Visible;
+        _log?.Invoke($"settings: autostart shown {(v.Checked ? "on" : "off")}{(v.Enabled ? "" : ", greyed (" + v.Note + ")")}");
     }
 
     /// <summary>A position of the Ctrl+C choice (a boxed bool? cannot tell null from « no tag »).</summary>
@@ -484,6 +525,7 @@ public partial class SettingsWindow : Window
         OnToggle(SpellingBox, (w, on) => w with { SpellingIndicator = on });
         OnToggle(TrainingBox, (w, on) => w with { Training = on });
         OnToggle(SameSoundPagesBox, (w, on) => w with { SameSoundPages = on });   // 0.12.0 (D39)
+        OnToggle(SameSoundFirstBox, (w, on) => w with { SameSoundFirst = on });   // 0.13.0 (D43)
         TrainingBox.Checked += (_, _) => SyncTraining();
         TrainingBox.Unchecked += (_, _) => SyncTraining();
         OnToggle(NamePicturesBox, (w, on) => w with { NamePictures = on });
@@ -492,6 +534,9 @@ public partial class SettingsWindow : Window
         OnToggle(SoundKGBox, (w, on) => w with { Sounds = w.Sounds with { KG = on } });
         OnToggle(SoundTDBox, (w, on) => w with { Sounds = w.Sounds with { TD = on } });
         OnToggle(SoundPBBox, (w, on) => w with { Sounds = w.Sounds with { PB = on } });
+        OnToggle(SoundEEBox, (w, on) => w with { Sounds = w.Sounds with { EE = on } });
+        OnToggle(SoundUOuBox, (w, on) => w with { Sounds = w.Sounds with { UOu = on } });
+        OnToggle(SoundGJBox, (w, on) => w with { Sounds = w.Sounds with { GJ = on } });
         ShowWelcome.Checked += (_, _) => { if (!_loading) _welcomeTouched = true; };
         ShowWelcome.Unchecked += (_, _) => { if (!_loading) _welcomeTouched = true; };
         Voice.SelectionChanged += (_, _) =>
@@ -515,6 +560,14 @@ public partial class SettingsWindow : Window
             // drives the app-level flag
             _service.Apply(StartupPolicy.ForSave(_w, _service.Current));
             if (_welcomeTouched && _welcome != null && !_service.IsLocked("start.welcome")) _welcome.SetDue(ShowWelcome.IsChecked == true);
+            // D41: the account's autostart, only when the box was changed (Windows' own switch is left alone otherwise)
+            bool autostartOn = StartWithWindows.IsChecked == true;
+            if (_autostart != null && StartWithWindows.IsEnabled && autostartOn != _autostartShown
+                && _autostart.Apply(autostartOn) is { } failed)
+            {
+                _log?.Invoke($"settings: autostart {(autostartOn ? "on" : "off")} failed ({failed})");
+                MessageBox.Show(this, Strings.StartWithWindowsFailed, Strings.AppName, MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
             Close();
         };
         CancelButton.Click += (_, _) => { _log?.Invoke("settings: Annuler"); Close(); };
@@ -563,6 +616,7 @@ public partial class SettingsWindow : Window
         L("words.count", LockWordCount, WordCount);
         L("words.minLetters", LockMinLetters, MinLettersBox);
         L("words.sameSoundPages", LockSameSoundPages, SameSoundPagesBox);   // 0.12.0 (D39)
+        L("words.sameSoundFirst", LockSameSoundFirst, SameSoundFirstBox);   // 0.13.0 (D43)
         L("words.size", LockSize, SizeS, SizeM, SizeL, SizeXL);
         L("words.font", LockFont, FontBox);
         L("words.spacing", LockSpacing, SpacingNormal, SpacingWider, SpacingWidest);
@@ -595,6 +649,9 @@ public partial class SettingsWindow : Window
         L("words.soundPairs.kg", LockSoundKG, SoundKGBox);
         L("words.soundPairs.td", LockSoundTD, SoundTDBox);
         L("words.soundPairs.pb", LockSoundPB, SoundPBBox);
+        L("words.soundPairs.ee", LockSoundEE, SoundEEBox);
+        L("words.soundPairs.uou", LockSoundUOu, SoundUOuBox);
+        L("words.soundPairs.gj", LockSoundGJ, SoundGJBox);
         L("speech.rate", LockSpeechTuning, Rate);
         L("speech.volume", LockSpeechTuning, Volume);
     }

@@ -88,6 +88,39 @@ public static class Elision
     /// <c>e</c> also holds « es » / « ai ». Only « est » — « et » shares the sound, and « c et » is corpus noise.</summary>
     public static readonly IReadOnlySet<string> EstForms = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "c", "s", "n", "qu" };
 
+    /// <summary>0.13.0 (plan below-n-elided): the pronunciation (Lexique's SAMPA) of each bare form of <see cref="SplitForms"/>
+    /// before a vowel, so that an elided form's sound is the bare form's followed by its word's (« c'est » <c>s</c> +
+    /// <c>E</c>); null for jusqu' lorsqu' puisqu', never offered below N letters.</summary>
+    public static readonly IReadOnlyList<string?> BareSampa = new string?[] { "Z", "m", "t", "s", "s", "n", "l", "d", "k", null, null, null };
+
+    /// <summary>
+    /// 0.13.0 (plan below-n-elided, rules A3–A5): may the bare form <paramref name="bare"/> join <paramref name="word"/> in the
+    /// below-N bar? A one-letter word only « à » after qu', « a » after n' m' t' l' qu', « y » after any bare form (never
+    /// « s'a », « c'a »); « où » only after d', never « ou » nor « et » (corpus noise); « au » / « aux » only after qu';
+    /// il / ils only after qu' s', elle / elles only after qu' d', on only after qu' l' (no « t'il », the euphonic t of an
+    /// inversion, no « c'il », « m'il », « d'il »). The Eval's nonsense check reads the same rules.
+    /// </summary>
+    public static bool BelowJoinOk(string bare, string word)
+    {
+        var b = (bare ?? "").ToLowerInvariant();
+        var w = (word ?? "").ToLowerInvariant();
+        if (b.Length == 0 || w.Length == 0) return false;
+        bool qu = b == "qu";
+        return w switch
+        {
+            "à" => qu,
+            "a" => qu || b is "n" or "m" or "t" or "l",
+            "y" => true,
+            "où" => b == "d",
+            "ou" or "et" => false,
+            "au" or "aux" => qu,
+            "il" or "ils" => qu || b == "s",
+            "elle" or "elles" => qu || b == "d",
+            "on" => qu || b == "l",
+            _ => w.Length > 1,
+        };
+    }
+
     /// <summary>0.11.0 (C): the clitics a subject pronoun may glue before a word (« jtaime » → je t'aime), as indexes into
     /// <see cref="SplitForms"/>: m t s n l.</summary>
     public static readonly IReadOnlyList<int> Split3Clitics = new[] { 1, 2, 3, 5, 6 };

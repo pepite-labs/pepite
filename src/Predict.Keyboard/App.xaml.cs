@@ -20,12 +20,13 @@ namespace Predict.Keyboard;
 /// the tray icon (Pause/Reprendre · Ajouter un mot… · Réglages… · À propos… · Quitter) and the personal words (plan 10A).
 /// Usage: Pepite.exe [path\to\prediction.sqlite] [--log] [--exit-after &lt;s&gt;] [--pictos &lt;pack&gt;]
 ///                           [--no-pictures] [--no-promote] [--autostart] [--no-welcome] [--no-negation] [--no-ia2]
-///        (--autostart: started with Windows — the future installer's Run key passes it: a notification instead of the
-///         welcome window; --no-welcome: scripted tests, no welcome window)
+///        (--autostart: started with Windows — the installer's Run key passes it: a notification instead of the
+///         welcome window, or an exit at once when this account turned it off (D41); --after-update: with --autostart,
+///         the restart after a silent upgrade, never stopped; --no-welcome: scripted tests, no welcome window)
 ///        Pepite.exe --quit   (asks the running instance to exit normally; for scripted tests)
 ///        Pepite.exe --render-bar &lt;out.png&gt; [--dpi 96|144|192] [--pictos &lt;pack&gt;] [--no-pictures]
 ///                           [--size S|M|L|XL] [--no-keys] [--font segoe-ui|opendyslexic|lexend|andika]
-///                           [--spacing normal|wider|widest] [--listen-button] [--listening N] [--pager n/N] word1 word2 …
+///                           [--spacing normal|wider|widest] [--listen-button] [--listening N] [--pager n/N] [--probe-kinds] word1 word2 …
 ///                           (draws the bar into a PNG and exits; installs no hook, injects nothing)
 ///        Pepite.exe --speech-bench &lt;outDir&gt; [--profile normal|2core] [--audio device|null] [--voices &lt;dir&gt;]
 ///                           [--sentences &lt;file&gt;] [--volume 0..100] [--voice siwis|pierre] [--switch]
@@ -97,7 +98,23 @@ public partial class App : Application
         }
 
         // plan 12: how this copy was started and installed (no path, no user name)
-        log?.Invoke($"start: elevated={(InstallInfo.Elevated() ? "yes" : "no")}, install={InstallInfo.Name(InstallInfo.Current())}");
+        var install = InstallInfo.Current();
+        log?.Invoke($"start: elevated={(InstallInfo.Elevated() ? "yes" : "no")}, install={InstallInfo.Name(install)}");
+
+        // 0.13.0 (D41): « Démarrer Pépite avec Windows ». The read-only, admin-owned machine layer (D11) first: its
+        // locked.start.withWindows is applied to a per-user Run value at every start (Q2: it wins over Windows' switch);
+        // then an --autostart start that this account (all users: state.autostartOff) or the lock turned off ends here,
+        // before the single-instance check and with no window (--after-update, the silent upgrade's restart, never does)
+        var machine = MachineLayer.Load(MachineLayer.DefaultPaths, MachineSecurity.Security, log);
+        var reconciled = AutostartPolicy.Reconcile(install, machine.StartWithWindows, AutostartRegistry.Instance, AppContext.BaseDirectory);
+        if (reconciled.Length > 0) log?.Invoke($"autostart: machine lock {(machine.StartWithWindows == true ? "on" : "off")}: {reconciled}");
+        if (AutostartPolicy.GateExit(args, install, machine.StartWithWindows, () => SettingsStore.PeekAutostartOff(AppPaths.Root)))
+        {
+            log?.Invoke(machine.StartWithWindows == false ? "autostart: off by the machine lock, exiting" : "autostart: off for this account, exiting");
+            _logWriter?.Dispose();
+            Shutdown(0);
+            return;
+        }
 
         // one copy per session: a second start asks the running copy to say « déjà démarré » and exits
         var kind = StartupPolicy.KindOf(args);
@@ -191,7 +208,6 @@ public partial class App : Application
         var teacherFile = profiles.OpenTeacherFile();
         var tlock = _teacherLock = new TeacherLock(teacherFile, null, log);
         var mode = _mode = new TeacherMode(store, profiles, tlock, log);
-        var machine = MachineLayer.Load(MachineLayer.DefaultPaths, MachineSecurity.Security, log);
         // a new Windows logon -> back to « Classe » and « Qui es-tu ? »; the same logon -> the active profile resumes
         var logon = _logon = SessionInfo.LogonTimeUtc(log);
         // (counting the pupils offered on this PC, « Profils proposés sur ce poste », 9B)
@@ -330,7 +346,17 @@ public partial class App : Application
         // Réglages → Démarrage « … au prochain démarrage » reads and clears the app-level flag (not a profile setting)
         var welcomeFlag = new WelcomeFlag(() => !StartupPolicy.WelcomeShownBefore(store.WelcomeShown),
                                           due => { _ = store.SetWelcomeShown(!due); store.Flush(); });
-        void ShowSettings(ISettingsTarget target) => SettingsWindow.ShowSingle(target, pupils, speaker, pictures, fonts, log, wordsCtx, welcomeFlag);
+        // Réglages → Démarrage « Démarrer Pépite avec Windows » (D41): the account's registry / app state, not a profile setting
+        var autostartBox = new AutostartBox(
+            () => AutostartPolicy.View(install, AutostartRegistry.Instance, machine.StartWithWindows, store.AutostartOff),
+            on =>
+            {
+                var failed = AutostartPolicy.Apply(install, on, AutostartRegistry.Instance, AppContext.BaseDirectory, store.SetAutostartOff);
+                log?.Invoke($"autostart: turned {(on ? "on" : "off")} ({InstallInfo.Name(install)})" + (failed is null ? "" : $" failed ({failed})"));
+                return failed;
+            });
+        void ShowSettings(ISettingsTarget target) => SettingsWindow.ShowSingle(target, pupils, speaker, pictures, fonts, log, wordsCtx, welcomeFlag,
+                                                                               autostartBox);
         void ShowPicker(string reason) => ProfilePicker.ShowSingle(profileSvc, pictures, fonts, speaker, reason, log);
         void ManagementChanged()
         {
@@ -628,8 +654,18 @@ public partial class App : Application
                 && int.TryParse(pn, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pni)
                 && int.TryParse(pc, NumberStyles.Integer, CultureInfo.InvariantCulture, out var pci) && pci >= 2 && pni >= 1 && pni <= pci)
                 pager = (pni - 1, pci);
+            // 0.13.0 (release pages): --probe-kinds reads each word's colour from the Predict.Cli --probe notation, a
+            // trailing « ~ » = same sound (green), « * » = edit (orange), none = prefix (blue), so a page shows a real bar
+            List<MatchKind>? wordKinds = null;
+            if (args.Contains("--probe-kinds"))
+            {
+                // a word made only of « ~ » / « * » keeps its raw text (blue) rather than becoming an empty tile
+                static bool Marked(string x) => x.TrimEnd('~', '*').Length > 0;
+                wordKinds = words.Select(x => !Marked(x) ? MatchKind.Prefix : x.EndsWith('~') ? MatchKind.Phonetic : x.EndsWith('*') ? MatchKind.Edit : MatchKind.Prefix).ToList();
+                words = words.Select(x => Marked(x) ? x.TrimEnd('~', '*') : x).ToList();
+            }
             var t = Environment.TickCount64;
-            var (w, h, dip, fallbacks) = SuggestionWindow.RenderBar(words, store, look, dpi, outPng, mark, listening, pager);
+            var (w, h, dip, fallbacks) = SuggestionWindow.RenderBar(words, store, look, dpi, outPng, mark, listening, pager, wordKinds);
             var with = store is null ? 0 : words.Count(x => store.Has(x));
             var test = Strings.GlyphTest + Strings.GlyphTest.ToUpperInvariant() + "'-’";
             var sb = new StringBuilder();

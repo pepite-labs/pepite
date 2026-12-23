@@ -387,10 +387,13 @@ public partial class SuggestionWindow : Window
     /// <param name="mark">plan 10B: the spelling marker drawn left of the words (render sheets of the three states).</param>
     /// <param name="listening">2026-11-25: the tile drawn with the « heard, press again » ring (0-based), or null.</param>
     /// <param name="pager">0.12.0 (I6, D39): the arrows ◀ ▶ drawn for page <c>Index</c> (0-based) of <c>Count</c>, or null.</param>
+    /// <param name="wordKinds">0.13.0 (release pages): the colour of each word as the engine gave it, or null for the
+    /// review-sheet cycle blue / green / orange.</param>
     internal static (int W, int H, Size Dip, List<string> Fallbacks) RenderBar(IReadOnlyList<string> words, PictureStore? store,
                                                                               BarLook look, double dpi, string outPng,
                                                                               SpellingMark mark = SpellingMark.None, int? listening = null,
-                                                                              (int Index, int Count)? pager = null)
+                                                                              (int Index, int Count)? pager = null,
+                                                                              IReadOnlyList<MatchKind>? wordKinds = null)
     {
         var w = new SuggestionWindow { Pictures = store };
         w.Look = look;
@@ -398,7 +401,7 @@ public partial class SuggestionWindow : Window
         if (store != null) foreach (var word in words) store.GetNow(word);
         if (pager is { } pg) w.SetPager(pg.Index, pg.Count);
         w.SetMarker(mark, null);
-        var fallbacks = w.FillBar(words.Select((x, i) => new Suggestion(x, 0, kinds[i % 3])).ToList());
+        var fallbacks = w.FillBar(words.Select((x, i) => new Suggestion(x, 0, wordKinds is { } wk && i < wk.Count ? wk[i] : kinds[i % 3])).ToList());
         w.SetListening(listening);
         var root = (FrameworkElement)w.Content;
         w.Content = null;

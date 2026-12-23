@@ -1670,6 +1670,363 @@ unchanged (the Eval does not trim page 1) and the exclusion probe is still 0 fai
 How often: after a bar of 8 the arrows would show on 14–16 % of the held-out bars of 3–6 letters (the group has a word
 the bar does not show); with the default bar of 8 that is mostly an unchanged page 1 plus one short page.
 
+## Vowels in the sound key (0.12.x, plan sound-key-vowels, D40, 2026-12-16)
+
+Owner Q1–Q9 (predict-core-design § 5o): the key keeps « u » / « ou », « é » / « è » and /ø œ/ apart; the « é / è » pair
+(on) and « u / ou » pair (off) bridge them as tolerant, at `WTolerantVowel`. Method: one binary (HEAD `ba2a952` beside
+the working tree), `--grammar out\grammar.sqlite --names <pack 2026.3>`, light held-out lower case (E1, E2, W, S-unseen
+`--max 2000`, E3 all), one run at a time; outputs on the lab disk (not in the repository). The dys set gained 46 + 44 vowel cases (`ee-*`, `uou-*`; generator rules é → è, è / ê / ai → é,
+u ↔ ou; 3 forms that are lexicon words moved to `-real`); the earlier 1 472 cases keep their ids. `cases-min-letters.json`
+gained 10 `min-vowel` cases, each with its own `soundPairs`.
+
+| Run | KSS E1 / E2 / E3 / W / S-unseen | `cases.json` top-1 / hit@8 | dys overall | ee-full | uou-full | uou-p4 / p3 |
+|---|---|---|---|---|---|---|
+| R0 HEAD (ch/j) | 44.67 / 50.86 / 54.57 / 48.07 / 46.35 | 0.77 / 0.96 | 0.52 / 0.70 | 0.75 / 1.00 | 0.77 / 1.00 | 0.90 / 0.50 |
+| R4 anchor: ch/j, é/è, u/ou, penalty 0, `--vowel-anchor` | **identical, the five dumps byte for byte** | identical | identical | — | — | — |
+| R4 without `--vowel-anchor` (the plan's literal anchor) | 44.76 / 50.96 / 54.58 / 48.18 / 46.38 (dumps differ in 7 / 8 / 1 / 8 / 3 words) | 0.77 / 0.96 | 0.52 / 0.70 | | | |
+| R2 ch/j only (both vowel pairs off) | 44.91 / 51.06 / 54.59 / 48.21 / 46.52 | 0.73 / 0.89 | 0.50 / 0.66 | 0.59 / 0.82 | 0.64 / 0.82 | 0.00 / 0.00 |
+| R1 ch/j + é/è, penalty 0.5 (**shipped default**) | **44.85 / 51.03 / 54.59 / 48.20 / 46.47** | 0.76 / 0.94 | 0.51 / 0.68 | 0.70 / 1.00 | 0.64 / 0.82 | 0.00 / 0.00 |
+| R1, penalty 1.0 | 44.88 / 51.06 / 54.59 / 48.20 / 46.50 | 0.75 / 0.94 | 0.50 / 0.68 | 0.61 / 1.00 | 0.64 / 0.82 | 0.00 / 0.00 |
+| R1, penalty 1.5 | 44.91 / 51.06 / 54.59 / 48.21 / 46.50 | 0.74 / 0.94 | 0.50 / 0.68 | 0.64 / 0.98 | 0.64 / 0.82 | 0.00 / 0.00 |
+| R3 ch/j + é/è + u/ou, penalty 0.5 | 44.83 / 51.03 / 54.59 / 48.20 / 46.47 | 0.77 / 0.95 | 0.52 / 0.70 | 0.70 / 1.00 | 0.68 / 1.00 | 0.85 / 0.54 |
+| R3, penalty 1.0 | 44.86 / 51.06 / 54.59 / 48.20 / 46.50 | 0.76 / 0.95 | 0.51 / 0.70 | 0.61 / 1.00 | 0.59 / 1.00 | 0.85 / 0.36 |
+| R3, penalty 1.5 | 44.89 / 51.06 / 54.59 / 48.21 / 46.50 | 0.75 / 0.95 | 0.51 / 0.69 | 0.64 / 0.98 | 0.66 / 1.00 | 0.75 / 0.25 |
+
+(the top-1 / hit@8 pairs of the dys columns; « uou-p4 / p3 » = hit@8.)
+
+- **Anchor**: the 0.12.0 key merged every e-like vowel, /ø/ and /ə/ included, which no vowel pair joins (owner Q3), so the
+  plan's literal anchor (both pairs, penalty 0) cannot equal HEAD: its dumps differ in 1–8 words per set, all gains
+  (« deux », « gaillard » reach top-1 a letter earlier: the words of another e-like class no longer compete). `--vowel-anchor` joins every e-like vowel as the old key did; with it, both pairs
+  and a zero penalty every held-out dump and every curated log is HEAD's (timing lines aside). The coarse keys themselves
+  are HEAD's byte for byte (SHA-256 of every row's two keys, `Real_Coarse_Keys_Are_The_0120_Keys`).
+- **Penalty sweep (Q6)**: 0.5 is best on `cases.json`, the dys `ee-*` cases (full top-1 0.70 vs 0.61 / 0.64; p3 hit@8
+  0.89 vs 0.79 / 0.71) and u / ou when ticked; KSS is within 0.03 pt of 1.0 and above HEAD everywhere. **`WTolerantVowel`
+  = 0.5.**
+- **Gates with the defaults** (R1 at 0.5): KSS **+0.18 / +0.17 / +0.02 / +0.13 / +0.12 pt** (met, no loss); spelling
+  wrong reds 0, ≈ recall 62/75 = 0.827 (met), dys spelling wrong reds 0; negation 44/44 exact, 0 alarms (unchanged);
+  `cases-exact`, `cases-personal`, `cases-names` unchanged (ranks inside the 8 move), `cases-homophones` top-1 0.45 → 0.47,
+  `grammar-cases` / G-invented slightly up (det-num, noun-subj); `--min-letters 2 --min-letters-probe` 0 violations, 0
+  excluded words on E2 and E3; `cases-min-letters` 1.00 hit@8, never-words offered 0 of 68. **`cases.json` top-1 / hit@8
+  0.77 / 0.96 → 0.76 / 0.94: not met** — « boku » → beaucoup (twice: u ≠ ou, owner Q1; with u / ou ticked it is back) and
+  « sé » → ses (ses = è by the norm, owner Q4: now tolerant, 7th → out of the 8; « sé » → ces 6th → 7th); **the owner
+  accepted this drop (R1, 2026-12-16)**, and `WTolerantVowel` = 0.5 (R2). The ≈ list
+  top-1 (information) 135/172 → 133/171; `glued-est` « among » 6/8 → 5/8 (« cé » ≈ c'est is now in the second tier).
+- **Owner R3 (2026-12-16): a typed real word's same-sound group follows the Q4 rule** — the words of its key whose Lexique
+  pronunciation differs from its own only by e / E or y / u (a second hash, `_phonV`) join when their vowels meet its own
+  (exact) or through a ticked pair (tolerant); never with `--vowel-anchor`. Re-measured (defaults): E2 / E3 dumps identical
+  (KSS unchanged); `cases.json` 0.76 / 0.94, `cases-homophones` 0.47 / 0.97 and `cases-min-letters` 0.86 / 1.00 unchanged,
+  ranks inside the 8 only (« lait » → lait, les, laid, let, laie, lé; « mai » → mai, mes, mais, mets, maie; « sait » → …
+  ses, ces); never-words 0 of 68; `--min-letters 2 --min-letters-probe` on E2 0 violations, 0 excluded; the anchor still
+  byte for byte (E2, E3 dumps, `cases`, `cases-homophones`).
+- **What is lost when u / ou is off (Q1)**, dys set (R1 vs R3 at 0.5): 41 cases — `uou-full` 8 (jous → jus, lup → loup,
+  pule → poule, supe → soupe, mour → mur), `uou-p4` 17 (buch → bouche, bute → bouteille, duch → douche, joup → jupe, loun →
+  lune, plou → plume, pupé → poupée, mous → musique, souc → sucre, suri → souris), `uou-p3` 15, `uou-p4-cut` 1, `uou-real` 1;
+  plus `cases.json` « boku » → beaucoup. Below N, « u » gives eu, eut (and hue), no longer ou / où / hou / houx (Q9).
+- **Speed** (`Predict.Cli --bench-sound`, 3 interleaved rounds on a loaded host): `Predict` p99 HEAD ch/j 0.77 / 0.73 / 1.04 ms
+  vs ch/j + é/è 0.94 / 0.61 / 0.57 ms (mean of the three p99 0.84 → 0.71: met); all seven pairs 4.3 (a noisy first round)
+  / 0.89 / 0.83 ms; `Check` p99 HEAD 7.8 / 8.2 / 10.7 µs vs 26.3 / 8.3 / 8.7 µs. `--bench` 0.199 / 0.178 → 0.128 / 0.128
+  ms per prediction (the sound pass skips the rows whose vowels do not meet). Load 0.89–1.24 s both (one `ulong` per index
+  row), working set 117–125 vs 119 MB. No database change, no data release.
+
+## A lone final e (0.13.0, plan lone-final-e, D42, 2026-12-17)
+
+Owner Q1–Q6 (predict-core-design § 5p): « ge » → je; a final « e » that is a word's only vowel is never mute; « ce » = « se ».
+Method as § Vowels in the sound key: HEAD `f22f5c0` beside the working tree, `--grammar out\grammar.sqlite --names <pack
+2026.3>`, light held-out lower case (E1, E2, W, S-unseen `--max 2000`, E3 all), one run at a time, outputs on the lab
+disk. `cases-min-letters.json` gained 14 `min-lone-e` cases with never-lists, `spelling-cases.json` 2 `lone-e` cases.
+
+| Run | KSS E1 / E2 / E3 / W / S-unseen | Held-out dumps vs HEAD |
+|---|---|---|
+| H0 HEAD | 44.85 / 51.03 / 54.59 / 48.20 / 46.47 | — |
+| Whole rule (index, prefix search, below N, ≈ list), P3 = the best fallback | 44.79 / 51.04 / 54.48 / 48.19 / 46.37 (−0.06 / +0.01 / −0.11 / −0.01 / −0.10) | differ: **rejected** (gate ≤ 0.05 pt per set) |
+| **Limited variant** (below N and the ≈ list only, **kept**) | 44.85 / 51.03 / 54.59 / 48.20 / 46.47 | **identical, the five dumps byte for byte** |
+| Limited variant with `--lone-e-anchor` | identical | identical; every curated log too |
+
+- **Why the whole rule lost**: kept in the prefix search, the e made a two-symbol sound range at 2 letters: « des »,
+  « dess » brought de / des / deux before dessin, dessus; « leç » brought le before leçon; ce = se and « es » = è cost
+  cesse, ses, western. So the normal prediction keeps the 0.12 keys and only the finished-word reading changes.
+- **Gates of the limited variant** (all met): `Predict` dumps identical (KSS Δ 0.00 on the five sets); `cases.json` 0.76 /
+  0.94, `cases-homophones` 0.47 / 0.97, `cases-exact`, `cases-personal`, `cases-names`, grammar, G-invented, dys (0.51 /
+  0.68) and dys spelling (0 wrong reds) logs identical to HEAD; `cases-min-letters` `min-lone-e` 14 cases hit@8 1.00 (top-1
+  1.00; « ce » → ce, se; « les » → les, lait, laid…; « geu » → jeu; « deu » → deux), the existing cases still 1.00, never-words
+  offered 0 of 90; spelling 0 wrong reds, ≈ recall 62/75, the 2 `lone-e` cases ≈ (« ge » ≈ je, « je pense ke » ≈ que), ≈ list
+  top-1 133/171 → 135/173 (the two new lists); negation 44/44 exact, 0 alarms; `--min-letters 2|3 --min-letters-probe`
+  on E2 and E3 0 violations, 0 excluded words (with N = 3 the below-N KSS of E2 moves by one letter, 6674 → 6675 typed);
+  the anchor byte for byte on every held-out dump and every curated log (with the new case files: HEAD's binary on them).
+- **One fix found by the measurement**: « Mme » at a sentence start became ≈ me, messe (its typed letters read as « me »);
+  a spelling the load keeps on its 0.12 key (Lexique does not sound its e: mme, mlle, tee, tees) is now read with that key
+  when typed too. The side index holds 37 entries (je le de ne se me te que ce re, les des mes tes ses ces, and spellings
+  whose 0.12 fold ate an inner e: cesse, presse, messe, stress…, which keep their /ɛ/).
+- **Speed** (`Predict.Cli --bench-sound`, 3 rounds): `Check` p99 with the default pairs 8.6 µs (HEAD 11.3); the « lone-e »
+  group (32 letter strings ending in a lone e, 5 contexts) `PredictSameSoundOnly` p99 0.006–0.013 ms, `Check` p99 3–4 µs,
+  `Predict` p99 0.91–1.76 ms (anchor 0.87–0.95: the same code path). Spelling loop run alternately: `Check` p99 HEAD 20.6–26.4
+  µs, variant 22.9–24.5 µs. Load 0.95–1.13 s (HEAD 1.57 s in the same session); no database change.
+
+## Mots de même son en premier (homophones) (0.13.0, plan same-sound-first, D43, 2026-12-17)
+
+Owner Q1–Q8 (predict-core-design § 5q): from the first letter the same-sound block comes first, the whole bar if
+needed; **KSS is measured, not a gate** (Q2). Method: HEAD `e705bc5` (its binary) beside the working tree, both with
+`--same-sound afterfirst` for the off-switch check and the working tree's defaults for the rest, `--grammar
+out\grammar.sqlite --names <pack 2026.3>`, light held-out lower case (E1, E2, W, S-unseen `--max 2000`, E3 all), one run
+at a time, outputs on the lab disk (not in the repository). `cases-homophones.json` gained 26 `homo-first` cases
+(invented child contexts: « je bois de l'au » → eau, « ça vaut le cou » → coup, « ils son » → sont…) and 3
+`homo-first-guard` cases (a completion intended: « je vais à la mai » → maison), reported only.
+
+**Owner decision after the first measurement (option B, 2026-12-17)**: the first version (no floor) failed the plan's
+two hit@8 gates (dys-sound 1 272 → 1 263 of 1 872, cases-personal 133 → 132 of 183). The owner kept the start at **1
+letter** and chose a **page-1 rarity floor of 2 per million** (`SoundFirstFloor`, an engine constant): a rarer lexicon
+word of the block goes to the ◀ ▶ arrows instead of page 1. **The remaining hit@8 losses and the KSS loss are accepted**
+as the price of the principle. **Review fixes and owner decisions of the same day**: « Mes fautes » targets come
+**before** the block (the teacher's explicit choice for this pupil); letters ending in « ss » / « sse » are read with
+their sounded /s/ (« oss » → os, hausse, no longer au, eau); the pupil's own words keep page 1 even when they fill it; a
+joined form off page 1 stays in the window. The tables below are the shipped defaults (from 1 letter, floor 2, these fixes).
+
+**KSS (information, owner Q2)**
+
+| Set | N = 0: HEAD | shipped | first version (no floor) | from 2 / from 3 letters (no floor, information) | N = 3: HEAD | shipped |
+|---|---|---|---|---|---|---|
+| E1 books | 44.85 | 36.20 (−8.65) | 35.61 (−9.24) | 37.58 / 41.05 | 26.71 | 18.67 (−8.03) |
+| E2 Vikidia | 51.03 | 42.54 (−8.49) | 42.00 (−9.02) | 44.42 / 47.38 | 32.54 | 24.38 (−8.17) |
+| E3 pupil-level | 54.59 | 41.72 (−12.87) | 40.48 (−14.12) | 42.70 / 48.16 | 33.88 | 20.08 (−13.80) |
+| W Wikipedia | 48.20 | 39.81 (−8.39) | 39.06 (−9.14) | 40.85 / 44.28 | 32.61 | 24.80 (−7.81) |
+| S-unseen subtitles | 46.47 | 36.94 (−9.54) | 36.51 (−9.96) | 38.99 / 42.72 | 27.20 | 18.75 (−8.45) |
+
+The next word is unchanged. The block is placed in about 60 % of the `Predict` queries at N = 0 and 75 % at N = 3 (the
+others have no same-sound word: a lone consonant, or letters that sound like no word).
+
+| Gate | Result | |
+|---|---|---|
+| the off switch (`AfterFirst`) = HEAD, byte for byte | the five held-out dumps at N = 0 and N = 3 and every curated log (cases, exact, names, personal, homophones, min-letters, negation, spelling, grammar, G-invented, dys, dys spelling): identical (load and timing lines aside) | met |
+| below N, `PredictNext`, `Check` unchanged (but « ss » / « sse » below N, owner 2026-12-17) | N = 3 held-out: the next-word, 1- and 2-letter rows identical; the probe 0 violations / 0 excluded (E2 8 057, E3 6 144 below-N bars); `spelling`, `dys-spelling`, `negation`, `cases-min-letters`, `--same-sound-pages` on `cases-min-letters`: identical | met |
+| 0 excluded words | `--probe-exclusions` (now with `SameSoundMore` from the first letter): 1 331 762 queries, listed forms offered 0, safety-net drops 0, failures 0; late drops 0 in every run | met |
+| spelling unchanged, 0 wrong reds; negation 44 / 44 | identical logs | met |
+| `--bench` mean +≤ 0.05 ms | HEAD 0.127 / 0.125 / 0.129, working tree 0.132 / 0.131 / 0.131 ms (interleaved; +0.004 ms) | met |
+| `--bench-exact` warm p99 < 1 ms | rounds 2–3: 0.54–0.60 ms | met |
+| **Gain**: `homo-word` top-1 +0.15 | 0.43 → **0.68 (+0.25)**; hit@8 0.96 → 1.00 | met |
+| **Gain**: `homo-first` top-1 ≥ 0.80 | 0.62 → **0.92**; hit@8 0.77 → 1.00 | met |
+| `dys-sound` hit@8 does not fall | 1 272 → **1 267** of 1 872 (7 lost: « cho » → chocolat, « gour » → cour, « can » → canard, « des » → dessin, « dau » → dauphin, « bou » → bougie, « fré » → fraise; 2 gained: « cha » → chat, « lai » → lait); first version 1 263 | **not met — accepted by the owner** |
+| `cases-personal` / « Mes fautes » hit@8 | « Mes fautes » 38 / 38, top-1 1.00 (met, the targets first); overall 133 → **132** of 183 (« E » at a sentence start → elle: the block et, est, ai, eux, eh, hé, euh, heu fills the bar) | **not met — accepted by the owner** |
+
+Reported (not gates): `homo-nonword` top-1 0.50 → 0.82, hit@8 0.95 → 1.00; `homo-guard` top-1 0.50 → 0.00, hit@8
+1.00 → 0.90 (« le cou » → couteau falls off the 8); `homo-first-guard` top-1 0.67 → 0.00. `cases.json` top-1 / hit@8
+0.76 / 0.94 → 0.73 / 0.95; `cases-exact` 0.60 / 0.98 → 0.60 / 0.98; `cases-names` 0.65 / 0.93 → 0.59 / 0.93; dys top-1
+0.51 → 0.44 (951 → 821 of 1 872); personal top-1 0.54 → 0.49 (« Mes fautes » top-1 1.00 → 1.00 with the targets before
+the block; it was 0.63 when they came after it; sentence-start words 0.50 → 0.30). Page-1 floor sweep (information, no floor = the first version): dys lost / gained F = 2 → 7 / 2 (shipped), F =
+5 → 5 / 2 (but « coût », 3.6 / M, leaves page 1), F = 10 → 8 / 3; « E » → elle lost at every F.
+
+Bars (shipped defaults, `Predict.Cli --probe`, N = 1, `~` = green): « o » → au, aux, oh, eau, haut, ho, on, oui; « e » →
+et, est, ai, eux, eh, hé, euh, heu; « au » → au, aux, oh, eau, haut, ho, aussi, autre; « je bois de l'au » → eau, au, aux,
+oh, ho, haut, autre, autorité; « le cou » → coup, coût, cou, couple, cours…; « ce » → se, ce, c'est, cette…; « sin » →
+saint, sein, sain, sinon, cinq, singe… (ceint, 1.4 / M, on the arrows); « la » → la, là, las, laisse…; « oss » → os,
+hausse, osseux, ossements…
+
+## g / j (lettre) (0.13.0, plan gj-letter, D44, 2026-12-17)
+
+Owner Q1–Q5 (predict-core-design § 5r): a hard g written for the j sound (« gardin » → jardin), from 1 letter, its j- words
+also in the same-sound lists (Q3). Method: HEAD `4ebef68` (D43; its binary) beside the working tree, `--grammar
+out\grammar.sqlite --names <pack 2026.3>`, light held-out lower case (E1, E2, W, S-unseen `--max 2000`, E3 all) at N = 0
+and N = 3, one run at a time, outputs on the lab disk (not in the repository). The dys set gained the `gj-*` cases
+(generator `gj` block: 12 typed forms × 2 contexts in `gj-full`, their 3- and 4-letter prefixes, 5 real-word forms in
+`gj-real` — « gambe » and « gouet » are dictionary words, moved there by `--verify` — and `gj-guard`: 41 g- words typed in
+full and at 3 letters, 162 cases); the spelling set gained `dys-gj` (12), `dys-gj-real` (5) and 41 g- guard words (✓).
+
+**Sweep of `WTolerantLetter` (GJ ticked, from 1 letter)** — KSS Δ against HEAD, pt; `gj-guard` top-1 off = 102 / 162
+
+| Weight | N = 0: E1 / E2 / E3 / W / S-unseen | N = 3 (same order) | `gj-guard` top-1 | `gj-full` top-1 / hit@8 | `gj-p3` hit@8 |
+|---|---|---|---|---|---|
+| 0.5 | −0.02 / −0.02 / 0.00 / −0.10 / −0.10 | −0.02 / −0.01 / 0.00 / −0.01 / −0.04 | 98 (−0.025) | 19 / 24 of 24 | 21 / 22 |
+| 1.0 | −0.02 / −0.02 / 0.00 / −0.06 / −0.07 | −0.02 / −0.01 / 0.00 / −0.01 / −0.04 | 98 (−0.025) | 19 / 24 | 19 / 22 |
+| **1.5 (kept)** | **−0.02 / −0.02 / 0.00 / −0.02 / −0.06** | **−0.02 / −0.01 / 0.00 / −0.01 / −0.04** | **99 (−0.019)** | **19 / 24** | 17 / 22 |
+| 2.0 | −0.02 / −0.02 / 0.00 / −0.01 / −0.06 | −0.02 / −0.01 / 0.00 / 0.00 / −0.04 | 100 (−0.012) | 18 / 24 | 16 / 22 |
+| 1.5, from 2 letters (information) | identical to from 1 | identical | 99 | 19 / 24 | 17 / 22 |
+
+- **Q1 rule applied**: at 1.5 every set loses ≤ 0.06 pt (≤ 0.1) and the guard's top-1 drops 3 / 162 = 0.019 (≤ 0.02):
+  the rule says ticked, `GjFrom` = 1 (Q5: no fallback needed). 1.0 and 0.5 fail the guard (4 / 162). **The owner then
+  chose unticked by default (2026-12-17)** after the bars of 3 (review: « le gar » → gare, gares, jarres instead of
+  garçon; 43 of 95 common g- bars of 3 change): the teacher ticks it per pupil. The default is therefore HEAD's bar.
+- **A fix found by the measurement**: the first version lost up to −0.46 pt (E3): « mang » → variant « manj » sounds like
+  « mange », which joined the D43 block ahead of « mangent » (nage, montage, berge, rouge the same way). The j- groups no
+  longer take a word the typed letters begin (it stays a completion); the numbers above are with that rule.
+- With GJ off (HD = HEAD on the new case files) → on: `gj-full` top-1 16 → 19 of 24, hit@8 23 → 24; `gj-p4` hit@8 0 →
+  17 / 18 (top-1 7); `gj-p3` 0 → 17 / 22 (top-1 7); `gj-real` hit@8 5 → 6 of 10; `gj-guard` hit@8 153 → 151 of 162.
+
+**Gates (g / j ticked: ch/j, é / è, g / j, `WTolerantLetter` 1.5, from 1 letter; the default is unticked)**
+
+| Gate | Result | |
+|---|---|---|
+| unticked (the default) = HEAD byte for byte | the default run with no flag (and earlier `--sound-pairs chj,ee`): the five held-out dumps at N = 0 and N = 3, the probes and every curated log (cases, exact, names, personal, homophones, min-letters, negation, spelling, grammar, G-invented, dys and dys spelling on the new case files, pages): 36 files identical (timing and the « sound pairs » line aside) | met |
+| 0 excluded words; negation 44 / 44 | `--probe-exclusions --sound-pairs chj,ee,gj`: 1 331 762 queries, listed forms offered 0, safety-net drops 0, failures 0; late drops 0 in every run; `--min-letters 3 --min-letters-probe` on E2 and E3: 0 violations, 0 excluded words; negation log identical | met |
+| spelling: 0 wrong reds, ≈ recall unchanged | `spelling-cases.json` log identical (with GJ on); dys spelling: wrong reds 0, the 41 g- guard words ✓, `dys-gj` ≈ 11 / 12 (« augourd'hui » gets no mark: the apostrophe), target first with the words before 6 / 12 | met |
+| dys-sound of the other pairs unchanged | top-1 821, hit@8 1 267 of 1 872 with GJ off and on (ranks inside the 8 move in a few k/g cases: « gan » → canard, both ✗) | met |
+| `gj-full` hit@8 ≥ 0.80, top-1 ≥ 0.50 | 1.00 / 0.79 | met |
+| curated sets with GJ on | `cases`, `cases-exact`, `cases-names`, `cases-personal`, `cases-homophones`, `cases-min-letters`, grammar, G-invented: identical to HEAD (the « gj: » counter line aside) | — |
+
+**Noise** (`--gj-noise`, the held-out g- words, each prefix with an eligible g, bar of 8 off vs on): bars with a j- word
+28.6–33.3 %; gold word pushed out of the 8 in 0–1.7 % (0–3 bars per set); top-1 changed in 1.3–13.8 %; gold top-1
+61 → 58 (E1), 84 → 77 (E2), 31 → 30 (E3), 127 → 119 (W), 124 → 107 (S-unseen) — almost all at 1–3 letters (from 4
+letters ≤ 15 % of the bars hold a j- word and the gold word never leaves). **Bars of 3** (`ExactBar` 3, as the keyboard sets
+it): a j- word in 10.4–21.7 % of the bars; the gold word pushed out in 0.4–2.8 % (E1 2.78, E2 1.66, E3 1.30, W 1.62,
+S-unseen 0.36 %). The review's own count on common g- words: 43 of 95 bars of 3 change (« le gar » → gare, gares, jarres
+instead of garçon), a j- word in 21–26 % of them, the gold word lost in 1.5–4.4 % — the reason for the owner's « unticked
+by default » (D44). The « gj: » counter: about 3–20 % of the
+`Predict` queries that look for j- words show one.
+
+Bars (defaults, `Predict.Cli --probe`, N = 1, bar of 8 — a bar of 3 is its first three; `~` = green): « gup » → jupe,
+jupes, guppy, jupons…; « elle porte une gup » → jupe, guppy, jupes…; « mon gardin » → jardin, gardien, jardins, jardinier…;
+« g » → je, gens, grand, grande, j, guerre, gars, général; « il g » → gagne, garde, grandit, gardait, joue…; « il a mal à
+la gambe » → jambe, gambe, gamme… (« gambe » is a dictionary word: ✓, no ≈); « … gamb » → jambe first, and a finished
+« gamb » ≈ gambe, jambes, jambe; « il est déga » → déjà, dégâts, dégagé…, finished « déga » ≈ dégâts, dégât, déjà (déjà in
+the second tier); « le gou » → goût, joug, joue, gouvernement, gouverneur, jour…; « les enfants mang » → mangent,
+mangeaient, manger… (unchanged: « mange » stays a completion). Below N (N = 3): « gu » → jus (unticked: empty); « ga » →
+gars; « g » → empty (no vowel).
+
+- **Speed** (g / j ticked; final code): `--bench` (default pairs, interleaved, 3 rounds) HEAD 0.153 / 0.141 / 0.147 ms,
+  working tree 0.151 / 0.153 / 0.139 ms per prediction (met, +≤ 0.05 ms). `--bench-exact` warm p99 0.61–0.64 ms (HEAD
+  0.64–0.72; met). `--bench-sound` 2 000 dys queries, rounds 2–3, p99 ch/j + é/è 0.71 / 0.78 ms, + g / j 0.68 / 0.78 ms;
+  `Check` p99 6.8 µs with g / j vs 6.5 µs without (met, +≤ 2 µs). The « g » group (15 letter strings with an eligible g —
+  « g » itself, « ga », « gou », « gup », « gardin »… — × 5 contexts; 1 / 15 of them the one-letter « g »): p99 off
+  0.72–0.74 ms, on **0.91 / 0.90 / 0.97 ms** (3 rounds; met, < 1 ms). History: « g » at one letter first scored every j-
+  word (p99 1.13–1.23 ms); the literal range of a variant is now bounded (`GjScanMax` = 64 most frequent + its bare elided
+  forms + the words the context's n-grams or the personal list lift, those lifts cached per map / list and variant); the
+  review measured 0.84–1.06 ms before the cache. Every measured output is identical with and without the bound. The
+  one-letter « g » after a context: median 0.54–0.74 ms on vs 0.50–0.63 ms off.
+
+## Formes élidées sous N lettres (0.13.0, plan below-n-elided, D36 amended, 2026-12-17)
+
+Owner Q1–Q5 (2026-12-16; predict-core-design § 5m): below N the bar also offers the elided forms whose whole sound is
+the letters' (« cè » → c'est, s'est; « tè » → t'es; « jé » → j'ai; « lo » → l'eau; « kil » → qu'il; « lè » → l'est,
+« mè » → m'est), at most 3, exact sound (« té » → t'es only with é / è), « ce » never c'est. Through `RankedGroup(below:
+true)` they also reach the D43 block and its arrows — there only for letters that are no word, and never qu'au / qu'aux.
+**Owner guards (2026-12-17, after the first measurement)**: no qu'au / qu'aux in the block from N letters (they stay below
+N and in the split pass), and a **grammatical guard everywhere**: no elided form right after a determiner (the agreement
+rules' list + leur, quel…, chaque, aucun; « ce » before n' / qu' passes). Method: HEAD `fc9f1fe` (its binary) beside the
+final working-tree binary, `--grammar out\grammar.sqlite --names <pack 2026.3>`, light held-out lower case (E1, E2, W,
+S-unseen `--max 2000`, E3 all) at N = 0 / 2 / 3 / 4, one run at a time, outputs on the lab disk (not in the repository).
+New curated set `cases-min-elided.json`: 23 `min-elided` cases (the owner's examples in child contexts, é / è on and off)
+and 8 `min-elided-guard` cases (« ce », « se », « tu té » with é / è off, « cé », after « d' », a capital inside a
+sentence, « til », « ce qu il »). The table holds 2 426 admitted forms (`Predict.Cli --below-joined`).
+
+**KSS (information: the owner's same-sound principle, D43 Q2; HEAD → working tree, pt)**
+
+| Set | N = 0 | N = 2 | N = 3 | N = 4 |
+|---|---|---|---|---|
+| E1 books | 36.17 → 36.14 (−0.03) | 21.94 → 21.90 (−0.03) | 18.65 → 18.63 (−0.02) | 16.93 → 16.92 (−0.01) |
+| E2 Vikidia | 42.53 → 42.52 (−0.01) | 27.59 → 27.58 (−0.01) | 24.37 → 24.36 (−0.01) | 21.85 → 21.84 (−0.01) |
+| E3 pupil-level | 41.72 → 41.62 (−0.10) | 25.69 → 25.67 (−0.03) | 20.08 → 20.05 (−0.03) | 17.27 → 17.15 (−0.12) |
+| W Wikipedia | 39.81 → 39.78 (−0.03) | 27.71 → 27.65 (−0.06) | 24.80 → 24.78 (−0.02) | 22.41 → 22.41 (−0.01) |
+| S-unseen subtitles | 36.94 → 36.89 (−0.04) | 22.31 → 22.25 (−0.06) | 18.75 → 18.75 (0.00) | 16.75 → 16.71 (−0.03) |
+
+Letters lost / gained over the five sets: N = 0 23 / 5, N = 2 27 / 10, N = 3 17 / 10, N = 4 15 / 0. The rest: « sai » →
+s'est, c'est before sait (8), « ti » → t'y (7–10, not after a determiner), « largem » → l'argent and « lentem » → l'entend
+(the letters read as a finished word, « em » = /ɑ̃/), « détr » → d'être (é / è). The gains are the guard's: after a
+determiner the window's own joined forms no longer join the block (« un lun » → lune before l'un). **History**: the first
+version (no guard, qu'au in the block) lost −0.13 to −0.18 pt at N = 0 and −0.23 to −0.46 at N = 2, 119 of 161 letters
+from « co » / « cô » → qu'au, qu'aux before conseil, côté; it also gave « le conse » → qu'on (the fold drops the sounded
+/s/ of « nse »: letters ending in « ce » or a consonant + « se » now take only a form ending in /s/).
+
+| Gate | Result | |
+|---|---|---|
+| `SameSoundOnlySplits = false` (`--below-splits 0`) = HEAD byte for byte | final binary: 61 files identical (timing lines, the flag line and the probe's new lines aside): every curated log (cases, exact, names, personal, homophones, min-letters, negation, spelling, grammar, G-invented, dys, dys spelling), both `--same-sound-pages` logs, the 20 held-out dumps and logs at N = 0 / 2 / 3 / 4, the six probe logs. The probe's new nonsense counter flags HEAD's own Lexique row « l'un » after a determiner (« un lun », 6 bars at N = 4): the guard removes it when the knob is on | met |
+| existing `cases-min-letters` unchanged | every rank and the category table identical (some bars hold one more elided tile, « mai » → m'est, m'ait); never-words 0 | met |
+| `min-elided` hit@8 ≥ 0.90 | HEAD 0.00 → **1.00** (top-1 0.83; same with é / è off); guards hit@8 1.00, never-words 0 of 13, empty bars 2 / 2 (« tu té » with é / è off: t'ai first, then thé — t'es never) | met |
+| probe: 0 violations, 0 excluded, 0 nonsense (incl. after a determiner) | `--min-letters-probe` E2, E3, S-unseen at N = 3 and 4: 0 / 0 / 0; 322–818 joined forms offered in 186–511 bars per run | met |
+| `--probe-exclusions` | 1 342 022 queries (with each listed form glued after a bare form, below N), listed forms offered 0, safety-net drops 0, failures 0 | met |
+| spelling: 0 wrong reds; negation 44 / 44 | `spelling`, `dys-spelling`, `negation`, G-invented logs identical to HEAD | met |
+| below-N p99 ≤ 1 ms warm | the probe's warm repeat of each below-N query: p50 2.8–5.1 µs, p99 52–78 µs (max 0.7–10 ms: single GC / disk outliers) | met |
+| `--bench` (`Predict`) | HEAD 0.147 / 0.143 / 0.141 ms, working tree 0.144 / 0.140 / 0.144 ms (interleaved, before the guards) | met |
+
+Curated (final): `cases.json` top-1 152 → 155, hit@8 197 → 198 of 208 (« cé » → c'est ✓5 → ✓1 twice, « lami » → l'ami
+✓3 → ✓1, « kè » → qu'est ✗ → ✓2); dys top-1 939 → 938 (« jose » → j'ose before chose twice; « un lun » → lune ✓2 → ✓1),
+hit@8 1 448 unchanged; personal, exact, names, homophones, min-letters: identical ranks; grammar p3 top-1 0.38 → 0.37
+(fam-ces « il sai » → s'est before sait: information). `--glued --min-letters N` (S-unseen, 2 000 pairs; the pairs whose
+glued spelling has fewer than N letters, and c' s' n' qu' + est typed bare + « è »): N = 3 → 120 queries, hit@8 1.00,
+top-1 0.40; N = 4 → 236 queries, hit@8 1.00, top-1 0.62 (at N = 5, not a setting, « cest » is /sɛst/: no c'est).
+
+**The D43 block (from N letters).** A version that also gave a typed *word* its elided forms lost the G-invented « ces »
+family top-1 0.89 → 0.61 (a typed « ses » or « ces » → c'est first), `cases.json` split-neg 1.00 → 0.93 (« il sait » →
+s'est first) and « mai » → maison (dys) left the 8: the block takes them only for letters that are no word (below N: any
+letters). A joined form the window's split pass also has keeps the better of its two scores (« je lai » → l'ai first, as
+in HEAD).
+
+Bars (final, `Predict.Cli --probe`, é / è ticked unless said, `~` = green). Below N (`--min-letters 4`): « cè » → ses,
+c'est, sais, ces, s'est, sait, sers; « tu tè » → t'es, tes, t'ai…; « tu té » → t'es, tes, t'ai, thé… (é / è off: t'ai,
+thé, té, thés); « jé » → j'ai, j'aie, jais; « je pense kil » → qu'il, qu'ils, kil; « il ne pense ko » → qu'au, qu'aux;
+« ce nè » → n'est, n'ai…; « un do » → dos, do; « une lam » → lent, lents; « ce » → se, ce. From N letters (N = 1): « le co »
+→ conseil, corps, coeur, coup…; « un ti » → titre, tiers, tir…; « une lam » → lent, lents, lampe…; « un do » → dos, do,
+dossier…; « un verre do » → d'eau, dos…; « je pense kil » → qu'il, qu'ils, kil, kilomètres….
+
+## e muet oublié (0.13.0, plan forgotten-mute-e, D46, 2026-12-22)
+
+Owner Q1–Q7 (predict-core-design § 5s): the letters with a forgotten mute e (« fam » → femme) in the same-sound block,
+below N, the arrows and the ≈ list. Method: HEAD `635086d` (its binary) beside the working tree, `--grammar
+out\grammar.sqlite --names <pack>`, light held-out lower case (E1, E2, W, S-unseen `--max 2000`, E3 all) at N = 0 and
+N = 3, one run at a time, outputs on the lab disk (not in the repository). New cases `cases-mute-e.json` (49:
+`mute-e` 21, `mute-e-plural` 3, `mute-e-prefix` 6 below N, `mute-e-guard` 12, `mute-e-word` 7) and 7 spelling cases
+(`mute-e`, `mute-e-guard`).
+
+**Off switch and D43 off (M0)**: `--mute-e 0` against HEAD (HEAD's spelling cases): the five held-out dumps at N = 0 and
+N = 3, their logs and every curated log (cases, exact, names, personal, homophones, min-letters, min-elided, negation,
+spelling, grammar, G-invented, dys, dys spelling) — 33 files identical (the flag's own line aside). Switch on with
+`--same-sound afterfirst` against HEAD with the same flag: curated logs and E3 / S-unseen at N = 0 and N = 3 — 21 files
+identical. **Met.**
+
+**Sweep of `WTolerantMuteE`** (`cases-mute-e` at N = 1 and N = 4; `cases.json`, homophones and dys did not move with the
+weight; E3 at N = 3 neither: the block is always first, so the weight only orders it)
+
+| Weight | `mute-e` top-1 / hit@8 | `mute-e-guard` top-1 / hit@8 | plural / prefix / word hit@8 |
+|---|---|---|---|
+| HEAD | 0.10 / 0.29 | 0.83 / 1.00 | 0.00 / 0.00 / 1.00 |
+| 0.5 | 0.86 / 1.00 | **0.75** / 1.00 | 1.00 / 1.00 / 1.00 |
+| **1.0 (kept)** | **0.81 / 1.00** | **0.83 / 1.00** | 1.00 / 1.00 / 1.00 |
+| 1.5 | 0.81 / 1.00 | 0.83 / 1.00 | 1.00 / 1.00 / 1.00 |
+
+Identical at N = 1 and N = 4 (the prefix cases are below N by their own N). The 0.5 / 1.5 rows were measured before two
+fixes the sweep found: « merc » → merce brought mère, mer ahead of merci (the key drops the sounded /s/ of « ce » as a
+plural s: a « ce » form now keeps only words with a sounded final /s/), and « jos » → « joes » read « oe » as œ (je,
+jeu: the plural « es » form now only after a consonant). With them E3 at N = 3 went from −0.34 to −0.12 pt. Curated at
+1.0: `cases.json` top-1 0.75 → 0.74, hit@8 0.95 kept (« merc » → merci 1st → 2nd behind mœurs); homophones and dys
+overall unchanged (a few dys bars gain a forgotten-e word: « chen » → chêne, chaîne; « jerc » → nothing new after the fix).
+
+**Held-out KSS (M2, weight 1.0)** — Δ against HEAD, pt; **owner 2026-12-22, option A: accepted, documented, not a gate**
+(as D43 Q2)
+
+| Set | N = 0 | N = 3 | words changed (N = 0 / 3) |
+|---|---|---|---|
+| E1 | 36.14 → 36.03 (−0.11) | 18.63 → 18.52 (−0.11) | 5 / 5 |
+| E2 | 42.52 → 42.40 (−0.12) | 24.36 → 24.25 (−0.10) | 7 / 11 |
+| E3 | 41.62 → 41.50 (−0.12) | 20.05 → 19.93 (−0.12) | 2 / 2 |
+| W | 39.78 → 39.67 (−0.11) | 24.78 → 24.69 (−0.09) | 9 / 9 |
+| S-unseen | 36.89 → 36.75 (−0.15) | 18.75 → 18.65 (−0.10) | 5 / 4 |
+
+Cause: a forgotten-e word joins the block (always first) at a prefix of a longer word — mostly the **final c / g**
+reading: « ag » → âge (agents, agences), « desc » → déesse (descendues 4 → 10 letters), « touc » → tous, tousse (toucher),
+« nég » → neige, « eng » → ange, « lyc », « beauc »; some nasal: « promen » → promène, « scien » → sienne, « sentim ». A
+few bars gain (« âge » 3 → 2 letters twice, « âme »). The « mute-e: » counter: 17–27 % of the same-sound queries that look
+up a forgotten-e form show a word found so.
+
+**Noise** (`--mute-e-noise`, every held-out word typed from 2 letters, off vs on; E3 all / S-unseen `--max 2000`):
+letters with a forgotten-e form and no word 20.1 / 22.6 % of the prefixes, whose key the e changes (looked up) 6.8 /
+6.6 % — by case, key changed: nasal m / n 281 of 339 / 260 of 382, c / g 106 of 127 / 126 of 153, s → z 33 of 79 / 43 of
+71, plural « es » 11 of 18 / 6 of 7. There, bar of 8: a new word 10.9 / 15.8 %, gold word pushed out 0.23 / 0.69 %, top-1
+changed 2.8 / 8.3 % (gold top-1 204 → 200 / 184 → 175); **bar of 3**: a new word 9.0 / 12.4 %, gold word pushed out
+**4.6 / 4.6 %** (20 bars each) — the cost behind the KSS line above, accepted with it (option A).
+
+**Gates**
+
+| Gate | Result | |
+|---|---|---|
+| `--mute-e 0` = HEAD byte for byte; D43 off = HEAD | 33 / 33 and 21 / 21 files identical | met |
+| `mute-e` hit@8 ≥ 0.90 at N = 1 and below N | 1.00 / 1.00 (top-1 0.81); plural 1.00, prefix (below N) 1.00 | met |
+| guard top-1 drop ≤ 0.02, no guard hit@8 lost | 0.83 → 0.83, hit@8 1.00 → 1.00; `mute-e-word` bars unchanged | met |
+| no excluded word offered | `--probe-exclusions`: 1 342 022 queries, listed forms offered 0, late drops 0, failures 0; late drops 0 in every run; « kon » never ≈ conne (« same-sound: never », also in the ≈ tier) | met |
+| `--min-letters 3 --min-letters-probe` | E2 8 057 bars, E3 6 144 bars: 0 violations, 0 excluded words, 0 nonsense joined | met |
+| negation 44 / 44, spelling 0 wrong reds | negation log identical to HEAD (44 / 44, 0 alarms); spelling 0 wrong reds, ≈ recall 62 / 75 as before, `mute-e` ≈ 6 / 6 with the target among the candidates, `mute-e-guard` never-words 0; dys spelling identical to HEAD | met |
+| held-out KSS | −0.09 to −0.15 pt (table above) | not a gate: accepted by the owner (option A) |
+| speed | `--bench` interleaved, 3 rounds: HEAD 0.225 / 0.158 / 0.186, new 0.202 / 0.214 / 0.154 ms (mean 0.190 both; noisy host); `--bench-sound`: `Check` on the 497 dys spelling words p99 HEAD 6.6–8.8 µs, new 7.2–9.4 µs (+≤ 1.3); the « mute-e » group (26 letter strings, most of them with a forgotten-e form, × 5 contexts), off → on: Predict p99 0.80–1.01 → 0.82–0.92 ms (rounds 2–3; round 1 had a host spike to 3.6 ms), below N p99 9–14 → 17–25 µs (≤ 1 ms), `Check` p99 2.2–3.6 → 4.6–9.4 µs | met on the general lines; the targeted `Check` gate (+≤ 2 µs) is **not met**: +3 to +7 µs, ≤ 10.5 µs p99 at worst (reviewer, bench-sound files), accepted as negligible (about 10 µs per finished word) |
+
+The two fixes of the sweep and two speed changes (the word test last, each form's key computed once) left every output of
+the final binary identical to the measured one (mute-e cases, spelling, dys spelling, negation, probes, exclusion probe).
+
 ## Performance / footprint (the resource budget)
 
 Measured (`Predict.Cli --bench`, .NET 6, 125 k words, 746 k bigrams, 1.1 M trigrams):

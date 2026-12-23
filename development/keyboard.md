@@ -1462,6 +1462,25 @@ T1's own check « bar in Notepad » failed once right after the install: the ver
 waits for the context n-gram warm-up (1.6 s with `--log`; 35 s once under memory pressure in the 3 GB VM), and the
 script looked 1.5 s after typing. The bar then shows normally.
 
+## 0.13.0 release pass — signed build (VM predict-test-win11, 2026-12-23)
+
+The Certum-signed `Pepite-0.13.0-installation.exe` (SHA-256 `da135de1…8c149e1c27`), checkpoint `clean` restored
+before each of four passes (R fresh install, U upgrade, Uoff upgrade without the autostart task, T silent upgrade +
+uninstall) and after; Smart App Control audit policy « NoISG » applied offline in each pass (BUILD.md § 2d step 5).
+
+| Row | Result |
+|---|---|
+| signatures | PASS: installer (and the published 0.12.0) Valid, our thumbprint, Certum Timestamp 2026, O=Open Source Developer, in the guest; installed tree 285 PE files all Valid: 274 Microsoft, 11 ours, all Certum-timestamped (the 10 signed DLL / EXE of `signing.json` + `unins000.exe`); `Pepite.exe` 0.13.0; Setup's `is-*.tmp` engine (fresh, upgrade, silent) and the uninstaller's `_unins.tmp` signed with our thumbprint; installed PE tree = `authenticode.txt` (`--allow-extra unins000.exe`, 0 problems); installed tree = `files-signed.sha256` (0 problems) in R, U, Uoff |
+| Smart App Control audit | PASS: 0 CodeIntegrity 3076 / 3077 events from install to uninstall in every pass (27 events after the mark, none for a Pépite file or Setup) |
+| T1 (fresh, interactive) | T1a–f PASS; T1g FAIL = the known first-word warm-up (screenshot taken before the bar; the bar then shows, `bar gen=1` in the log); exercise PASS: bar « le sau » with pictures, F1 listen (SAPI fallback, no audio device), selection reading + F9, Réglages, Aide |
+| smoke (fresh profile, N = 3) | PASS: no bar after a space, « mai » → bar, « une fam » → femme first, « le sin » with 3 words → arrows, F9 page 2, « des sapin » → sapins, About « Version 0.13.0 » |
+| U1 from the published 0.12.0 | PASS 13/13; then N = 1 (« m » → bar), `same-sound-first on`, « une fam » → femme, own word kept, About 0.13.0 |
+| U1 with 0.12.0 installed without the autostart task | PASS but U1off-c (the check expects « démarrer avec Windows » in the Tâches line: here « Tâches : ouvrir les fichiers .pepite », as it should); no Run nor StartupApproved value after the upgrade, « Démarrer avec Windows » unticked in Réglages, N = 1, same sound first on |
+| T15 (silent, from 0.12.0) | PASS: exit 0, 0; no extra file; installed = `files-signed.sha256`; interactive uninstall « Oui »: folder, data and uninstall key removed |
+
+Not run: the ISG (online) audit pass and SmartScreen with a Mark of the Web (as for 0.12.0: the certificate and
+the procedure are unchanged since 0.11.4); listening (no audio device).
+
 ## Listen before inserting — to test (owner request 2026-11-25)
 
 Implemented and unit-tested (`ListenFirstTests`: the pending tile and the heard tile, the F-key matrix (held keys

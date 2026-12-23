@@ -19,8 +19,8 @@
      À mettre à jour à chaque version de test (numéro, lien, empreinte SHA-256, date). Licence : CC BY-SA 4.0. -->
 <!-- Signature (plan certum-signing) : les parties « signé » sont écrites pour la 0.11.4, première version signée.
      Ne pas déployer le site (pages.yml, « Run workflow ») avant la publication de la version que la page annonce
-     (0.13.0, préparée le 17 décembre 2026 ; date de publication pas encore fixée : remplacer « [DATE À FIXER] »
-     de « Préversion du … » par la date de publication, et la changer encore si elle glisse). Au passage de version,
+     (0.13.0, préparée le 17 décembre 2026, publiée le 23 décembre 2026 ; si la date glisse, changer
+     « Préversion du … »). Au passage de version,
      ne pas changer « 0.11.4 » dans « Depuis la version 0.11.4 » ni « avant la 0.11.4 » : c'est la première version
      signée. Le paragraphe marqué SAC dépend de l'essai avec le Contrôle intelligent des applications activé
      (plan certum-signing, itération 7) : à ajuster si l'essai ne le confirme pas. -->
@@ -49,7 +49,7 @@
 
 <section class="carte telecharger" aria-labelledby="telecharger">
 <h2 id="telecharger">Pépite 0.13.0, version de test</h2>
-<p>Préversion du [DATE À FIXER], pour Windows 11 (64 bits). Un seul fichier d'installation, d'environ 250 Mo.</p>
+<p>Préversion du 23 décembre 2026, pour Windows 11 (64 bits). Un seul fichier d'installation, d'environ 250 Mo.</p>
 <p><a class="bouton" href="https://github.com/pepite-labs/pepite/releases/download/v0.13.0/Pepite-0.13.0-installation.exe">Télécharger Pépite 0.13.0</a></p>
 <p class="petit">Le fichier s'appelle <samp>Pepite-0.13.0-installation.exe</samp>. Tous les détails de cette version&#8239;: <a href="https://github.com/pepite-labs/pepite/releases/tag/v0.13.0">la page de la version 0.13.0 sur GitHub</a>. Les versions précédentes&#8239;: <a href="../versions/index.html">toutes les versions de Pépite</a>.</p>
 <p class="petit">Le mode d'emploi&#8239;: <a href="{LATEST}/aide/index.html">l'aide de Pépite</a>, en particulier <a href="{LATEST}/aide/installation.html">Installer</a> et <a href="{LATEST}/aide/enseignants.html">Enseignants et parents</a>. La même aide est installée avec Pépite et s'ouvre sans Internet.</p>
@@ -127,11 +127,8 @@
 
 <h2 id="informaticiens">Pour les informaticiens</h2>
 <div class="carte technique">
-<!-- À REMPLIR APRÈS LA SIGNATURE (version 0.13.0) : remplacer le paragraphe ci-dessous par
-     <p>Empreinte SHA-256 de <samp>Pepite-0.13.0-installation.exe</samp>&#8239;:</p>
-     <pre class="commande"><samp>(les 64 caractères de la ligne de Pepite-0.13.0-installation.exe dans le SHA256SUMS.txt de la version)</samp></pre>
-     et retirer ce commentaire. -->
-<p>Empreinte SHA-256 de <samp>Pepite-0.13.0-installation.exe</samp>&#8239;: dans le fichier <samp>SHA256SUMS.txt</samp> de <a href="https://github.com/pepite-labs/pepite/releases/tag/v0.13.0">la page de la version 0.13.0</a>.</p>
+<p>Empreinte SHA-256 de <samp>Pepite-0.13.0-installation.exe</samp>&#8239;:</p>
+<pre class="commande"><samp>da135de16f01c9848042d476a64f61cfaa043f39dec8618f278375c8149e1c27</samp></pre>
 <p>Vérification dans PowerShell, dans le dossier du fichier&#8239;:</p>
 <pre class="commande"><samp>Get-FileHash .\Pepite-0.13.0-installation.exe</samp></pre>
 <p>Signature Authenticode (SHA-256, horodatée) du programme d'installation, de la désinstallation et des programmes de Pépite qui ne sont pas signés par Microsoft. Certificat Certum «&#8239;Open Source&#8239;» au nom du développeur de Pépite (Windows l'affiche précédé de «&#8239;Open Source Developer&#8239;»), valable jusqu'au 6 décembre 2027, empreinte SHA-1&#8239;:</p>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.13.0 : un nouveau profil propose des mots après 3 lettres ; les profils existants gardent leur réglage.">
+<title>Pépite — 3 lettres pour les nouveaux profils</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.13.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les barres de img/ sont de vraies barres : les mots que propose le moteur de la version 0.13.0
+     (Predict.Cli --probe, 17 décembre 2026), dessinés par Pepite.exe --render-bar --dpi 144 --no-pictures
+     --probe-kinds (couleur de chaque mot telle que le moteur la donne), sans pictogramme.
+     Licence : CC BY-SA 4.0. Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
+<!-- 0.13.0 : écrit le 17 décembre 2026 ; la date de publication n'est pas encore fixée. Avant la publication,
+     remplacer « [DATE À FIXER] » (et datetime="2026-12") par la date de publication. Ne pas déployer le site
+     avant la publication de la 0.13.0 (l'id « v0-13-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.13.0 n'est pas publiée). -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#change">Ce qui change</a></li>
+      <li><a href="#qui">Qui a 3, qui garde 1</a></li>
+      <li><a href="#pourquoi">Pourquoi</a></li>
+      <li><a href="#regler">Le réglage</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>3 lettres pour les nouveaux profils</h1>
+<p class="chapeau" id="v0-13-0">Nouveau dans Pépite 0.13.0&#8239;: «&#8239;Proposer des mots après N lettres&#8239;» vaut 3 au départ pour un nouveau profil. Les profils qui existent déjà gardent leur réglage.</p>
+<p class="petit">Page publiée le <time datetime="2026-12">[DATE À FIXER]</time>. Pépite 0.13 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="change">Ce qui change</h2>
+<p>Avec 3, tant que l'élève a tapé moins de 3 lettres, la barre montre seulement les mots qui se prononcent exactement comme ses lettres. À partir de 3 lettres, elle propose tous les mots.</p>
+<figure class="capture"><img src="img/ma-3.png" width="399" height="67" alt="Avec 3 lettres, après ma en début de phrase : le rond ✓, puis Ma en bleu, M'a, M'as et Mât en vert, Mas en bleu."><figcaption>Avec 3 lettres&#8239;: <q>ma</q> donne seulement des mots qui se disent «&#8239;ma&#8239;».</figcaption></figure>
+<figure class="capture"><img src="img/ma-1.png" width="767" height="67" alt="Avec 1 lettre, après ma en début de phrase : le rond ✓, puis Ma en bleu, Mât en vert, puis Mas, Mais, Maintenant, Main, Maison et Maman en bleu."><figcaption>Avec 1 lettre&#8239;: <q>ma</q> donne déjà <b>maintenant</b>, <b>maison</b>…</figcaption></figure>
+
+<h2 id="qui">Qui a 3, qui garde 1</h2>
+<ul>
+  <li><b>3</b>&#8239;: une nouvelle installation, un élève créé dans l'Espace enseignant, une nouvelle «&#8239;Classe&#8239;».</li>
+  <li><b>Le réglage d'avant</b> (souvent 1)&#8239;: tout profil qui existait avant la 0.13, aussi après la mise à jour, une copie d'un tel profil, et un fichier <samp>.pepite</samp> d'avant la 0.13 que vous importez.</li>
+  <li>Le choix fait pour «&#8239;Classe&#8239;» vaut pour chaque élève qui n'a pas fait le sien, ancien ou nouveau. Et un établissement peut toujours imposer une valeur (<samp>words.minLetters</samp>, voir <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>).</li>
+</ul>
+
+<h2 id="pourquoi">Pourquoi</h2>
+<p>Pépite est fait pour les élèves qui apprennent à passer des sons aux lettres. Avec 3 lettres, l'élève écrit lui-même le début de chaque mot, puis la barre l'aide. Un profil qui existe déjà n'est pas changé&#8239;: l'élève garde la barre qu'il connaît, et l'adulte choisit s'il veut passer à 3.</p>
+
+<h2 id="regler">Le réglage</h2>
+<p>Dans <b>Réglages</b> › onglet <b>Barre et voix</b> › partie <b>Mots</b>&#8239;: <b>Proposer des mots après … lettre(s)</b>, de 1 à 4.</p>
+<figure class="capture"><img src="{LATEST}/aide/img/capture-reglages-apres-3-lettres.png" width="616" height="80" alt="Réglages, Barre et voix : Nombre de mots proposés 8, Proposer des mots après 3 lettre(s), avec la phrase Avant : seulement les mots qui se prononcent comme tes lettres."><figcaption>Le réglage sur 3 lettres.</figcaption></figure>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/reglages.html#apres-n-lettres">Proposer des mots après N lettres</a>. La page de la 0.12&#8239;: <a href="../apres-n-lettres/index.html">proposer des mots après N lettres</a>.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

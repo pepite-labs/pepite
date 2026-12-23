@@ -506,10 +506,10 @@ committed.
 
 ```
 powershell -ExecutionPolicy Bypass -File installer\fetch_innosetup.ps1 -WorkDir <work> -Pin     # once: Inno Setup 7.1.1
-powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.12.0 -WorkDir <work> [-Private] [-VerifyReproducible]
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.13.0 -WorkDir <work> [-Private] [-VerifyReproducible]
 python -I -m unittest discover -s installer\tests -p test_release_lint.py
 # the CI form (plan 13, .github/workflows/app.yml): no word list, no earlier release, the data release's source archive
-powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.12.0 -WorkDir <work> -NoForbiddenList ^
+powershell -ExecutionPolicy Bypass -File installer\build_installer.ps1 -Version 0.13.0 -WorkDir <work> -NoForbiddenList ^
     -OldRelease none -EspeakSourceArchive <cache>\espeak-ng-<commit>.tar.gz
 ```
 
@@ -875,12 +875,22 @@ Every release from 0.11.4 is signed. Owner ≈ 10 minutes (five moments, marked 
    `pages.yml` with `help: release` (owner approves `github-pages`). The release guard of `build_help_site.py` (§ 2c)
    fails any Pages run while the release is still a draft.
 7. **Partner Center (Microsoft Store, plan microsoft-store)** (**owner**, after step 6): new submission of the
-   Store app with the **new versioned package URL**
-   `https://github.com/pepite-labs/pepite/releases/download/v<v>/Pepite-<v>-installation.exe` (same silent parameters,
-   architecture, language and return codes as `development/store/listing-fr.md` § 3, internal) and the « Quoi de
-   neuf » text (a short French summary of the Nouveautés). The Store never updates existing EXE installs: Store
-   users reinstall from the Store (owner decision 7). **Never `gh release upload --clobber` an installer once it was
-   submitted to the Store** (its URL must keep serving the same bytes): a fix is a new version.
+   Store app with the **new versioned package URL** on the GitLab.com Generic Package Registry (plan decision 11: the
+   GitHub asset URL redirects, which Partner Center refuses)
+   `https://gitlab.com/api/v4/projects/90091367/packages/generic/pepite/<v>/Pepite-<v>-installation.exe` (same silent
+   parameters, architecture, language and return codes as `development/store/listing-fr.md` § 3, internal) and the
+   « Quoi de neuf » text (a short French summary of the Nouveautés, ≤ 1500 characters). The Store never updates
+   existing EXE installs: Store users reinstall from the Store (owner decision 7). **Never replace an installer once it
+   was submitted to the Store** (neither `gh release upload --clobber` nor a GitLab re-upload: its URL must keep
+   serving the same bytes): a fix is a new version.
+   Automated via `tools/store/store_update.py` (interne; Microsoft Store submission API for MSI or EXE apps):
+   `check --version <v> --sha256 <hex>` (dry run: URL 200 without redirect, SHA-256, Authenticode thumbprint, diff of
+   the draft), then `apply` (package URL + « Quoi de neuf », no submission), then `submit` (the owner types the
+   version to confirm). An agent without a console may instead run `submit --version <v> --confirm <v>` (owner
+   decision 2026-12-17), **only after the owner has explicitly approved the submission of that exact version**: the
+   value must repeat `--version` exactly (else exit 1, no network call), every other check stays (re-check, draft on
+   this version's URL, installer parameters, « Quoi de neuf », `isReady`, no submission in progress), and the run logs
+   « confirmed by --confirm <v> (owner approval given outside the tool) ».
 
 ## 2c. Online help on GitHub Pages (plan 13, A10)
 

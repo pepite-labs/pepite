@@ -72,19 +72,25 @@ public static class GluedExpressions
     /// mute e of the clitics silent (« eske » → est-ce que, « keske », « toulmonde »). <paramref name="phon"/> gives a token's
     /// Lexique pronunciation (null: none — keys 2 and 3 are then left out).
     /// </summary>
-    public static List<(string Key, int First)> Keys(string written, Func<string, string?> phon)
+    public static List<(string Key, int First)> Keys(string written, Func<string, string?> phon) =>
+        SoundKeys(written, phon).ConvertAll(k => (k.Key.Key, k.First));
+
+    /// <summary>0.12.x (plan sound-key-vowels, D40): <see cref="Keys"/> with each key's vowel nibbles (the pronunciation
+    /// keys read the glued spelling's final vowel by the school norm: « il est » ends in /ɛ/).</summary>
+    public static List<(SoundKey Key, int First)> SoundKeys(string written, Func<string, string?> phon)
     {
         var toks = Tokens(written);
-        var o = new List<(string, int)>(3);
-        void Add(string k, int first) { if (k.Length > 0 && !o.Exists(x => x.Item1 == k)) o.Add((k, first)); }
-        Add(PhoneticKey.Fold(Glued(written)), PhoneticKey.Fold(toks[0]).Length);
+        var o = new List<(SoundKey, int)>(3);
+        void Add(SoundKey k, int first) { if (k.Key.Length > 0 && !o.Exists(x => x.Item1.Key == k.Key)) o.Add((k, first)); }
+        var glued = Glued(written);
+        Add(PhoneticKey.FoldKey(glued), PhoneticKey.Fold(toks[0]).Length);
         var p = new string?[toks.Length];
         for (int i = 0; i < toks.Length; i++) p[i] = Elision.IsBare(toks[i]) ? BareSampa(toks[i]) : phon(toks[i]);
         if (Array.Exists(p, string.IsNullOrEmpty)) return o;
-        Add(PhoneticKey.FromLexiquePhon(string.Concat(p)), PhoneticKey.FromLexiquePhon(p[0]!).Length);
+        Add(PhoneticKey.FromLexiquePhonKey(string.Concat(p), glued), PhoneticKey.FromLexiquePhon(p[0]!).Length);
         var q = new string[toks.Length];
         for (int i = 0; i < toks.Length; i++) q[i] = MuteClitic.TryGetValue(toks[i], out var c) ? c : p[i]!;
-        Add(PhoneticKey.FromLexiquePhon(string.Concat(q)), PhoneticKey.FromLexiquePhon(q[0]).Length);
+        Add(PhoneticKey.FromLexiquePhonKey(string.Concat(q), glued), PhoneticKey.FromLexiquePhon(q[0]).Length);
         return o;
     }
 

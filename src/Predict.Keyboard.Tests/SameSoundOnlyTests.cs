@@ -287,7 +287,9 @@ public class SameSoundOnlyTests : IDisposable
                     Assert.False(e.Excluded.IsExcluded(x.Word));
                     if (string.Equals(x.Word, t, StringComparison.OrdinalIgnoreCase)) continue;
                     bool sounded = t.EndsWith('s') || t.EndsWith("ce", StringComparison.Ordinal);
-                    Assert.True(e.SoundKeysOf(x.Word).Any(k => (k.Key == key || k.Key == fold) && PhoneticKey.HasVowel(k.Key) && (sounded || !k.EndsS)),
+                    // 0.13.0 (D46): or a word of the letters' forgotten-e forms (« fam » → femme), by the probe's own rule
+                    Assert.True(e.SoundKeysOf(x.Word).Any(k => (k.Key == key || k.Key == fold) && PhoneticKey.HasVowel(k.Key) && (sounded || !k.EndsS))
+                                || e.SoundsAs(t, x.Word, c is null),
                                 $"« {t} » → {x.Word}");
                 }
             }

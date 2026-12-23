@@ -37,11 +37,18 @@ public sealed partial class PredictionEngine : IDisposable
     /// <summary>Plan 11 (10D-1): a 32-bit hash of each entry's Lexique pronunciation (<c>words.phon</c>; 0 = none): an
     /// added agreeing form takes the « sounds like » colour when it is pronounced as the word it replaces (Q3).</summary>
     private readonly int[] _phon;
+    /// <summary>0.12.x (plan sound-key-vowels, owner R3): the same hash with /e/ = /ɛ/ and /y/ = /u/ (Lexique e E, y u written
+    /// alike): two words whose pronunciations differ only by those vowels share it, and their vowel nibbles (the school norm's
+    /// final vowel, <see cref="PhoneticKey.FinalVowel"/>) decide (« lait » /lɛ/ and « les », è by the norm).</summary>
+    private readonly int[] _phonV;
     /// <summary>Plan 11: the entries that are bare elision forms (<see cref="Elision.IsBare"/>), never judged by the grammar.</summary>
     private readonly bool[] _bare;
     private readonly double[] _uni;            // per-entry unigram probability (rawFreq+1)/Z
     private readonly int[] _ao; private readonly string[] _aoKeys;   // sorted by OrthoLower (literal prefix)
     private readonly int[] _fIdx; private readonly string[] _fKeys;  // sorted phonetic keys -> entry index
+    /// <summary>0.12.x (plan sound-key-vowels, D40): each <see cref="_fKeys"/> row's vowel nibbles (<see cref="SoundKey.Vowels"/>):
+    /// a Lexique row's own, a grapheme row's refined by the word's pronunciation (<see cref="PhoneticKey.Borrow"/>).</summary>
+    private readonly ulong[] _fVow;
     /// <summary>0.11.2 (same-sound words): per entry, the position in <see cref="_fKeys"/> of its own Lexique key (the key of
     /// its pronunciation, not of its letters), −1 when it has none of 2 symbols or more (<see cref="SameSoundGroup"/>).</summary>
     private readonly int[] _lexPos;
@@ -50,6 +57,8 @@ public sealed partial class PredictionEngine : IDisposable
     /// group reads them, so every other pass is the 0.11.2 one.</summary>
     private readonly Dictionary<string, List<int>> _lex1;
     private readonly Dictionary<int, string> _lex1Of;
+    /// <summary>0.12.x (D40): the vowel nibbles of those one-symbol Lexique keys, by entry (« et » /e/, « est » /ɛ/).</summary>
+    private readonly Dictionary<int, ulong> _lex1Vow;
     /// <summary>0.11.2: the entry's pronunciation ends in a sounded /s/ (« sauce » /sos/, « sens » /sɑ̃s/): its key drops that
     /// s as if it were a plural, so it shares the key of words that do not end in /s/ (« so » → seau, not sauce).</summary>
     private readonly bool[] _endsS;
@@ -79,18 +88,71 @@ public sealed partial class PredictionEngine : IDisposable
     public double WLm = 1.0;        // scale of the log language-model probability
     public double WPrefix = 1.0;    // literal-prefix bonus (gated by frequency)
     public double WEdit = 1.0;      // penalty for edit-distance candidates
-    private volatile int _tol = (int)SoundPairs.ChJ;
+    private volatile int _tol = (int)(SoundPairs.ChJ | SoundPairs.EE);
     /// <summary>0.11.0 (plan dys-sound-tolerance): the voicing pairs the pupil confuses. The typed sound key is also looked up
     /// with those symbols swapped (<see cref="PhoneticKey.Variants"/>), at a penalty of <see cref="WTolerant"/>: « le chard »
     /// → jardin, a « same sound » (green) candidate ranked after the exact sound-alikes; <see cref="Check"/> gives « chardin »
     /// ≈ jardin in a second tier. One int write: the app may change it from the UI thread. Default ch/j (owner 2026-11-26, the
-    /// Phase 1 gates met); None = the 0.10.2 results.</summary>
+    /// Phase 1 gates met); None = the 0.10.2 results. 0.12.x (plan sound-key-vowels, D40): the vowel pairs é / è
+    /// (<see cref="SoundPairs.EE"/>, on by default, owner Q2) and u / ou (<see cref="SoundPairs.UOu"/>, off, Q1) join the
+    /// vowels the key now tells apart (<see cref="SoundMatch"/>), at a penalty of <see cref="WTolerantVowel"/>. 0.13.0 (D44): the
+    /// letter confusion « g / j (lettre) » (<see cref="SoundPairs.GJ"/>, off by default, owner 2026-12-17), at
+    /// <see cref="WTolerantLetter"/>.</summary>
     public SoundPairs Tolerance { get => (SoundPairs)_tol; set => _tol = (int)value; }
     /// <summary>0.11.0: the penalty (log10 scale, like <see cref="WEdit"/>) of a candidate found only through a confused sound
     /// (owner Q-A: a fixed penalty — a confusion counts as this many tens of times less likely, so it can still pass a rare
     /// exact sound-alike when the words before make it far more likely). 1.5: the only value of 0.5 / 1.0 / 1.5 that leaves
     /// every curated set unchanged (evaluation.md § Sound confusions).</summary>
     public double WTolerant = 1.5;
+    /// <summary>0.12.x (plan sound-key-vowels, owner Q6): the penalty (log10 scale) of a word whose vowels meet the typed
+    /// ones only through a ticked vowel pair (é / è, u / ou): it ranks after the exact sound-alikes, in every « same sound »
+    /// list too (Q5). Added to <see cref="WTolerant"/> for a word that needs both kinds. 0 = no tier: such a word counts as
+    /// exact (with <see cref="VowelAnchor"/> and both vowel pairs, the 0.12.0 results byte for byte). 0.5: the best of the
+    /// light sweep 0.5 / 1.0 / 1.5 on the curated and dys sets, held-out KSS within 0.03 pt of 1.0 (evaluation.md § Vowels
+    /// in the sound key).</summary>
+    public double WTolerantVowel = 0.5;
+    /// <summary>0.13.0 (plan gj-letter, D44): the penalty (log10 scale) of a word reached only through a ticked letter
+    /// confusion (« g / j (lettre) »: « gardin » → jardin, <see cref="SoundPairsInfo.GjVariants"/>) — in the bar, the
+    /// below-N list, the same-sound block and the arrows, after the exact words. 1.5: the light sweep 0.5 / 1.0 / 1.5 / 2.0
+    /// (evaluation.md § g / j (lettre)) — the lowest that keeps the g- guard's top-1 drop ≤ 0.02, held-out KSS within 0.06 pt.</summary>
+    public double WTolerantLetter = 1.5;
+    /// <summary>0.13.0 (D44, owner Q5): the typed letters needed before « g / j (lettre) » looks for j- words (1: « g » →
+    /// je, jour…).</summary>
+    public int GjFrom = 1;
+    /// <summary>0.12.x: the regression anchor (Predict.Eval / Predict.Cli <c>--vowel-anchor</c>, never a setting) — every
+    /// e-like vowel joins every other through the vowel test, /ø/ and /ə/ too, as the one <c>e</c> of the 0.12.0 key did.
+    /// With both vowel pairs and <see cref="WTolerantVowel"/> 0, <see cref="Predict"/> gives the 0.12.0 results.</summary>
+    public bool VowelAnchor;
+
+    /// <summary>
+    /// 0.12.x (plan sound-key-vowels, D40): the one test of a typed key's vowels against an indexed row's, for every pass
+    /// that reads a sound key — <paramref name="typed"/>'s slots from <paramref name="typedFrom"/> against the row's from its
+    /// first (<see cref="PhoneticKey.Match"/>), the vowel pairs of <paramref name="pairs"/> (the profile's
+    /// <see cref="Tolerance"/>). A tolerant match counts as exact when <see cref="WTolerantVowel"/> is 0 (no tier of its own).
+    /// </summary>
+    private VowelMatch SoundMatch(in SoundKey typed, int typedFrom, ulong row, SoundPairs pairs)
+    {
+        var m = PhoneticKey.Match(typed, typedFrom, row, pairs, VowelAnchor);
+        return m == VowelMatch.Tolerant && WTolerantVowel <= 0 ? VowelMatch.Exact : m;
+    }
+
+    /// <summary>0.12.x (tests, the wrong-red invariant): the spellings whose own grapheme row they do not meet exactly when
+    /// typed in full with no pair ticked; target none.</summary>
+    internal List<string> VowelSelfMismatches()
+    {
+        var o = new List<string>();
+        for (int p = 0; p < _fKeys.Length; p++)
+        {
+            var w = _e[_fIdx[p]].Ortho;
+            var fk = PhoneticKey.FoldKey(w);
+            if (!string.Equals(fk.Key, _fKeys[p], StringComparison.Ordinal)) continue;   // its Lexique row
+            if (PhoneticKey.Match(fk, 0, _fVow[p], SoundPairs.None) != VowelMatch.Exact) o.Add(w);
+        }
+        return o;
+    }
+
+    /// <summary>0.12.x: the vowels of « est » (its one-symbol Lexique key, /ɛ/ by the school norm) for the « est » splits.</summary>
+    private ulong EstVowels => _estIdx >= 0 && _lex1Vow.TryGetValue(_estIdx, out var v) ? v : PhoneticKey.VEh;
     /// <summary>0.11.0: the typed sound key needs this many symbols before the tolerant pass of <see cref="Predict"/> (« je »
     /// / « chez »: 2 symbols get none).</summary>
     public int TolerantFrom = 3;
@@ -163,13 +225,13 @@ public sealed partial class PredictionEngine : IDisposable
 
     private static readonly Regex Tok = new("[a-zà-ÿœ]+", RegexOptions.Compiled);
 
-    private PredictionEngine(Entry[] entries, int[] phon, bool[] endsS, List<(string key, int idx, bool lex)> folds, SqliteConnection con,
+    private PredictionEngine(Entry[] entries, int[] phon, int[] phonV, bool[] endsS, List<(string key, int idx, bool lex, ulong vow)> folds, SqliteConnection con,
                              string? spellingPath, Func<List<BareCounts>> bareCounts, Func<GluedCounts> gluedCounts,
                              Dictionary<string, (string Phon, double Freq)> exprPhon,
-                             Dictionary<string, List<int>> lex1, Dictionary<int, string> lex1Of)
+                             Dictionary<string, List<int>> lex1, Dictionary<int, string> lex1Of, Dictionary<int, ulong> lex1Vow)
     {
-        _e = entries; _phon = phon; _endsS = endsS; _con = con;
-        _lex1 = lex1; _lex1Of = lex1Of;
+        _e = entries; _phon = phon; _phonV = phonV; _endsS = endsS; _con = con;
+        _lex1 = lex1; _lex1Of = lex1Of; _lex1Vow = lex1Vow;
         _noExcluded = new bool[entries.Length];
         _bare = new bool[entries.Length];
         for (int i = 0; i < entries.Length; i++) _bare[i] = Elision.IsBare(entries[i].Ortho);
@@ -201,6 +263,7 @@ public sealed partial class PredictionEngine : IDisposable
         folds.Sort((a, b) => string.CompareOrdinal(a.key, b.key));
         _fKeys = folds.Select(f => f.key).ToArray();
         _fIdx = folds.Select(f => f.idx).ToArray();
+        _fVow = folds.Select(f => f.vow).ToArray();
         // 0.11.2 (same-sound words): where each entry's own Lexique key sits in _fKeys
         _lexPos = new int[_e.Length];
         Array.Fill(_lexPos, -1);
@@ -535,14 +598,20 @@ public sealed partial class PredictionEngine : IDisposable
         var con = new SqliteConnection($"Data Source={dbPath};Mode=ReadOnly");
         con.Open();
         var entries = new List<Entry>(140_000);
-        var folds = new List<(string, int, bool)>(260_000);
+        var folds = new List<(string, int, bool, ulong)>(260_000);
         var phons = new List<int>(140_000);
+        var phonsV = new List<int>(140_000);
         var endsS = new List<bool>(140_000);
         // 0.11.0: the Lexique pronunciation of the expressions' tokens (their sound keys, BuildExpressions)
         var exprPhon = new Dictionary<string, (string Phon, double Freq)>(StringComparer.Ordinal);
         var exprTokens = GluedExpressions.AllTokens;
         var lex1 = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         var lex1Of = new Dictionary<int, string>();
+        var lex1Vow = new Dictionary<int, ulong>();
+        // 0.13.0 (plan lone-final-e, limited variant): the rows the finished-word reading changes (below N, the ≈ list)
+        var lone = PhoneticKey.LoneEAnchor ? LoneEIndex.Empty : new LoneEIndex();
+        // 0.13.0 (plan below-n-elided): the short pronunciation of the words that take an elision (the elided forms' sound)
+        var elPhon = new Dictionary<int, string>();
         using (var cmd = con.CreateCommand())
         {
             cmd.CommandText = "SELECT ortho, phon, freq FROM words";
@@ -554,20 +623,26 @@ public sealed partial class PredictionEngine : IDisposable
                 var phon = r.IsDBNull(1) ? "" : r.GetString(1);
                 var freq = r.IsDBNull(2) ? 0.0 : r.GetDouble(2);
                 entries.Add(new Entry(ortho, Math.Log10(freq + 1.0), Elision.TakesElision(ortho, phon)));
+                if (entries[^1].Elides && phon.Length is > 0 and <= BelowJoinedPhonMax) elPhon[idx] = phon;
                 phons.Add(PhonHash(phon));
+                phonsV.Add(PhonHash(phon.Replace('e', 'E').Replace('y', 'u')));
                 endsS.Add(phon.EndsWith('s'));   // 0.11.2: a sounded final /s/ (« sauce »), which the key drops as a plural s
                 if (exprTokens.Contains(ortho) && (!exprPhon.TryGetValue(ortho, out var ep) || freq > ep.Freq)) exprPhon[ortho] = (phon, freq);
-                var gk = PhoneticKey.Fold(ortho);
-                var pk = PhoneticKey.FromLexiquePhon(phon);
-                // the third value: this key is the entry's Lexique key (0.11.2, the same-sound group)
-                folds.Add((gk, idx, pk == gk));
-                if (pk.Length >= 2 && pk != gk) folds.Add((pk, idx, true));
+                var gs = PhoneticKey.FoldKey(ortho);
+                var ps = PhoneticKey.FromLexiquePhonKey(phon, ortho);
+                string gk = gs.Key, pk = ps.Key;
+                if (!PhoneticKey.LoneEAnchor) AddLoneE(lone, idx, ortho, phon, gs, ps);
+                // the third value: this key is the entry's Lexique key (0.11.2, the same-sound group); the fourth its vowels
+                // (0.12.x, D40: the spelling's, refined by the pronunciation's where the spelling is ambiguous)
+                folds.Add((gk, idx, pk == gk, PhoneticKey.Borrow(gs, ps)));
+                if (pk.Length >= 2 && pk != gk) folds.Add((pk, idx, true, ps.Vowels));
                 else if (pk.Length == 1 && pk != gk)
                 {
                     // 0.12.0: kept apart (the below-N group only), so _fKeys and every pass reading it stay as they were
                     if (!lex1.TryGetValue(pk, out var l1)) lex1[pk] = l1 = new List<int>(4);
                     l1.Add(idx);
                     lex1Of[idx] = pk;
+                    lex1Vow[idx] = ps.Vowels;
                 }
                 idx++;
             }
@@ -594,8 +669,8 @@ public sealed partial class PredictionEngine : IDisposable
             catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
             { return ReadGluedCounts(con); }   // on the first connection (the thread of the query that needs them)
         }
-        return new PredictionEngine(entries.ToArray(), phons.ToArray(), endsS.ToArray(), folds, con, spellingPath, Counts, Glued, exprPhon,
-                                    lex1, lex1Of);
+        return new PredictionEngine(entries.ToArray(), phons.ToArray(), phonsV.ToArray(), endsS.ToArray(), folds, con, spellingPath, Counts, Glued, exprPhon,
+                                    lex1, lex1Of, lex1Vow) { _lone = lone, _elPhon = elPhon };
     }
 
     /// <summary>FNV-1a of a pronunciation (0 for none; a collision only changes the colour of an added form).</summary>
@@ -875,58 +950,105 @@ public sealed partial class PredictionEngine : IDisposable
         List<string>? found = null;
         List<int>? hits = null;
         int tolerant = 0;
+        // 0.13.0 (plan forgotten-mute-e, D46, owner Q4): the forgotten-e words (« fam » ≈ femme) keep the list's last
+        // MuteECheckSlots slots when there are some: the tiers before them fill up to cap only
+        var meHits = packOnly ? null : MuteECheckHits(w, xe, x);
+        int cap = meHits is { Count: > 0 } ? Math.Max(1, max - Math.Min(MuteECheckSlots, meHits.Count)) : max;
 
         var strip = PhoneticKey.StripLower(w);
         int fx = u.FixKeys.Length > 0 ? LowerBound(u.FixKeys, strip) : 0;
-        if (fx < u.FixKeys.Length && u.FixKeys[fx] == strip) AddFound(ref found, u.FixTargets[fx], max, x);   // « Mes fautes »
+        if (fx < u.FixKeys.Length && u.FixKeys[fx] == strip) AddFound(ref found, u.FixTargets[fx], cap, x);   // « Mes fautes »
         if (_strip.TryGetValue(strip, out var si))
         {
             hits = new List<int>(si.Count);
             foreach (var i in si) if (Offerable(i, w, xe)) hits.Add(i);
-            AddRanked(ref found, hits, max);
+            AddRanked(ref found, hits, cap);
         }
-        if (u.Strip.TryGetValue(strip, out var us)) foreach (var i in us) AddFound(ref found, u.Entries[i].Form, max, x);
+        if (u.Strip.TryGetValue(strip, out var us)) foreach (var i in us) AddFound(ref found, u.Entries[i].Form, cap, x);
         // plan 10C: the same letters as a pack name, but another case or accents (« emma » → Emma, « ines » → Inès)
         if (!nm.IsEmpty)
             foreach (var f in nm.SameLetters(w))
-                if (f != w) AddFound(ref found, f, max, x.NameExempt(f) ? ExcludedWords.Empty : x);   // owner 2026-11-27
-        var fold = PhoneticKey.Fold(w);
+                if (f != w) AddFound(ref found, f, cap, x.NameExempt(f) ? ExcludedWords.Empty : x);   // owner 2026-11-27
+        // 0.13.0 (D42, limited variant): the letters read as a finished word (« ge » ≈ je, /ə/ only; « geu » ≈ jeu), against
+        // the finished-word rows (the side index replaces a changed entry's rows); the joined forms read the 0.12 key (owner Q5)
+        var fk = TypedFinished(w);
+        var fold = fk.Key;
+        bool lone = _lone.Of.Count > 0;
         if (fold.Length >= 2)
         {
+            var tol = Tolerance;
+            // 0.12.x (D40): a row whose vowels meet the typed ones only through a ticked vowel pair goes to the second tier
+            List<int>? vtol = null;
+            List<string>? vtolS = null;
             int p0 = LowerBound(_fKeys, fold);
-            if (p0 < _fKeys.Length && _fKeys[p0] == fold)
+            List<LoneRow>? lr = null;
+            if (lone) _lone.ByKey.TryGetValue(fold, out lr);
+            if (p0 < _fKeys.Length && _fKeys[p0] == fold || lr is not null)
             {
                 if (hits is null) hits = new List<int>(); else hits.Clear();
                 for (int p = p0; p < _fKeys.Length && _fKeys[p] == fold; p++)
                 {
                     int i = _fIdx[p];
-                    if (Offerable(i, w, xe) && !hits.Contains(i)) hits.Add(i);   // a word may have both keys equal
+                    if (!Offerable(i, w, xe) || lone && _lone.Of.ContainsKey(i)) continue;
+                    CheckRow(i, _fVow[p], fk, tol, hits, ref vtol);
                 }
-                AddRanked(ref found, hits, max);
+                if (lr is not null) foreach (var r in lr) if (Offerable(r.I, w, xe)) CheckRow(r.I, r.Vow, fk, tol, hits, ref vtol);
+                AddRanked(ref found, hits, cap);
             }
-            for (int p = LowerBound(u.FoldKeys, fold); p < u.FoldKeys.Length && u.FoldKeys[p] == fold; p++) AddFound(ref found, u.Entries[u.FoldIdx[p]].Form, max, x);
+            if (lone && u.FoldKeys.Length > 0 && (!PhoneticKey.HasVowel(fold) || PhoneticKey.EndsInLoneE(fold)))
+                foreach (var (ui, vow) in UserRows(u, fold, true)) CheckUserRow(u, ui, vow, fk, tol, ref found, cap, x, ref vtolS);
+            else
+                for (int p = LowerBound(u.FoldKeys, fold); p < u.FoldKeys.Length && u.FoldKeys[p] == fold; p++)
+                    CheckUserRow(u, u.FoldIdx[p], u.FoldVow[u.FoldIdx[p]], fk, tol, ref found, cap, x, ref vtolS);
             // 0.10.2 (glued words): « lécole » → l'école, « jai » → j'ai (a pack name is judged by its sound only)
-            if (Splits && !packOnly) CheckSplits(ref found, w, strip, fold, max, fx < u.FixKeys.Length && u.FixKeys[fx] == strip, xe);
+            if (Splits && !packOnly) CheckSplits(ref found, w, strip, PhoneticKey.EndsInLoneE(fold) ? PhoneticKey.FoldKey(w) : fk, cap, fx < u.FixKeys.Length && u.FixKeys[fx] == strip, xe, ref vtolS);
             // 0.11.0 (plan dys-sound-tolerance, owner Q5): the whole key with the pupil's confused sounds swapped (« chardin »
-            // ≈ jardin), in a second tier: it only fills what the exact candidates left of max, at the end of the list
-            var tol = Tolerance;
-            if (!packOnly && tol != SoundPairs.None && fold.Length >= TolerantCheckFrom && (found?.Count ?? 0) < max)
+            // ≈ jardin), in a second tier: it only fills what the exact candidates left of cap, at the end of the list.
+            // 0.12.x: with the words found through a ticked vowel pair (« fé » ≈ fait with é / è)
+            bool voicing = (tol & SoundPairsInfo.Voicing) != 0 && fold.Length >= TolerantCheckFrom;
+            // 0.13.0 (plan gj-letter, D44): « gardin » ≈ jardin — the letters with their hard g written j, by their spelling and
+            // by their finished-word key, in the same second tier (a known word, « gare », returned ✓ above)
+            var gjv = (tol & SoundPairs.GJ) != 0 ? SoundPairsInfo.GjVariants(w) : Array.Empty<string>();
+            if (!packOnly && (voicing || vtol is not null || vtolS is not null || gjv.Count > 0) && (found?.Count ?? 0) < cap)
             {
                 int before = found?.Count ?? 0;
-                var vs = PhoneticKey.Variants(fold, tol, TolerantMaxSwaps);
                 if (hits is null) hits = new List<int>(); else hits.Clear();
-                for (int k = 0; k < vs.Count; k++)
+                if (vtol is not null) hits.AddRange(vtol);
+                if (voicing)
                 {
-                    var v = vs[k];
+                    var vs = PhoneticKey.Variants(fold, tol, TolerantMaxSwaps);
+                    for (int k = 0; k < vs.Count; k++) CheckVariantKey(vs[k], fk);
+                }
+                for (int k = 0; k < gjv.Count; k++)
+                {
+                    if (_strip.TryGetValue(PhoneticKey.StripLower(gjv[k]), out var gs))
+                        foreach (var i in gs) if (Offerable(i, w, xe) && !hits.Contains(i)) hits.Add(i);
+                    var gk = TypedFinished(gjv[k]);
+                    if (gk.Key.Length >= 2) CheckVariantKey(gk.Key, gk);
+                }
+                void CheckVariantKey(string v, in SoundKey vk)
+                {
                     for (int p = LowerBound(_fKeys, v); p < _fKeys.Length && _fKeys[p] == v; p++)
                     {
                         int i = _fIdx[p];
-                        if (Offerable(i, w, xe) && !hits.Contains(i)) hits.Add(i);
+                        if (lone && _lone.Of.ContainsKey(i)) continue;   // 0.13.0: read from the side index
+                        if (Offerable(i, w, xe) && !hits.Contains(i) && SoundMatch(vk, 0, _fVow[p], tol) != VowelMatch.None) hits.Add(i);
                     }
+                    if (lone && _lone.ByKey.TryGetValue(v, out var lv))
+                        foreach (var r in lv)
+                            if (Offerable(r.I, w, xe) && !hits.Contains(r.I) && SoundMatch(vk, 0, r.Vow, tol) != VowelMatch.None) hits.Add(r.I);
                 }
-                AddRanked(ref found, hits, max);
+                AddRanked(ref found, hits, cap);
+                if (vtolS is not null) foreach (var s in vtolS) AddFound(ref found, s, cap, x);
                 tolerant = (found?.Count ?? 0) - before;
             }
+        }
+        // 0.13.0 (D46): the forgotten-e tier, after every other (a word already listed keeps its place)
+        if (meHits is not null && (found?.Count ?? 0) < max)
+        {
+            int before = found?.Count ?? 0;
+            AddRanked(ref found, meHits, max);
+            tolerant += (found?.Count ?? 0) - before;
         }
         // 0.11.0: the safety net (every source above filters; a word removed here counts in ExcludedLate)
         if (found is { Count: > 0 } && !x.IsEmpty)
@@ -939,6 +1061,25 @@ public sealed partial class PredictionEngine : IDisposable
                 }
         if (packOnly) return found is { Count: > 0 } ? new SpellingCheck(SpellingStatus.SoundsLike, found, WeakName: true) : SpellingCheck.Known;
         return found is { Count: > 0 } ? new SpellingCheck(SpellingStatus.SoundsLike, found, Tolerant: tolerant) : SpellingCheck.Unknown;
+    }
+
+    /// <summary><see cref="Check"/>: a sound-index row of entry <paramref name="i"/> — exact into <paramref name="hits"/>, through
+    /// a ticked vowel pair into <paramref name="vtol"/> (the second tier).</summary>
+    private void CheckRow(int i, ulong vow, in SoundKey fk, SoundPairs tol, List<int> hits, ref List<int>? vtol)
+    {
+        var m = SoundMatch(fk, 0, vow, tol);
+        if (m == VowelMatch.None) return;
+        if (m == VowelMatch.Tolerant) { if (!(vtol ??= new List<int>()).Contains(i)) vtol.Add(i); return; }
+        if (!hits.Contains(i)) hits.Add(i);   // a word may have both keys equal
+    }
+
+    /// <summary><see cref="Check"/>: a personal word whose key is the letters' — exact into the list, tolerant to the second tier.</summary>
+    private void CheckUserRow(UserLexicon u, int ui, ulong vow, in SoundKey fk, SoundPairs tol, ref List<string>? found, int max,
+                              ExcludedWords x, ref List<string>? vtolS)
+    {
+        var m = SoundMatch(fk, 0, vow, tol);
+        if (m == VowelMatch.Exact) AddFound(ref found, u.Entries[ui].Form, max, x);
+        else if (m == VowelMatch.Tolerant) (vtolS ??= new List<string>()).Add(u.Entries[ui].Form);
     }
 
     /// <summary>A lexicon entry the ≈ list may offer for <paramref name="typed"/>: not excluded (0.11.0), no noise, a form of
@@ -1086,8 +1227,13 @@ public sealed partial class PredictionEngine : IDisposable
     /// the rest <c>e</c> after c' s' n' qu' (<see cref="EstSplits"/>), and the three-word forms and expressions of
     /// <see cref="CheckMore"/>, merged in the same frequency order.
     /// </summary>
-    private void CheckSplits(ref List<string>? found, string w, string strip, string fold, int max, bool fixFirst, bool[] xe)
+    /// <param name="tolOut">0.12.x (D40): the joined forms whose vowels meet the typed ones only through a ticked vowel pair
+    /// (« cé » ≈ c'est with é / è): Check puts them in its second tier.</param>
+    private void CheckSplits(ref List<string>? found, string w, string strip, in SoundKey fk, int max, bool fixFirst, bool[] xe,
+                             ref List<string>? tolOut)
     {
+        var fold = fk.Key;
+        var tol = Tolerance;
         bool more = Split3 && CheckSplit3Max > 0 || Expressions && CheckExprMax > 0;
         if (fold.Length < 2 || CheckSplitMax <= 0 && !more || _bareNext.Length == 0) return;
         foreach (var ch in w) if (ch is '\'' or '’' or '-') return;
@@ -1111,13 +1257,18 @@ public sealed partial class PredictionEngine : IDisposable
             // looked at once the sound index's own words are; as in the bar, only for a word of 3 letters at most ending in an
             // e (review: « sai », « cai », « nei » are sais / quai / neige more often, and c'est pushed « sait » off the list)
             bool estPending = est && restLen == 1 && fold[at] == 'e' && _estForm[b] && EstShape(w);
+            int vfrom = PhoneticKey.SlotsIn(fold, at);
             for (int p = LowerBound(_fKeys, fold, at); ; p++)
             {
                 int i;
-                if (p < _fKeys.Length && _fKeys[p].Length == restLen && string.CompareOrdinal(_fKeys[p], 0, fold, at, restLen) == 0) i = _fIdx[p];
-                else if (estPending) { i = _estIdx; estPending = false; }
+                ulong vow;
+                if (p < _fKeys.Length && _fKeys[p].Length == restLen && string.CompareOrdinal(_fKeys[p], 0, fold, at, restLen) == 0) { i = _fIdx[p]; vow = _fVow[p]; }
+                else if (estPending) { i = _estIdx; vow = EstVowels; estPending = false; }
                 else break;
                 if (!_e[i].Elides || !Injectable(i, xe) || !map.TryGetValue(_e[i].OrthoLower, out var c) || !SplitPair(b, i, c)) continue;
+                var vm = SoundMatch(fk, vfrom, vow, tol);
+                if (vm == VowelMatch.None) continue;
+                if (vm == VowelMatch.Tolerant) { AddTol(ref tolOut, Elision.Join(Elision.SplitForms[b], _e[i].Ortho)); continue; }
                 double f = Math.Log10(perMillion * c / next.Total + 1);
                 bool dup = false;
                 for (int j = 0; j < n; j++) if (kb[j] == b && ki[j] == i) { dup = true; break; }
@@ -1128,7 +1279,7 @@ public sealed partial class PredictionEngine : IDisposable
             }
         }
         // 0.11.0 (C, B): the three-word forms and the expressions, merged with the joined ones by their estimated frequency
-        List<(string W, double F)>? extra = more ? CheckMore(fold, strip, xe) : null;
+        List<(string W, double F)>? extra = more ? CheckMore(fk, strip, xe, ref tolOut) : null;
         int total = n + (extra?.Count ?? 0);
         if (total == 0) return;
         var ws = new string[total];
@@ -1173,8 +1324,10 @@ public sealed partial class PredictionEngine : IDisposable
     /// <c>log10(f(S) × c(S, b, w) / c(S, ·) + 1)</c>, the best <see cref="CheckSplit3Max"/>. Expressions: a row's whole sound key
     /// or its accent-stripped glued letters, its load estimate, the best <see cref="CheckExprMax"/>. Null when none.
     /// </summary>
-    private List<(string W, double F)>? CheckMore(string fold, string strip, bool[] xe)
+    private List<(string W, double F)>? CheckMore(in SoundKey fk, string strip, bool[] xe, ref List<string>? tolOut)
     {
+        var fold = fk.Key;
+        var tol = Tolerance;
         List<(string W, double F)>? o = null;
         void Put(List<(string W, double F)> into, int cap, string w, double f)
         {
@@ -1200,13 +1353,24 @@ public sealed partial class PredictionEngine : IDisposable
                     if (!IsSplit3Clitic(b)) continue;
                     int at = Elision.SoundLength(b), len = rest.Length - at;
                     bool estPending = len == 1 && rest[at] == 'e' && b is 3 or 5 && _estIdx >= 0;
+                    // the rest has the fold's slots (Split3Rest only reads a z back as s)
+                    int from = PhoneticKey.SlotsIn(fold, sound.Length + at);
                     for (int p = LowerBound(_fKeys, rest, at); ; p++)
                     {
                         int i;
-                        if (p < _fKeys.Length && _fKeys[p].Length == len && string.CompareOrdinal(_fKeys[p], 0, rest, at, len) == 0) i = _fIdx[p];
-                        else if (estPending) { i = _estIdx; estPending = false; }
+                        ulong vow;
+                        if (p < _fKeys.Length && _fKeys[p].Length == len && string.CompareOrdinal(_fKeys[p], 0, rest, at, len) == 0) { i = _fIdx[p]; vow = _fVow[p]; }
+                        else if (estPending) { i = _estIdx; vow = EstVowels; estPending = false; }
                         else break;
                         if (!_e[i].Elides || !Injectable(i, xe)) continue;
+                        var vm = SoundMatch(fk, from, vow, tol);
+                        if (vm == VowelMatch.None) continue;
+                        if (vm == VowelMatch.Tolerant)
+                        {
+                            foreach (var subj in subjects)
+                                if (Split3Pair(b, i, S3Count(subj, b, _e[i].OrthoLower))) AddTol(ref tolOut, subj + " " + Elision.Join(Elision.SplitForms[b], _e[i].Ortho));
+                            continue;
+                        }
                         foreach (var subj in subjects)
                         {
                             int c = S3Count(subj, b, _e[i].OrthoLower);
@@ -1225,12 +1389,26 @@ public sealed partial class PredictionEngine : IDisposable
         {
             List<(string W, double F)>? ce = null;
             for (int p = LowerBound(_exprKeys, fold); p < _exprKeys.Length && _exprKeys[p] == fold; p++)
-                if (ExprOn(_exprKeyRow[p], xe) && !EndsElided(_exprKeyRow[p])) { var r = _expr[_exprKeyRow[p]]; Put(ce ??= new List<(string, double)>(CheckExprMax + 1), CheckExprMax, r.Written, Gl.ExprFreq[_exprKeyRow[p]]); }
+                if (ExprOn(_exprKeyRow[p], xe) && !EndsElided(_exprKeyRow[p]))
+                {
+                    var r = _expr[_exprKeyRow[p]];
+                    var vm = SoundMatch(fk, 0, _exprVow[p], tol);
+                    if (vm == VowelMatch.None) continue;
+                    if (vm == VowelMatch.Tolerant) { AddTol(ref tolOut, r.Written); continue; }
+                    Put(ce ??= new List<(string, double)>(CheckExprMax + 1), CheckExprMax, r.Written, Gl.ExprFreq[_exprKeyRow[p]]);
+                }
             if (_exprStrip.TryGetValue(strip, out var sr) && ExprOn(sr, xe) && !EndsElided(sr))
                 Put(ce ??= new List<(string, double)>(CheckExprMax + 1), CheckExprMax, _expr[sr].Written, Gl.ExprFreq[sr]);
             if (ce is not null) (o ??= new List<(string, double)>()).AddRange(ce);
         }
         return o;
+    }
+
+    /// <summary>0.12.x: a tolerant candidate of Check's second tier, once.</summary>
+    private static void AddTol(ref List<string>? into, string w)
+    {
+        into ??= new List<string>(2);
+        if (!into.Contains(w)) into.Add(w);
     }
 
     /// <summary><see cref="LowerBound(string[], string)"/> of the key <c>s[from..]</c>, without the substring.</summary>
@@ -1284,8 +1462,11 @@ public sealed partial class PredictionEngine : IDisposable
         return Net(PredictCore(typed, context, k, sentenceStart, exactMark, x), x);
     }
 
+    /// <param name="afterHyphen">0.13.0 (D43): the letters after « head- » (<see cref="PredictAfterHyphen"/>): the bar is about
+    /// the compound, so no same-sound block first there — the 0.11.2 placement, as with the setting off.</param>
     private IReadOnlyList<Suggestion> PredictCore(string typed, IReadOnlyList<string>? context, int k, bool sentenceStart,
-                                                  bool? exactMark, ExcludedWords x, bool slot = true, bool prefixOnly = false)
+                                                  bool? exactMark, ExcludedWords x, bool slot = true, bool prefixOnly = false,
+                                                  bool afterHyphen = false)
     {
         typed = (typed ?? "").Trim();
         if (typed.Length == 0) return Array.Empty<Suggestion>();
@@ -1299,8 +1480,10 @@ public sealed partial class PredictionEngine : IDisposable
         var typedLower = typed.ToLowerInvariant();
         // 0.11.2 (same-sound words): may the step run? Then the tolerant and injected words are noted, as protected tiles
         var ssMode = SameSoundMode;
+        if (afterHyphen && ssMode == SameSoundPlacement.First) ssMode = SameSoundPlacement.AfterFirst;
+        // 0.13.0 (D43): in First mode from SoundFirstFrom letters (owner Q4: « o » → eau), else from SameSoundFrom
         bool same = ssMode != SameSoundPlacement.Off && !prefixOnly && !(!sentenceStart && char.IsUpper(typed[0]))
-                    && typed.Length >= SameSoundFrom && ExactBar >= 2;
+                    && typed.Length >= SameSoundFromFor(ssMode) && ExactBar >= 2;
         HashSet<string>? tolSet = null, injected = null;
         double T(int i) => gt.Of(i);
         // speed (10D-1 bench): with no bonus every term is <= 0, so it is added at the ranking only to the few best candidates
@@ -1330,15 +1513,27 @@ public sealed partial class PredictionEngine : IDisposable
         }
 
         // 0.11.0 (prefixOnly: the compounds after a hyphen keep only literal prefixes): no sound, tolerant, edit or split pass
-        var f = prefixOnly ? "" : PhoneticKey.Fold(typed);
+        var fk = prefixOnly ? new SoundKey("", 0, 0, 0) : PhoneticKey.FoldKey(typed);
+        var f = prefixOnly ? "" : fk.Key;
         // 0.8.3: a capital typed inside a sentence asks for a name; a common word that only sounds like it (« avec Lé » →
         // « les », now that « lé » keeps its sounded e) is held back by the names' own bonus
         double soundCap = !sentenceStart && char.IsUpper(typed[0]) ? -NameCapitalBonus : 0;
+        var tol = Tolerance;
+        // the words a tolerant pass added, only when a tolerant score may be below an edit's (WTolerant > WEdit): the edit pass
+        // then compares with them instead of skipping them; every other word already scored is skipped there as before
+        HashSet<string>? tolWords = null;
+        // 0.12.x (D40): the rows whose vowels meet the typed ones only through a ticked vowel pair, scored after the exact
+        // ones (so an exact row of the same word is never skipped as « already scored »)
+        List<int>? vowelTol = null;
         if (f.Length >= 2)
+        {
             foreach (var pos in PrefixRange(_fKeys, f))
             {
                 int i = _fIdx[pos];
                 if (xe[i]) continue;
+                var vm = SoundMatch(fk, 0, _fVow[pos], tol);
+                if (vm == VowelMatch.None) continue;
+                if (vm == VowelMatch.Tolerant) { (vowelTol ??= new List<int>()).Add(i); continue; }
                 // 0.8.3 (speed): a word already scored — as a literal prefix (prefix bonus ≥ 0) or by its other sound key — can
                 // only keep its score here, so its LM is not computed again (same results, fewer lookups)
                 if (WPrefix >= 0 && best.ContainsKey(_e[i].Ortho)) continue;
@@ -1347,26 +1542,91 @@ public sealed partial class PredictionEngine : IDisposable
                 if (gt.On) { if (lazy) top!.Offer(i, sc + T(i)); else { sc += T(i); top!.Offer(i, sc); } }
                 Consider(best, _e[i].Ortho, sc, MatchKind.Phonetic);
             }
+            // 0.12.x (owner Q5, Q6): « fé » → fait with é / è — green, after the exact sound-alikes (− WTolerantVowel)
+            if (vowelTol is not null)
+                foreach (var i in vowelTol)
+                {
+                    if (WTolerantVowel >= 0 && best.ContainsKey(_e[i].Ortho)) continue;
+                    double sc = Lm(ctx, _e[i].OrthoLower, _uni[i], UB(_e[i].OrthoLower)) + (_e[i].Elides ? eb : 0) + soundCap - WTolerantVowel;
+                    if (gt.On) { if (lazy) top!.Offer(i, sc + T(i)); else { sc += T(i); top!.Offer(i, sc); } }
+                    Consider(best, _e[i].Ortho, sc, MatchKind.Phonetic);
+                    if (WTolerantVowel > WEdit) (tolWords ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
+                    if (same) (tolSet ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
+                }
+        }
 
         // 0.11.0 (plan dys-sound-tolerance): the pupil's confused voicing pairs — the typed key with those symbols swapped,
         // looked up as the sound pass does, at a fixed penalty (owner Q-A); green like the sound-alikes (owner Q4). A word
         // already scored keeps its score (the penalty only lowers it), so the exact candidates are never touched.
-        var tol = Tolerance;
-        // the words this pass added, only when a tolerant score may be below an edit's (WTolerant > WEdit): the edit pass then
-        // compares with them instead of skipping them; every other word already scored is skipped there as before
-        HashSet<string>? tolWords = null;
-        if (!prefixOnly && tol != SoundPairs.None && f.Length >= TolerantFrom)
+        if (!prefixOnly && (tol & SoundPairsInfo.Voicing) != 0 && f.Length >= TolerantFrom)
             foreach (var v in PhoneticKey.Variants(f, tol, TolerantMaxSwaps))
                 foreach (var pos in PrefixRange(_fKeys, v))
                 {
                     int i = _fIdx[pos];
                     if (xe[i] || WTolerant >= 0 && best.ContainsKey(_e[i].Ortho)) continue;
-                    double sc = Lm(ctx, _e[i].OrthoLower, _uni[i], UB(_e[i].OrthoLower)) + (_e[i].Elides ? eb : 0) + soundCap - WTolerant;
+                    // 0.12.x: the vowels still have to meet (a ticked vowel pair adds its own penalty)
+                    var vm = SoundMatch(fk, 0, _fVow[pos], tol);
+                    if (vm == VowelMatch.None) continue;
+                    double pen = WTolerant + (vm == VowelMatch.Tolerant ? WTolerantVowel : 0);
+                    double sc = Lm(ctx, _e[i].OrthoLower, _uni[i], UB(_e[i].OrthoLower)) + (_e[i].Elides ? eb : 0) + soundCap - pen;
                     if (gt.On) { if (lazy) top!.Offer(i, sc + T(i)); else { sc += T(i); top!.Offer(i, sc); } }
                     Consider(best, _e[i].Ortho, sc, MatchKind.Phonetic);
-                    if (WTolerant > WEdit) (tolWords ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
+                    if (pen > WEdit) (tolWords ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
                     if (same) (tolSet ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
                 }
+
+        // 0.13.0 (plan gj-letter, D44): a hard g written for the j sound (« gardin » → jardin, « gup » → jupe, « g » → je):
+        // the typed letters with their eligible g written j, looked up as literal prefixes (with the prefix bonus) and, from
+        // TolerantFrom key symbols, as sound prefixes, at WTolerantLetter; green and protected like a ticked pair's words. A
+        // word already scored keeps its score, so the exact candidates are never touched. Never after a capital inside a
+        // sentence (a name is asked for).
+        var gjv = GjVariantsFor(typed, sentenceStart, tol, prefixOnly);
+        HashSet<string>? gjWords = null;
+        if (gjv.Count > 0)
+        {
+            Interlocked.Increment(ref _gjAsked);
+            // a long literal range (« g » → every j- word) is scored only for its most frequent words and the words the
+            // context or the personal list lift (GjLiteral): the others cannot reach the bar. A word reached by two variants
+            // keeps the first score, as in the voicing pass (the literal score does not depend on the variant)
+            bool bounded = eb == 0 && (!gt.On || lazy);
+            foreach (var jv in gjv)
+            {
+                foreach (var i in GjLiteral(jv, ctx, bounded, share != 0 ? u : null))
+                {
+                    if (xe[i] || WTolerantLetter >= 0 && best.ContainsKey(_e[i].Ortho)) continue;
+                    double gate = Math.Clamp(_e[i].Freq / 1.5, 0.0, 1.0);
+                    double sc = Lm(ctx, _e[i].OrthoLower, _uni[i], UB(_e[i].OrthoLower)) + WPrefix * gate + (_e[i].Elides ? eb : 0) - WTolerantLetter;
+                    // as the literal pass: only the variant typed in full lends its siblings (« gambe » → jambe)
+                    if (gt.On)
+                    {
+                        if (lazy) { if (_e[i].OrthoLower.Length == jv.Length) top!.Offer(i, sc + T(i)); }
+                        else { sc += T(i); if (_e[i].OrthoLower.Length == jv.Length) top!.Offer(i, sc); }
+                    }
+                    GjConsider(i, sc, WTolerantLetter);
+                }
+                var jk = PhoneticKey.FoldKey(jv);
+                if (jk.Key.Length < Math.Max(2, TolerantFrom)) continue;
+                foreach (var pos in PrefixRange(_fKeys, jk.Key))
+                {
+                    int i = _fIdx[pos];
+                    if (xe[i] || WTolerantLetter >= 0 && best.ContainsKey(_e[i].Ortho)) continue;
+                    var vm = SoundMatch(jk, 0, _fVow[pos], tol);
+                    if (vm == VowelMatch.None) continue;
+                    double pen = WTolerantLetter + (vm == VowelMatch.Tolerant ? WTolerantVowel : 0);
+                    double sc = Lm(ctx, _e[i].OrthoLower, _uni[i], UB(_e[i].OrthoLower)) + (_e[i].Elides ? eb : 0) - pen;
+                    if (gt.On) { if (lazy) top!.Offer(i, sc + T(i)); else { sc += T(i); top!.Offer(i, sc); } }
+                    GjConsider(i, sc, pen);
+                }
+            }
+        }
+
+        void GjConsider(int i, double sc, double pen)
+        {
+            Consider(best, _e[i].Ortho, sc, MatchKind.Phonetic);
+            (gjWords ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
+            if (pen > WEdit) (tolWords ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
+            if (same) (tolSet ??= new HashSet<string>(StringComparer.Ordinal)).Add(_e[i].Ortho);
+        }
 
         List<string>? edits = !prefixOnly && typed.Length >= 4 ? Edits1(PhoneticKey.StripLower(typed)).ToList() : null;
         if (edits != null)
@@ -1386,8 +1646,8 @@ public sealed partial class PredictionEngine : IDisposable
                         else Consider(best, _e[i].Ortho, sc, MatchKind.Edit);
                     }
 
-        if (Splits && !prefixOnly) SplitPass(best, typed, f, ctx, c1, c2, sentenceStart, exactMark, xe);
-        if (user) UserPass(u, best, typed, f, edits, ctx, eb, share, sentenceStart, lazy ? default : gt, x);
+        if (Splits && !prefixOnly) SplitPass(best, typed, fk, ctx, c1, c2, sentenceStart, exactMark, xe);
+        if (user) UserPass(u, best, typed, fk, edits, ctx, eb, share, sentenceStart, lazy ? default : gt, x, gjv, same && gjv.Count > 0 ? (tolSet ??= new HashSet<string>(StringComparer.Ordinal)) : null);
         var nm = _names;
         if (!nm.IsEmpty) NamesPass(nm, best, typed, eb, sentenceStart, k, x);
         if (gt.On) Inject(best, typed, gt, top!, lazy, xe, same ? injected = new HashSet<string>(StringComparer.Ordinal) : null);
@@ -1404,6 +1664,9 @@ public sealed partial class PredictionEngine : IDisposable
                      && ExactEligible(typed, sentenceStart, exactMark == true, x);
         // 0.11.2: the same-sound step ranks a whole bar whatever k, so that Predict(k) stays a prefix of Predict(n)
         int n = exact && mode == ExactTypedMode.First || same ? Math.Max(k, ExactBar) : k;
+        // 0.13.0 (D43): the block first leaves out of the window the block words it does not show (they are the arrows'), so
+        // the ranking keeps a bar more to fill the n words with (Predict(k) stays a prefix of Predict(n))
+        int nr = same && ssMode == SameSoundPlacement.First ? n + Math.Max(2, ExactBar) : n;
         bool capped = capital && typed.Length < NamesCapUntil;
         Suggestion[] res;
         Func<string, double, double>? adj = null;
@@ -1415,17 +1678,18 @@ public sealed partial class PredictionEngine : IDisposable
             adj = Adj;
             var all = new List<(string, double, MatchKind)>(best.Count);
             foreach (var (key, v) in best) all.Add((key, v.score, v.kind));
-            var rk = LazyTop(all, capped ? int.MaxValue : n, adj, byLength: true).Select(x => new Suggestion(x.Key, x.Score, x.Kind, Name(x.Key)));
-            res = capped ? CapNames(rk, n) : rk.Take(n).ToArray();
+            var rk = LazyTop(all, capped ? int.MaxValue : nr, adj, byLength: true).Select(x => new Suggestion(x.Key, x.Score, x.Kind, Name(x.Key)));
+            res = capped ? CapNames(rk, nr) : rk.Take(nr).ToArray();
         }
         else
         {
             var ranked = best.Select(kv => new Suggestion(kv.Key, kv.Value.score, kv.Value.kind, Name(kv.Key)))
                        .OrderByDescending(s => s.Score).ThenBy(s => s.Word.Length);
-            res = capped ? CapNames(ranked, n) : ranked.Take(n).ToArray();
+            res = capped ? CapNames(ranked, nr) : ranked.Take(nr).ToArray();
         }
         // 0.11.2 (same-sound words, owner 2026-11-28): the words that sound exactly like the typed letters get tiles (slot 1
-        // never changes), placed in a bar of ExactBar tiles at least, then cut to k
+        // never changes), placed in a bar of ExactBar tiles at least, then cut to k; 0.13.0 (D43): in First mode the block
+        // of those words comes first (PlaceSoundFirst)
         if (same)
         {
             double SoundScore(int i)
@@ -1433,20 +1697,29 @@ public sealed partial class PredictionEngine : IDisposable
                 double sc = Lm(ctx, _e[i].OrthoLower, _uni[i], UB(_e[i].OrthoLower)) + (_e[i].Elides ? eb : 0) + soundCap;
                 return gt.On && !lazy ? sc + T(i) : sc;   // lazy: adj adds the term, as for the ranked words
             }
-            // the engine's own ✓ (not the caller's exactMark: letters the keyboard does not judge are still a word or not)
-            bool known = KnowsForMark(typed, sentenceStart);
             // owner 2026-11-28: the tiles a group word may never push out of the bar
             bool Protected(Suggestion s) =>
                 s.Kind == MatchKind.Prefix || s.Name || string.Equals(s.Word, typed, StringComparison.OrdinalIgnoreCase)
                 || tolSet is not null && tolSet.Contains(s.Word) || injected is not null && injected.Contains(s.Word)
                 || user && (u.Contains(s.Word) || u.IsFixTarget(s.Word));
-            res = PlaceSameSound(res, best, typedLower, f, n, known, ssMode, adj, Name, xe, SoundScore, gq, Protected, x);
+            // 0.13.0 (D43): the same-sound block first; an empty block falls back to the 0.11.2 placement (from SameSoundFrom
+            // letters, as the setting off places it)
+            Suggestion[]? first = ssMode == SameSoundPlacement.First ? PlaceSoundFirst(res, typed, context, sentenceStart, x, n, u) : null;
+            if (first is not null) res = first;
+            else if (ssMode != SameSoundPlacement.First || typed.Length >= SameSoundFrom)
+                // the engine's own ✓ (not the caller's exactMark: letters the keyboard does not judge are still a word or not)
+                res = PlaceSameSound(res, best, typedLower, fk, n, KnowsForMark(typed, sentenceStart),
+                                     ssMode == SameSoundPlacement.First ? SameSoundPlacement.AfterFirst : ssMode, adj, Name, xe, SoundScore, gq, Protected, x);
+            if (res.Length > n) res = res[..n];   // the window's spare bar (First mode) when nothing placed it
             if (!exact && res.Length > k) res = res[..k];
         }
         if (exact) res = PlaceExact(res, best, typed, k, sentenceStart, mode, adj, Name, u, nm);
         // 0.11.0 (review): never where the context expects a verb (« elle marie » is no « Marie-… »)
         bool verb = gt.On && (gt.Ex.Rules & AgreementRule.Subject) != 0;
-        return slot && CompoundNameSlot && !verb ? CompoundSlot(res, typed, k, sentenceStart, u, nm, x) : res;
+        var final = slot && CompoundNameSlot && !verb ? CompoundSlot(res, typed, k, sentenceStart, u, nm, x) : res;
+        if (gjWords is not null)
+            foreach (var s in final) if (gjWords.Contains(s.Word)) { Interlocked.Increment(ref _gjShown); break; }
+        return final;
     }
 
     // ---- 0.10.2: the « exact typed word » rule (plan exact-typed-word.md, owner 2026-11-17)
@@ -1489,7 +1762,10 @@ public sealed partial class PredictionEngine : IDisposable
             if (_phon[ia] != 0 && _phon[ia] == _phon[ix]) return true;
             return HomophoneFamilies.Of(_e[ia].OrthoLower) is { } fam && fam.Contains(_e[ix].OrthoLower);
         }
-        return string.Equals(PhoneticKey.Fold(NoApostrophe(a)), PhoneticKey.Fold(NoApostrophe(x)), StringComparison.Ordinal);
+        // 0.12.x (D40): the same coarse key, and vowels that meet (through the profile's vowel pairs)
+        var ka = PhoneticKey.FoldKey(NoApostrophe(a));
+        var kx = PhoneticKey.FoldKey(NoApostrophe(x));
+        return string.Equals(ka.Key, kx.Key, StringComparison.Ordinal) && SoundMatch(ka, 0, kx.Vowels, Tolerance) != VowelMatch.None;
 
         static string NoApostrophe(string w) => w.IndexOf('\'') < 0 && w.IndexOf('’') < 0 ? w : w.Replace("'", "").Replace("’", "");
     }
@@ -1712,6 +1988,8 @@ public sealed partial class PredictionEngine : IDisposable
     /// <summary>The kept rows' sound keys, sorted, with their row and the length of the first word's part.</summary>
     private string[] _exprKeys = Array.Empty<string>();
     private int[] _exprKeyRow = Array.Empty<int>(), _exprKeyFirst = Array.Empty<int>();
+    /// <summary>0.12.x (D40): each expression key's vowel nibbles.</summary>
+    private ulong[] _exprVow = Array.Empty<ulong>();
     /// <summary>The kept rows by their accent-stripped glued letters (« apeupres »: the same letters, Check).</summary>
     private Dictionary<string, int> _exprStrip = new(StringComparer.Ordinal);
 
@@ -1755,7 +2033,7 @@ public sealed partial class PredictionEngine : IDisposable
     {
         var rows = GluedExpressions.Rows;
         var o = new ExprRow[rows.Count];
-        var keys = new List<(string Key, int Row, int First)>();
+        var keys = new List<(string Key, int Row, int First, ulong Vow)>();
         _exprStrip = new Dictionary<string, int>(StringComparer.Ordinal);
         for (int r = 0; r < rows.Count; r++)
         {
@@ -1767,12 +2045,12 @@ public sealed partial class PredictionEngine : IDisposable
                 if (!_idxOf.TryGetValue(tok[k], out idx[k])) { idx[k] = -1; dropped ??= "a token is no lexicon form"; }
             var strip = PhoneticKey.StripLower(GluedExpressions.Glued(w));
             if (dropped is null && _strip.ContainsKey(strip)) dropped = "its glued letters are a word";
-            var ks = GluedExpressions.Keys(w, t => exprPhon.TryGetValue(t, out var p) ? p.Phon : null);
+            var ks = GluedExpressions.SoundKeys(w, t => exprPhon.TryGetValue(t, out var p) ? p.Phon : null);
             int coll = 0;
-            foreach (var (k, _) in ks) { int p = LowerBound(_fKeys, k); if (p < _fKeys.Length && _fKeys[p] == k) coll++; }
-            o[r] = new ExprRow(w, rows[r].B2, tok, idx, strip, ks.Select(x => x.Key).ToArray(), coll, dropped);
+            foreach (var (sk, _) in ks) { var k = sk.Key; int p = LowerBound(_fKeys, k); if (p < _fKeys.Length && _fKeys[p] == k) coll++; }
+            o[r] = new ExprRow(w, rows[r].B2, tok, idx, strip, ks.Select(x => x.Key.Key).ToArray(), coll, dropped);
             if (dropped is not null) continue;
-            foreach (var (k, first0) in ks) keys.Add((k, r, first0));
+            foreach (var (sk, first0) in ks) keys.Add((sk.Key, r, first0, sk.Vowels));
             _exprStrip.TryAdd(strip, r);
         }
         keys.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key) is var c && c != 0 ? c : a.Row.CompareTo(b.Row));
@@ -1780,6 +2058,7 @@ public sealed partial class PredictionEngine : IDisposable
         _exprKeys = keys.Select(k => k.Key).ToArray();
         _exprKeyRow = keys.Select(k => k.Row).ToArray();
         _exprKeyFirst = keys.Select(k => k.First).ToArray();
+        _exprVow = keys.Select(k => k.Vow).ToArray();
     }
 
     /// <summary>The index in <see cref="Elision.SplitForms"/> of a bare form (−1 = none).</summary>
@@ -1879,9 +2158,11 @@ public sealed partial class PredictionEngine : IDisposable
     /// the rest <c>e</c> and « ce » / « se » typed in full (A), the three-word splits (<see cref="Split3Pass"/>, C) and the
     /// expressions (<see cref="ExprPass"/>, B) share that one cap.
     /// </summary>
-    private void SplitPass(Dictionary<string, (double, MatchKind)> best, string typed, string fold, Ctx ctx, string? c1, string? c2,
+    private void SplitPass(Dictionary<string, (double, MatchKind)> best, string typed, in SoundKey fk, Ctx ctx, string? c1, string? c2,
                            bool sentenceStart, bool? exactMark, bool[] xe)
     {
+        var fold = fk.Key;
+        var tol = Tolerance;
         if (typed.Length < SplitFrom || SplitMax <= 0 || _bareNext.Length == 0) return;
         foreach (var ch in typed) if (ch is '\'' or '’' or '-') return;
         if (!sentenceStart && char.IsUpper(typed[0])) return;   // a capital inside a sentence asks for a name
@@ -1913,24 +2194,12 @@ public sealed partial class PredictionEngine : IDisposable
                     if (next.Map is not { Count: > 0 } map) continue;
                     string rest = muteRest ?? fold[Elision.SoundLength(b)..];
                     bool exact = rest.Length == 1;
-                    bool ready = false;
-                    double lmBare = 0;
-                    Ctx after = default;
-                    GTerm gt = default;
-                    void Score(int i)
+                    // 0.12.x (D40): the rest's vowels against the word's (a mute rest « e » was not typed: nothing to compare)
+                    int from = muteRest is not null ? fk.Slots : PhoneticKey.SlotsIn(fold, Elision.SoundLength(b));
+                    var js = new JoinState(b);
+                    void Score(int i, double pen)
                     {
-                        if (!ready)
-                        {
-                            // the bare form in the context, and the context with the bare form at its end (the trigram / 4-gram
-                            // successors are read as any context's, cached)
-                            var bare = Elision.SplitForms[b];
-                            lmBare = Lm(ctx, bare, BareUni(b));
-                            after = new Ctx(next, c1 is null ? default : Successors2(c1, bare),
-                                            !UseFourgrams || c1 is null || c2 is null ? default : Successors3(c2, c1, bare));
-                            gt = GrammarTerm(bare, c1, c2, ref _splitExpect);
-                            ready = true;
-                        }
-                        double sc = lmBare + Lm(after, _e[i].OrthoLower, _uni[i]) + lift + (gt.On ? gt.Of(i) : 0) - WSplit;
+                        double sc = JoinedScore(ref js, i, ctx, c1, c2, lift, ref _splitExpect, null) - pen;
                         // 0.11.0 (A): « ce » / « se » are the first letters of « c'est » / « s'est » without the apostrophe: the
                         // tile gets the literal-prefix bonus a completion of those letters gets, gated by its estimated frequency
                         // (without it the frequent « ce… » completions keep c'est out of the bar: development/evaluation.md)
@@ -1944,20 +2213,57 @@ public sealed partial class PredictionEngine : IDisposable
                         if (exact ? key.Length != 1 || key[0] != rest[0] : !key.StartsWith(rest, StringComparison.Ordinal)) break;
                         int i = _fIdx[p];
                         if (!_e[i].Elides || !map.TryGetValue(_e[i].OrthoLower, out var pc) || !SplitPair(b, i, pc) || !Injectable(i, xe)) continue;
-                        Score(i);
+                        var vm = SoundMatch(fk, from, _fVow[p], tol);
+                        if (vm != VowelMatch.None) Score(i, vm == VowelMatch.Tolerant ? WTolerantVowel : 0);
                     }
                     // 0.11.0 (A): « est » under the sound `e` after c' s' n' qu' (Lexique's key `e` is too short to be indexed)
                     if (estHere && rest == "e" && _estForm[b] && map.TryGetValue(_e[_estIdx].OrthoLower, out var ec) && SplitPair(b, _estIdx, ec)
-                        && Injectable(_estIdx, xe))
-                        Score(_estIdx);
+                        && Injectable(_estIdx, xe) && SoundMatch(fk, from, EstVowels, tol) is var em && em != VowelMatch.None)
+                        Score(_estIdx, em == VowelMatch.Tolerant ? WTolerantVowel : 0);   // « cè » → c'est, « cé » only with é / è
                 }
             }
         }
-        if (Split3 && typed.Length >= Split3From && (Split3Known || !Known())) Split3Pass(ref keep, fold, ctx, c1, c2, xe);
+        if (Split3 && typed.Length >= Split3From && (Split3Known || !Known())) Split3Pass(ref keep, fk, ctx, c1, c2, xe);
         if (Expressions && typed.Length >= ExprFrom && (ExprKnown || !Known()) && !(ExprNotPrefix && StartsAWord(typed)))
-            ExprPass(ref keep, fold, ctx, c1, c2, xe);
+            ExprPass(ref keep, fk, ctx, c1, c2, xe);
         if (keep is null) return;
         foreach (var (sc, b, i, w) in keep) Consider(best, w ?? Elision.Join(Elision.SplitForms[b], _e[i].Ortho), sc, MatchKind.Phonetic);
+    }
+
+    /// <summary>0.13.0 (plan below-n-elided): the per-bare-form part of a joined form's score, computed once per query and bare
+    /// form (<see cref="JoinedScore"/>).</summary>
+    private struct JoinState
+    {
+        public readonly int B;
+        public bool Ready;
+        public double LmBare;
+        public Ctx After;
+        public GTerm Gt;
+        public JoinState(int b) { B = b; Ready = false; LmBare = 0; After = default; Gt = default; }
+    }
+
+    /// <summary>
+    /// 0.10.2 (factored out of <see cref="SplitPass"/> in 0.13.0, plan below-n-elided): the score of the joined form « bare'word »
+    /// (<c>st.B</c>, entry <paramref name="i"/>) — <c>Lm(ctx, bare) + Lm(ctx ⊕ bare, word) + lift + grammar(ctx ⊕ bare, word)
+    /// − WSplit</c>; the bare form's part is read once per state (the trigram / 4-gram successors as any context's, cached).
+    /// </summary>
+    /// <param name="cache">the grammar expectation's one-entry cache of the caller (the split pass keeps its own).</param>
+    /// <param name="snapshot">the query's grammar snapshot (null = read it here).</param>
+    private double JoinedScore(ref JoinState st, int i, Ctx ctx, string? c1, string? c2, double lift,
+                               ref (GrammarLexicon? G, string? P3, string? P2, string? P1, bool Par, bool Wide, Expect Ex) cache,
+                               GrammarLexicon? snapshot)
+    {
+        if (!st.Ready)
+        {
+            // the bare form in the context, and the context with the bare form at its end
+            var bare = Elision.SplitForms[st.B];
+            st.LmBare = Lm(ctx, bare, BareUni(st.B));
+            st.After = new Ctx(_bareNext[st.B], c1 is null ? default : Successors2(c1, bare),
+                               !UseFourgrams || c1 is null || c2 is null ? default : Successors3(c2, c1, bare));
+            st.Gt = GrammarTerm(bare, c1, c2, ref cache, snapshot);
+            st.Ready = true;
+        }
+        return st.LmBare + Lm(st.After, _e[i].OrthoLower, _uni[i]) + lift + (st.Gt.On ? st.Gt.Of(i) : 0) - WSplit;
     }
 
     /// <summary>0.11.0 (A): may « est » come from the sound `e` of this typed word? 3 letters at most, the last one an e
@@ -1994,9 +2300,11 @@ public sealed partial class PredictionEngine : IDisposable
     /// a prefix range from two) and kept only if the corpus wrote « subject clitic word » <see cref="Split3MinCount"/> times.
     /// Score <c>ChainScore(ctx, [S, b, w]) + grammar(ctx ⊕ S ⊕ b, w) − WSplit3</c>; the tile is <c>S + " " + b'w</c>.
     /// </summary>
-    private void Split3Pass(ref List<(double Score, int B, int I, string? W)>? keep, string fold, Ctx ctx, string? c1, string? c2, bool[] xe)
+    private void Split3Pass(ref List<(double Score, int B, int I, string? W)>? keep, in SoundKey fk, Ctx ctx, string? c1, string? c2, bool[] xe)
     {
         if (Gl.S3.Count == 0) return;
+        var fold = fk.Key;
+        var tol = Tolerance;
         Span<int> forms = stackalloc int[Elision.MaxSplits];
         foreach (var (sound, subjects) in Elision.SubjectSounds)
         {
@@ -2009,19 +2317,21 @@ public sealed partial class PredictionEngine : IDisposable
                 if (!IsSplit3Clitic(b)) continue;
                 string wk = rest[Elision.SoundLength(b)..];
                 bool exact = wk.Length == 1;
+                int from = PhoneticKey.SlotsIn(fold, sound.Length + Elision.SoundLength(b));   // Split3Rest keeps the slots
                 for (int p = LowerBound(_fKeys, wk); p < _fKeys.Length; p++)
                 {
                     var key = _fKeys[p];
                     if (exact ? key.Length != 1 || key[0] != wk[0] : !key.StartsWith(wk, StringComparison.Ordinal)) break;
-                    Try(ref keep, _fIdx[p], b, subjects);
+                    Try(ref keep, _fIdx[p], b, subjects, SoundMatch(fk, from, _fVow[p], tol));
                 }
-                if (wk == "e" && b is 3 or 5 && _estIdx >= 0) Try(ref keep, _estIdx, b, subjects);   // the A exception after s' n'
+                if (wk == "e" && b is 3 or 5 && _estIdx >= 0) Try(ref keep, _estIdx, b, subjects, SoundMatch(fk, from, EstVowels, tol));   // the A exception after s' n'
             }
         }
 
-        void Try(ref List<(double Score, int B, int I, string? W)>? keep, int i, int b, string[] subjects)
+        void Try(ref List<(double Score, int B, int I, string? W)>? keep, int i, int b, string[] subjects, VowelMatch vm)
         {
-            if (!_e[i].Elides || !Injectable(i, xe)) return;
+            if (vm == VowelMatch.None || !_e[i].Elides || !Injectable(i, xe)) return;
+            double pen = vm == VowelMatch.Tolerant ? WTolerantVowel : 0;
             foreach (var subj in subjects)
             {
                 if (!Split3Pair(b, i, S3Count(subj, b, _e[i].OrthoLower)) || !_idxOf.TryGetValue(subj, out var si) || xe[si]) continue;
@@ -2029,7 +2339,7 @@ public sealed partial class PredictionEngine : IDisposable
                 var toks = new[] { subj, bare, _e[i].OrthoLower };
                 double sc = ChainScore(ctx, c1, c2, toks, new[] { _uni[si], BareUni(b), _uni[i] });
                 var gt = GrammarTerm(bare, subj, c1, ref _split3Expect);
-                Offer(ref keep, sc + (gt.On ? gt.Of(i) : 0) - WSplit3, -1, -1, subj + " " + Elision.Join(bare, _e[i].Ortho));
+                Offer(ref keep, sc + (gt.On ? gt.Of(i) : 0) - WSplit3 - pen, -1, -1, subj + " " + Elision.Join(bare, _e[i].Ortho));
             }
         }
     }
@@ -2049,19 +2359,31 @@ public sealed partial class PredictionEngine : IDisposable
     /// 0.11.0 (B): the fixed expressions whose sound key the typed fold starts (« ilya » → il y a, « parcont » → par contre),
     /// the fold longer than the first word's part (« il » never shows « il y a »). Score <c>ChainScore(ctx, tokens) − WExpr</c>.
     /// </summary>
-    private void ExprPass(ref List<(double Score, int B, int I, string? W)>? keep, string fold, Ctx ctx, string? c1, string? c2, bool[] xe)
+    private void ExprPass(ref List<(double Score, int B, int I, string? W)>? keep, in SoundKey fk, Ctx ctx, string? c1, string? c2, bool[] xe)
     {
+        var fold = fk.Key;
         if (_exprKeys.Length == 0 || fold.Length < 2) return;
-        List<int>? seen = null;
+        var tol = Tolerance;
+        // each row once, in the order its first meeting key comes; 0.12.x: its best key (exact over tolerant)
+        List<(int R, VowelMatch Vm)>? seen = null;
         for (int p = LowerBound(_exprKeys, fold); p < _exprKeys.Length && _exprKeys[p].StartsWith(fold, StringComparison.Ordinal); p++)
         {
             int r = _exprKeyRow[p];
-            if (fold.Length <= _exprKeyFirst[p] || seen is not null && seen.Contains(r) || !ExprOn(r, xe)) continue;
-            (seen ??= new List<int>(4)).Add(r);
+            if (fold.Length <= _exprKeyFirst[p] || !ExprOn(r, xe)) continue;
+            var vm = SoundMatch(fk, 0, _exprVow[p], tol);
+            if (vm == VowelMatch.None) continue;   // another key of the row may still meet the vowels
+            seen ??= new List<(int, VowelMatch)>(4);
+            int at = seen.FindIndex(x => x.R == r);
+            if (at < 0) seen.Add((r, vm));
+            else if (vm == VowelMatch.Exact) seen[at] = (r, vm);
+        }
+        if (seen is null) return;
+        foreach (var (r, vm) in seen)
+        {
             var row = _expr[r];
             var unis = new double[row.Tok.Length];
             for (int k = 0; k < unis.Length; k++) unis[k] = TokenUni(row.Tok[k], row.Idx[k]);
-            Offer(ref keep, ChainScore(ctx, c1, c2, row.Tok, unis) - WExpr, -1, -1, row.Written);
+            Offer(ref keep, ChainScore(ctx, c1, c2, row.Tok, unis) - WExpr - (vm == VowelMatch.Tolerant ? WTolerantVowel : 0), -1, -1, row.Written);
         }
     }
 
@@ -2187,9 +2509,14 @@ public sealed partial class PredictionEngine : IDisposable
     /// « Mes fautes »: the typed form (accent-stripped) equal to a pair's spelling, or its first ≥ 3 letters → the
     /// target with <see cref="WSpelling"/> on top, kind Phonetic (the bar's « sounds like » colour).
     /// </summary>
-    private void UserPass(UserLexicon u, Dictionary<string, (double, MatchKind)> best, string typed, string fold, List<string>? edits,
-                          Ctx ctx, double eb, double share, bool sentenceStart, GTerm gt, ExcludedWords x)
+    /// <param name="gjv">0.13.0 (D44): the « g / j (lettre) » variants of the typed letters (empty: none) — their literal and
+    /// sound prefixes too, at <see cref="WTolerantLetter"/>, green; each word found so goes into <paramref name="tolSet"/>
+    /// (protected from the same-sound words) when it is not null.</param>
+    private void UserPass(UserLexicon u, Dictionary<string, (double, MatchKind)> best, string typed, in SoundKey fk, List<string>? edits,
+                          Ctx ctx, double eb, double share, bool sentenceStart, GTerm gt, ExcludedWords x,
+                          IReadOnlyList<string>? gjv = null, HashSet<string>? tolSet = null)
     {
+        var fold = fk.Key;
         // 0.11.0: a personal word or a « Mes fautes » target on the list is never offered (a grammar-only form may be one)
         bool xOn = !x.IsEmpty;
         // a name (stored with a capital) gets its full share when the pupil starts the word with a capital inside a
@@ -2227,7 +2554,7 @@ public sealed partial class PredictionEngine : IDisposable
         bool InContext(string lower) =>
             ctx.Four.Map is not null && ctx.Four.Map.ContainsKey(lower) || ctx.Tri.Map is not null && ctx.Tri.Map.ContainsKey(lower) ||
             ctx.Bi.Map is not null && ctx.Bi.Map.ContainsKey(lower);
-        void Pass(IEnumerable<int> idxs, MatchKind kind, bool prefix)
+        void Pass(IEnumerable<int> idxs, MatchKind kind, bool prefix, double pen = 0)
         {
             shortlist.Clear();
             foreach (var i in idxs)
@@ -2235,19 +2562,65 @@ public sealed partial class PredictionEngine : IDisposable
                 var e = u.Entries[i];
                 if (xOn && x.IsExcluded(e.Form)) continue;
                 if (!_idxOf.ContainsKey(e.Lower) && !InContext(e.Lower)) { Shortlist(i, W(e)); continue; }
-                double sc = Score(e.Lower, W(e), out var gate, e.Name) + B(e);
+                double sc = Score(e.Lower, W(e), out var gate, e.Name) + B(e) - pen;
                 Consider(best, e.Form, prefix ? sc + WPrefix * gate : sc, kind);
             }
             foreach (var (w, _, i) in shortlist)
             {
                 var e = u.Entries[i];
-                double sc = Score(e.Lower, w, out var gate, e.Name) + B(e);
+                double sc = Score(e.Lower, w, out var gate, e.Name) + B(e) - pen;
                 Consider(best, e.Form, prefix ? sc + WPrefix * gate : sc, kind);
             }
         }
         Pass(PrefixRange(u.LowerKeys, typed.ToLowerInvariant()).Select(pos => u.LowerIdx[pos]), MatchKind.Prefix, true);
         if (fold.Length >= 2)
-            Pass(PrefixRange(u.FoldKeys, fold).Select(pos => u.FoldIdx[pos]), MatchKind.Phonetic, false);
+        {
+            // 0.12.x (D40): a personal word by its sound only when its vowels meet the typed ones (a personal « tou » is no
+            // « tu » without u / ou); through a ticked vowel pair, after the exact ones (− WTolerantVowel)
+            var tol = Tolerance;
+            var exactIdx = new List<int>();
+            List<int>? tolIdx = null;
+            foreach (var pos in PrefixRange(u.FoldKeys, fold))
+            {
+                int i = u.FoldIdx[pos];
+                var vm = SoundMatch(fk, 0, u.FoldVow[i], tol);
+                if (vm == VowelMatch.Exact) exactIdx.Add(i);
+                else if (vm == VowelMatch.Tolerant) (tolIdx ??= new List<int>()).Add(i);
+            }
+            Pass(exactIdx, MatchKind.Phonetic, false);
+            if (tolIdx is not null) Pass(tolIdx, MatchKind.Phonetic, false, WTolerantVowel);
+        }
+        // 0.13.0 (D44): « gongl » → a personal « jonglerie » (a word already scored keeps its better score)
+        if (gjv is { Count: > 0 })
+        {
+            var tol = Tolerance;
+            var gi = new List<int>();
+            foreach (var jv in gjv)
+            {
+                gi.Clear();
+                foreach (var pos in PrefixRange(u.LowerKeys, jv)) gi.Add(u.LowerIdx[pos]);
+                GjPass(gi, true, WTolerantLetter);
+                var jk = PhoneticKey.FoldKey(jv);
+                if (jk.Key.Length < Math.Max(2, TolerantFrom)) continue;
+                gi.Clear();
+                List<int>? gv = null;
+                foreach (var pos in PrefixRange(u.FoldKeys, jk.Key))
+                {
+                    int i = u.FoldIdx[pos];
+                    var vm = SoundMatch(jk, 0, u.FoldVow[i], tol);
+                    if (vm == VowelMatch.Exact) gi.Add(i);
+                    else if (vm == VowelMatch.Tolerant) (gv ??= new List<int>()).Add(i);
+                }
+                GjPass(gi, false, WTolerantLetter);
+                if (gv is not null) GjPass(gv, false, WTolerantLetter + WTolerantVowel);
+            }
+        }
+        void GjPass(List<int> idxs, bool prefix, double pen)
+        {
+            if (idxs.Count == 0) return;
+            if (tolSet is not null) foreach (var i in idxs) if (!best.ContainsKey(u.Entries[i].Form)) tolSet.Add(u.Entries[i].Form);
+            Pass(idxs, MatchKind.Phonetic, prefix, pen);
+        }
         if (edits != null)
             foreach (var v in edits)
                 if (u.Strip.TryGetValue(v, out var idxs))
@@ -2490,7 +2863,7 @@ public sealed partial class PredictionEngine : IDisposable
         typed = (typed ?? "").Trim();
         bool on = HyphenCompounds && !string.IsNullOrEmpty(head) && head.Length <= HyphenHeadMax && HyphenMax > 0 && k > 0;
         // after a hyphen the word is already a compound: no « typed-… » name slot for the letters after it
-        var today = typed.Length > 0 ? PredictCore(typed, context, k, sentenceStart, exactMark, x, slot: !on)
+        var today = typed.Length > 0 ? PredictCore(typed, context, k, sentenceStart, exactMark, x, slot: !on, afterHyphen: true)
                   : compoundsOnly ? Array.Empty<Suggestion>() : PredictNextCore(context, k, x);
         if (!on) return Net(today, x);
         bool capHead = char.IsUpper(head[0]) && !headNeutral;

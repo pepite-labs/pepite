@@ -30,27 +30,92 @@ public class SoundPairSettingsTests : IDisposable
     }
 
     [Fact]
-    public void Defaults_Are_ChJ_On_And_The_Four_Others_Off()
+    public void Defaults_Are_ChJ_And_EE_On_The_Others_Off()
     {
         var s = new AppSettings().Sounds;
-        Assert.Equal(new SoundPairSettings(true, false, false, false, false), s);
-        Assert.Equal(SoundPairs.ChJ, s.ToEngine());
+        Assert.Equal(new SoundPairSettings(true, false, false, false, false, UOu: false, EE: true), s);
+        Assert.Equal(SoundPairs.ChJ | SoundPairs.EE, s.ToEngine());
+        Assert.Equal(SoundPairsInfo.Default, s.ToEngine());
         var w = new AppSettings().ToJson()["words"]!["soundPairs"]!.AsObject();
-        Assert.Equal(new[] { "chj", "fv", "kg", "td", "pb" }, w.Select(kv => kv.Key));
+        Assert.Equal(new[] { "chj", "fv", "kg", "td", "pb", "ee", "uou", "gj" }, w.Select(kv => kv.Key));
         Assert.True((bool)w["chj"]!);
         Assert.False((bool)w["pb"]!);
-        Assert.Equal(SoundPairs.ChJ, AppSettings.FromJson(null).Sounds.ToEngine());
+        Assert.True((bool)w["ee"]!);
+        Assert.False((bool)w["uou"]!);
+        Assert.False((bool)w["gj"]!);   // 0.13.0 (D44): off, ticked per pupil (owner 2026-12-17)
+        Assert.Equal(SoundPairs.ChJ | SoundPairs.EE, AppSettings.FromJson(null).Sounds.ToEngine());
+    }
+
+    [Fact]
+    public void A_File_Without_The_Vowel_Leaves_Takes_Their_Defaults_And_Keeps_Its_Own()
+    {
+        // 0.12.x (D40, owner Q8): a profile written before the vowel pairs (only the five voicing leaves) is read with é / è on
+        // and u / ou off; nothing is rewritten
+        var old = AppSettings.FromJson(J(@"{""words"":{""soundPairs"":{""chj"":false,""fv"":true,""kg"":false,""td"":false,""pb"":false}}}"));
+        Assert.Equal(new SoundPairSettings(false, true, false, false, false, UOu: false, EE: true), old.Sounds);
+        var set = AppSettings.FromJson(J(@"{""words"":{""soundPairs"":{""ee"":false,""uou"":true}}}"));
+        Assert.Equal(SoundPairs.ChJ | SoundPairs.UOu, set.Sounds.ToEngine());
+        var back = AppSettings.FromJson(set.ToJson());
+        Assert.Equal(set.Sounds, back.Sounds);
+    }
+
+    [Fact]
+    public void The_Vowel_Leaves_Are_Inherited_And_Lockable_Like_The_Others()
+    {
+        var cls = J(@"{""words"":{""soundPairs"":{""uou"":true}}}");
+        var (eff, _) = SettingsLayering.Merge(null, cls, null, null, null);
+        Assert.True(eff.Sounds.UOu);
+        Assert.True(eff.Sounds.EE);
+        (eff, _) = SettingsLayering.Merge(null, cls, J(@"{""words"":{""soundPairs"":{""uou"":false,""ee"":false}}}"), null, null);
+        Assert.False(eff.Sounds.UOu);
+        Assert.False(eff.Sounds.EE);
+        (eff, var locked) = SettingsLayering.Merge(null, cls, J(@"{""words"":{""soundPairs"":{""ee"":false}}}"), null,
+                                                    J(@"{""words"":{""soundPairs"":{""ee"":true}}}"));
+        Assert.True(eff.Sounds.EE);                                           // locked on over the pupil's own false
+        Assert.True(Json.IsLocked(locked, "words.soundPairs.ee"));
+        Assert.False(Json.IsLocked(locked, "words.soundPairs.uou"));
+        // a saved edit writes only the changed vowel leaf
+        var machine = new MachineLayer(null, null);
+        var (cur, lk) = SettingsLayering.Merge(machine, null, null);
+        var user = SettingsLayering.NewUserLayer(null, cur, cur with { Sounds = cur.Sounds with { UOu = true } }, machine, lk, null);
+        Assert.Equal(@"{""words"":{""soundPairs"":{""uou"":true}}}", user.ToJsonString());
+    }
+
+    [Fact]
+    public void The_Gj_Leaf_Is_Absent_Means_Off_Inherited_And_Lockable()
+    {
+        // 0.13.0 (D44): a file before « g / j (lettre) » is read with it off, nothing rewritten; « Classe » on reaches the
+        // pupil; a machine lock wins; a saved edit writes only that leaf
+        Assert.False(AppSettings.FromJson(J(@"{""words"":{""soundPairs"":{""chj"":true}}}")).Sounds.GJ);
+        var cls = J(@"{""words"":{""soundPairs"":{""gj"":true}}}");
+        var (eff, _) = SettingsLayering.Merge(null, cls, null, null, null);
+        Assert.True(eff.Sounds.GJ);
+        Assert.Equal(SoundPairsInfo.Default | SoundPairs.GJ, eff.Sounds.ToEngine());
+        (eff, var locked) = SettingsLayering.Merge(null, cls, J(@"{""words"":{""soundPairs"":{""gj"":true}}}"), null,
+                                                    J(@"{""words"":{""soundPairs"":{""gj"":false}}}"));
+        Assert.False(eff.Sounds.GJ);
+        Assert.True(Json.IsLocked(locked, "words.soundPairs.gj"));
+        var machine = new MachineLayer(null, null);
+        var (cur, lk) = SettingsLayering.Merge(machine, null, null);
+        var user = SettingsLayering.NewUserLayer(null, cur, cur with { Sounds = cur.Sounds with { GJ = true } }, machine, lk, null);
+        Assert.Equal(@"{""words"":{""soundPairs"":{""gj"":true}}}", user.ToJsonString());
     }
 
     [Fact]
     public void ToEngine_Maps_Every_Box_To_Its_Pair()
     {
-        Assert.Equal(SoundPairs.None, new SoundPairSettings(false).ToEngine());
-        Assert.Equal(SoundPairs.FV, new SoundPairSettings(false, FV: true).ToEngine());
-        Assert.Equal(SoundPairs.KG, new SoundPairSettings(false, KG: true).ToEngine());
-        Assert.Equal(SoundPairs.TD, new SoundPairSettings(false, TD: true).ToEngine());
-        Assert.Equal(SoundPairs.PB, new SoundPairSettings(false, PB: true).ToEngine());
-        Assert.Equal(SoundPairsInfo.All, new SoundPairSettings(true, true, true, true, true).ToEngine());
+        Assert.Equal(SoundPairs.None, new SoundPairSettings(false, EE: false).ToEngine());
+        Assert.Equal(SoundPairs.FV, new SoundPairSettings(false, FV: true, EE: false).ToEngine());
+        Assert.Equal(SoundPairs.KG, new SoundPairSettings(false, KG: true, EE: false).ToEngine());
+        Assert.Equal(SoundPairs.TD, new SoundPairSettings(false, TD: true, EE: false).ToEngine());
+        Assert.Equal(SoundPairs.PB, new SoundPairSettings(false, PB: true, EE: false).ToEngine());
+        Assert.Equal(SoundPairs.EE, new SoundPairSettings(false).ToEngine() & SoundPairs.EE);
+        Assert.Equal(SoundPairs.None, new SoundPairSettings(false, EE: false).ToEngine());
+        Assert.Equal(SoundPairs.UOu, new SoundPairSettings(false, UOu: true, EE: false).ToEngine());
+        Assert.Equal(SoundPairsInfo.Voicing, new SoundPairSettings(true, true, true, true, true, EE: false).ToEngine());
+        Assert.Equal(SoundPairsInfo.All, new SoundPairSettings(true, true, true, true, true, true, true).ToEngine());
+        Assert.Equal(SoundPairs.GJ, new SoundPairSettings(false, EE: false, GJ: true).ToEngine());
+        Assert.Equal(SoundPairsInfo.All | SoundPairsInfo.Letters, new SoundPairSettings(true, true, true, true, true, true, true, true).ToEngine());
     }
 
     [Fact]
@@ -72,9 +137,9 @@ public class SoundPairSettingsTests : IDisposable
     {
         var cls = J(@"{""words"":{""soundPairs"":{""fv"":true,""td"":true}}}");
         var (eff, _) = SettingsLayering.Merge(null, cls, null, null, null);
-        Assert.Equal(SoundPairs.ChJ | SoundPairs.FV | SoundPairs.TD, eff.Sounds.ToEngine());
+        Assert.Equal(SoundPairs.ChJ | SoundPairs.FV | SoundPairs.TD | SoundPairs.EE, eff.Sounds.ToEngine());
         (eff, _) = SettingsLayering.Merge(null, cls, J(@"{""words"":{""soundPairs"":{""fv"":false}}}"), null, null);
-        Assert.Equal(SoundPairs.ChJ | SoundPairs.TD, eff.Sounds.ToEngine());   // the pupil's own leaf wins, the others inherited
+        Assert.Equal(SoundPairs.ChJ | SoundPairs.TD | SoundPairs.EE, eff.Sounds.ToEngine());   // the pupil's own leaf wins, the others inherited
         (eff, var locked) = SettingsLayering.Merge(J(@"{""words"":{""soundPairs"":{""kg"":true}}}"), cls,
                                                     J(@"{""words"":{""soundPairs"":{""chj"":true}}}"), null,
                                                     J(@"{""words"":{""soundPairs"":{""chj"":false}}}"));
@@ -126,13 +191,14 @@ public class SoundPairSettingsTests : IDisposable
         var seen = new List<SoundPairs>();
         settings.Changed += (_, n) => seen.Add(n.Sounds.ToEngine());
         var svc = new ProfileService(store, settings, new Host(), _log.Add);
-        Assert.Equal(SoundPairs.ChJ | SoundPairs.FV, settings.Current.Sounds.ToEngine());   // Léa inherits f/v
+        Assert.Equal(SoundPairs.ChJ | SoundPairs.FV | SoundPairs.EE, settings.Current.Sounds.ToEngine());   // Léa inherits f/v
         Assert.True(svc.Switch(tom, "test"));
-        Assert.Equal(new[] { SoundPairs.None }, seen);
+        Assert.Equal(new[] { SoundPairs.EE }, seen);   // 0.12.x: é / è on by default
         svc.Switch(lea, "test");
         var cls = new ProfileEditTarget(svc, Profile.ClassId);
         cls.Apply(cls.Current with { Sounds = cls.Current.Sounds with { KG = true } });
-        Assert.Equal(new[] { SoundPairs.None, SoundPairs.ChJ | SoundPairs.FV, SoundPairs.ChJ | SoundPairs.FV | SoundPairs.KG }, seen);
+        Assert.Equal(new[] { SoundPairs.EE, SoundPairs.ChJ | SoundPairs.FV | SoundPairs.EE,
+                             SoundPairs.ChJ | SoundPairs.FV | SoundPairs.KG | SoundPairs.EE }, seen);
     }
 
     [Fact]
@@ -145,7 +211,7 @@ public class SoundPairSettingsTests : IDisposable
         ProfileArchive.Apply(ProfileArchive.Plan(ProfileArchive.Read(path), b.Store, null, new ImportOptions()), b.Svc, b.Lock, _log.Add);
         var id = b.Store.Profiles.First(e => e.Profile.Name == "Léa").Id;
         var eff = SettingsLayering.Merge(MachineLayer.None, b.Store.ClassLayerFor(id), b.Store.Get(id)!.Profile.Layer).Effective;
-        Assert.Equal(SoundPairs.FV | SoundPairs.PB, eff.Sounds.ToEngine());
+        Assert.Equal(SoundPairs.FV | SoundPairs.PB | SoundPairs.EE, eff.Sounds.ToEngine());
     }
 
     private (ProfileStore Store, ProfileService Svc, TeacherLock Lock) NewStore(string name, string classLayer, string? lea)

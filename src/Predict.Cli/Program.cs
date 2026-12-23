@@ -12,22 +12,38 @@ using Predict.Core;
 //        0.11.0 (glued words follow-up): --est / --no-est, --split3 / --no-split3, --expr / --no-expr, --expr-b2 / --no-expr-b2,
 //        --est-known 0|1, --w-split3 F, --w-expr F for --probe and --bench (--bench-split: the 0.11.0 kinds follow Splits)
 //        0.11.0 (plan dys-sound-tolerance): --sound-pairs none|chj|chj,fv,kg,td,pb|all5 [--w-tolerant F] [--tolerant-from N]
-//        [--tolerant-check-from N] for --probe and --bench;
-//        --bench-sound [--grammar <g>] [--names <folder>] [--dys <dys-sound folder>]  speed with the pairs none / chj / all five
-//        0.11.2 (same-sound words): --same-sound off|inbar|afterfirst [--same-sound-from N] [--same-sound-first-from N]
-//        [--same-sound-floor F] [--same-sound-max N] for --probe and --bench
+//        [--tolerant-check-from N] for --probe and --bench; 0.12.x (plan sound-key-vowels): also ee, uou, all7 (default chj, ee),
+//        [--w-tolerant-vowel F] [--vowel-anchor] (the regression anchor, see Predict.Eval); 0.13.0 (plan gj-letter, D44): also gj,
+//        all8 (« g / j (lettre) »), [--w-tolerant-letter F] [--gj-from N]
+//        0.13.0 (plan lone-final-e): --lone-e-anchor (any mode, read before the load: no finished-word reading below N and
+//        in the ≈ list, see Predict.Eval); --bench-sound adds a « lone-e » group
+//        --bench-sound [--grammar <g>] [--names <folder>] [--dys <dys-sound folder>]  speed with the pairs none / chj / chj+ee /
+//        chj+ee+gj / all seven; 0.13.0 (plan gj-letter): a « g » group (letters with an eligible g, « g » included) off / on
+//        0.11.2 (same-sound words): --same-sound off|inbar|afterfirst|first [--same-sound-from N] [--same-sound-first-from N]
+//        [--same-sound-floor F] [--same-sound-max N] for --probe and --bench; 0.13.0 (plan same-sound-first, D43): first is the
+//        default, [--sound-first-from N] [--sound-first-margin F|inf] [--sound-first-max N] [--sound-first-floor F]
 //        0.12.0 (plan teacher-feedback-0.12 I2): --probe --min-letters N  below N letters the same-sound words only
 //        (PredictSameSoundOnly), nothing with no letter
+//        0.13.0 (plan below-n-elided): --below-splits 0|1 [--below-split-max N] for --probe and --bench (the elided forms of the
+//        below-N bar, « cè » → c'est); --below-joined  every admitted elided form with its sound key and corpus count
+//        0.13.0 (plan forgotten-mute-e, D46): --mute-e 0|1 [--w-tolerant-mute-e F] for --probe and --bench (the words of the
+//        letters with a forgotten mute e, « fam » → femme: PredictionEngine.ForgottenMuteE / WTolerantMuteE); --bench-sound adds
+//        a « mute-e » group (Predict, PredictSameSoundOnly and Check, off / on)
 //        0.11.0 (plan offensive-words): --exclusions <fr.txt>|none (any mode; default: the list next to the database;
 //        --grammar expands it as the app does); --mem-exclusions [--grammar <g>]  load time and memory of the list;
 //        the exhaustive probe is Predict.Eval --probe-exclusions
 //        0.11.0 (plan negation): --bench-negation [--grammar <g>] [--names <folder>]  speed of the « ne » detector (clause + MissingNe)
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var db = args.Length > 0 ? args[0] : "Data.Build/out/prediction.sqlite";
+// 0.13.0 (plan lone-final-e): the regression anchor is process-wide and read by the load
+if (args.Contains("--lone-e-anchor")) PhoneticKey.LoneEAnchor = true;
 var sw = Stopwatch.StartNew();
 using var engine = PredictionEngine.Load(db);
 sw.Stop();
 Console.WriteLine($"loaded {engine.Count} words in {sw.ElapsedMilliseconds} ms; context={engine.HasContext}");
+Console.WriteLine(PhoneticKey.LoneEAnchor ? "lone e: anchor (no finished-word reading)"
+    : $"lone e: {engine.LoneEInfo.Entries} entries read otherwise below N and in the ≈ list ({engine.LoneEInfo.SchoolPhon} pronunciations with a schwa: ce, re; {engine.LoneEInfo.LegacyKeys} spellings on their 0.12 key)"
+      + $": {string.Join(" ", engine.LoneESpellings().Changed)} | 0.12 key: {string.Join(" ", engine.LoneESpellings().Legacy)}");
 // 0.11.0 (plan offensive-words A4): the « mots exclus » — the engine's own (next to the database), « --exclusions none »
 // (A/B, benches) or another file; counts only, never a word
 if (Array.IndexOf(args, "--exclusions") is var xi && xi >= 0 && xi + 1 < args.Length)
@@ -75,22 +91,60 @@ if (OptAfter("--sound-pairs", "") is { Length: > 0 } sp) engine.Tolerance = Soun
 engine.WTolerant = double.Parse(OptAfter("--w-tolerant", engine.WTolerant.ToString(System.Globalization.CultureInfo.InvariantCulture)), System.Globalization.CultureInfo.InvariantCulture);
 engine.TolerantFrom = int.Parse(OptAfter("--tolerant-from", engine.TolerantFrom.ToString()));
 engine.TolerantCheckFrom = int.Parse(OptAfter("--tolerant-check-from", engine.TolerantCheckFrom.ToString()));
-if (args.Contains("--sound-pairs") || args.Contains("--w-tolerant") || args.Contains("--tolerant-from") || args.Contains("--tolerant-check-from"))
-    Console.WriteLine(FormattableString.Invariant($"sound pairs: {SoundPairsInfo.Describe(engine.Tolerance)}, WTolerant {engine.WTolerant}, from {engine.TolerantFrom}, check from {engine.TolerantCheckFrom}, max swaps {engine.TolerantMaxSwaps}\n"));
+// 0.12.x (plan sound-key-vowels): the vowel pairs' penalty and the regression anchor
+engine.WTolerantVowel = double.Parse(OptAfter("--w-tolerant-vowel", engine.WTolerantVowel.ToString(System.Globalization.CultureInfo.InvariantCulture)), System.Globalization.CultureInfo.InvariantCulture);
+if (args.Contains("--vowel-anchor")) engine.VowelAnchor = true;
+// 0.13.0 (plan gj-letter, D44): « g / j (lettre) »'s penalty and its first letter
+engine.WTolerantLetter = double.Parse(OptAfter("--w-tolerant-letter", engine.WTolerantLetter.ToString(System.Globalization.CultureInfo.InvariantCulture)), System.Globalization.CultureInfo.InvariantCulture);
+engine.GjFrom = int.Parse(OptAfter("--gj-from", engine.GjFrom.ToString()));
+if (args.Contains("--sound-pairs") || args.Contains("--w-tolerant") || args.Contains("--tolerant-from") || args.Contains("--tolerant-check-from")
+    || args.Contains("--w-tolerant-vowel") || args.Contains("--vowel-anchor") || args.Contains("--w-tolerant-letter") || args.Contains("--gj-from"))
+    Console.WriteLine(FormattableString.Invariant($"sound pairs: {SoundPairsInfo.Describe(engine.Tolerance)}, WTolerant {engine.WTolerant}, WTolerantVowel {engine.WTolerantVowel}{(engine.VowelAnchor ? " (vowel anchor)" : "")}, from {engine.TolerantFrom}, check from {engine.TolerantCheckFrom}, max swaps {engine.TolerantMaxSwaps}")
+                      + ((engine.Tolerance & SoundPairs.GJ) != 0 || args.Contains("--w-tolerant-letter") || args.Contains("--gj-from")
+                          ? FormattableString.Invariant($", WTolerantLetter {engine.WTolerantLetter}, gj from {engine.GjFrom}") : "") + "\n");
 
 // 0.11.2 (same-sound words) for --probe and --bench (default: the engine's)
 if (OptAfter("--same-sound", "") is { Length: > 0 } ss)
     engine.SameSoundMode = ss switch
     {
         "off" => SameSoundPlacement.Off, "inbar" => SameSoundPlacement.InBar, "afterfirst" => SameSoundPlacement.AfterFirst,
-        _ => throw new ArgumentException("--same-sound off|inbar|afterfirst: " + ss),
+        "first" => SameSoundPlacement.First,
+        _ => throw new ArgumentException("--same-sound off|inbar|afterfirst|first: " + ss),
     };
 engine.SameSoundFrom = int.Parse(OptAfter("--same-sound-from", engine.SameSoundFrom.ToString()));
 engine.SameSoundFirstFrom = int.Parse(OptAfter("--same-sound-first-from", engine.SameSoundFirstFrom.ToString()));
 engine.SameSoundFloor = double.Parse(OptAfter("--same-sound-floor", engine.SameSoundFloor.ToString(System.Globalization.CultureInfo.InvariantCulture)), System.Globalization.CultureInfo.InvariantCulture);
 engine.SameSoundMax = int.Parse(OptAfter("--same-sound-max", engine.SameSoundMax.ToString()));
-if (new[] { "--same-sound", "--same-sound-from", "--same-sound-first-from", "--same-sound-floor", "--same-sound-max" }.Any(args.Contains))
-    Console.WriteLine(FormattableString.Invariant($"same-sound words: {engine.SameSoundMode}, from {engine.SameSoundFrom}, first from {engine.SameSoundFirstFrom}, floor {engine.SameSoundFloor} per million, max {engine.SameSoundMax}\n"));
+// 0.13.0 (plan same-sound-first, D43): the block first (the default mode)
+engine.SoundFirstFrom = int.Parse(OptAfter("--sound-first-from", engine.SoundFirstFrom.ToString()));
+if (OptAfter("--sound-first-margin", "") is { Length: > 0 } sfm)
+    engine.SoundFirstMargin = sfm == "inf" ? double.PositiveInfinity : double.Parse(sfm, System.Globalization.CultureInfo.InvariantCulture);
+engine.SoundFirstMax = int.Parse(OptAfter("--sound-first-max", engine.SoundFirstMax.ToString()));
+engine.SoundFirstFloor = double.Parse(OptAfter("--sound-first-floor", engine.SoundFirstFloor.ToString(System.Globalization.CultureInfo.InvariantCulture)), System.Globalization.CultureInfo.InvariantCulture);
+if (new[] { "--same-sound", "--same-sound-from", "--same-sound-first-from", "--same-sound-floor", "--same-sound-max",
+            "--sound-first-from", "--sound-first-margin", "--sound-first-max", "--sound-first-floor" }.Any(args.Contains))
+    Console.WriteLine(FormattableString.Invariant($"same-sound words: {engine.SameSoundMode}, from {engine.SameSoundFrom}, first from {engine.SameSoundFirstFrom}, floor {engine.SameSoundFloor} per million, max {engine.SameSoundMax}")
+                      + (engine.SameSoundMode == SameSoundPlacement.First
+                          ? FormattableString.Invariant($"; block first from {engine.SoundFirstFrom}, margin {engine.SoundFirstMargin}, page-1 max {engine.SoundFirstMax}, page-1 floor {engine.SoundFirstFloor}") : "") + "\n");
+
+// 0.13.0 (plan below-n-elided): the elided forms of the finished-word same-sound group (« cè » → c'est) for --probe and
+// --bench; --below-joined prints every admitted form (the reviewer's list) and stops
+if (OptAfter("--below-splits", "") is { Length: > 0 } bsp) engine.SameSoundOnlySplits = bsp != "0";
+engine.SameSoundOnlySplitMax = int.Parse(OptAfter("--below-split-max", engine.SameSoundOnlySplitMax.ToString()));
+if (args.Contains("--below-splits") || args.Contains("--below-split-max"))
+    Console.WriteLine($"below-N elided forms: {(engine.SameSoundOnlySplits ? "on" : "off")}, max {engine.SameSoundOnlySplitMax}\n");
+// 0.13.0 (plan forgotten-mute-e, D46): the forgotten mute e for --probe and --bench (default: the engine's, on)
+if (OptAfter("--mute-e", "") is { Length: > 0 } mev) engine.ForgottenMuteE = mev != "0";
+engine.WTolerantMuteE = double.Parse(OptAfter("--w-tolerant-mute-e", engine.WTolerantMuteE.ToString(System.Globalization.CultureInfo.InvariantCulture)), System.Globalization.CultureInfo.InvariantCulture);
+if (args.Contains("--mute-e") || args.Contains("--w-tolerant-mute-e"))
+    Console.WriteLine(FormattableString.Invariant($"forgotten mute e: {(engine.ForgottenMuteE ? "on" : "off")}, WTolerantMuteE {engine.WTolerantMuteE}, ≈ slots {engine.MuteECheckSlots}\n"));
+if (args.Contains("--below-joined"))
+{
+    var rows = engine.BelowJoinedRows();
+    Console.WriteLine($"below-N elided forms admitted: {rows.Count} (key, vowel nibbles, corpus count)");
+    foreach (var r in rows) Console.WriteLine($"  {r.Key,-8} {r.Vowels,-4} {r.Written,-16} {r.Count,8}");
+    return;
+}
 
 // 0.11.0 (plan hyphen-names): the compounds after a typed hyphen and the compound name slot, for --probe and --bench
 if (args.Contains("--no-hyphen")) engine.HyphenCompounds = false;
@@ -194,7 +248,9 @@ if (args.Contains("--bench-sound"))
         qs.Add((w[..Math.Min(w.Length, rnd.Next(2, w.Length + 1))], c));
     }
     var keepTol = engine.Tolerance;
-    var settings = new[] { SoundPairs.None, SoundPairs.ChJ, SoundPairsInfo.All };
+    // 0.13.0 (plan gj-letter, D44): the default pairs without and with « g / j (lettre) »
+    var defNoGj = SoundPairsInfo.Default & ~SoundPairs.GJ;
+    var settings = new[] { SoundPairs.None, SoundPairs.ChJ, defNoGj, defNoGj | SoundPairs.GJ, SoundPairsInfo.All };
     for (int round = 1; round <= 3; round++)
         foreach (var pairs in settings)
         {
@@ -227,7 +283,92 @@ if (args.Contains("--bench-sound"))
         Console.WriteLine(FormattableString.Invariant(
             $"Check pairs {SoundPairsInfo.Describe(pairs),-22}: {spellWords.Count} dys spelling words × 200: mean {ct.Average() * 1000:0.0} µs, p99 {ct[(int)(ct.Count * 0.99)] * 1000:0.0} µs, max {ct[^1]:0.000} ms"));
     }
+    // 0.13.0 (plan gj-letter, D44): the « g » group — letters with an eligible g, from one letter (« g » scans every j- word
+    // too), each with a short context: Predict (k = 11) without and with « g / j (lettre) »; gate: warm p99 < 1 ms
+    var gq = new[] { "g", "ga", "go", "gu", "gar", "gou", "gup", "gam", "gaun", "gardin", "déga", "bigou", "aug", "gâteau", "garçon" };
+    string[][] gCtx = { new[] { "il", "fait" }, new[] { "je", "vais" }, new[] { "le" }, Array.Empty<string>(), new[] { "dans", "la" } };
+    for (int round = 1; round <= 3; round++)
+        foreach (var pairs in new[] { defNoGj, defNoGj | SoundPairs.GJ })
+        {
+            engine.Tolerance = pairs;
+            foreach (var q in gq) foreach (var c in gCtx) engine.Predict(q, c, 11);
+            var gt = new List<double>(gq.Length * gCtx.Length * 20);
+            var per = new Dictionary<string, List<double>>();
+            for (int r = 0; r < 20; r++)
+                foreach (var q in gq)
+                    foreach (var c in gCtx)
+                    {
+                        var t0 = Stopwatch.GetTimestamp();
+                        engine.Predict(q, c, 11);
+                        double ms = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                        gt.Add(ms);
+                        var key = string.Join(' ', c) + "|" + q;
+                        if (!per.TryGetValue(key, out var pl)) per[key] = pl = new List<double>(20);
+                        pl.Add(ms);
+                    }
+            gt.Sort();
+            // the slowest queries by their median (where the time goes)
+            if (round == 3)
+                Console.WriteLine("  slowest (median ms): " + string.Join(", ", per.Select(kv => (kv.Key, M: kv.Value.OrderBy(v => v).ElementAt(kv.Value.Count / 2)))
+                                                            .OrderByDescending(t => t.M).Take(6).Select(t => FormattableString.Invariant($"« {t.Key} » {t.M:0.00}"))));
+            Console.WriteLine(FormattableString.Invariant(
+                $"round {round} g group pairs {SoundPairsInfo.Describe(pairs),-16}: {gt.Count} queries: mean {gt.Average():0.000} ms, p99 {gt[(int)(gt.Count * 0.99)]:0.000}, max {gt[^1]:0.000} ms"));
+        }
     engine.Tolerance = keepTol;
+    // 0.13.0 (plan lone-final-e): the « lone-e » group — letters whose finished-word key ends in a lone e (« ge », « pre »,
+    // « jes »), each with a short context: Predict (k = 11, unchanged), PredictSameSoundOnly (below N) and Check, the
+    // default pairs; gates: below N p99 ≤ 1 ms, Check p99 ≤ 30 µs
+    var lone = new[] { "ge", "je", "ke", "que", "ce", "se", "le", "me", "de", "te", "ne", "pe", "re", "be", "fe", "ve", "ble", "pre",
+                       "tre", "cre", "gre", "fle", "geu", "deu", "jes", "les", "mes", "des", "ses", "ces", "gen", "pren" };
+    string[][] loneCtx = { new[] { "il", "fait" }, new[] { "je", "vais" }, new[] { "le" }, Array.Empty<string>(), new[] { "c'est" } };
+    var lq = new List<(string Q, string[] C)>();
+    for (int i = 0; i < 2000; i++) lq.Add((lone[rnd.Next(lone.Length)], loneCtx[rnd.Next(loneCtx.Length)]));
+    for (int round = 1; round <= 3; round++)
+        foreach (var (name, run) in new (string, Action<string, string[]>)[]
+                 { ("Predict", (q, c) => engine.Predict(q, c, 11)), ("SameSoundOnly", (q, c) => engine.PredictSameSoundOnly(q, c, 11)),
+                   ("Check", (q, _) => engine.Check(q)) })
+        {
+            for (int i = 0; i < 200; i++) run(lq[i].Q, lq[i].C);
+            var times = new double[lq.Count];
+            for (int i = 0; i < lq.Count; i++)
+            {
+                var t0 = Stopwatch.GetTimestamp();
+                run(lq[i].Q, lq[i].C);
+                times[i] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+            }
+            Array.Sort(times);
+            Console.WriteLine(FormattableString.Invariant(
+                $"round {round} lone-e {name,-13}: 2000 queries: mean {times.Average():0.000} ms, p50 {times[1000]:0.000}, p95 {times[1899]:0.000}, p99 {times[1979]:0.000}, max {times[^1]:0.000} ms"));
+        }
+    // 0.13.0 (plan forgotten-mute-e, D46): the « mute-e » group — letters a forgotten mute e changes (« fam », « kom », « kris »,
+    // « fams ») and letters it leaves alone, each with a short context: Predict (k = 11), PredictSameSoundOnly and Check, the
+    // forgotten mute e off and on, interleaved; gates: Predict +≤ 0.05 ms, Check p99 +≤ 2 µs, below N p99 ≤ 1 ms
+    var meWords = new[] { "fam", "kom", "om", "kopin", "telefon", "kris", "fams", "sen", "plen", "tron", "krem", "semen", "pren", "lun",
+                          "pom", "plag", "glac", "kan", "fon", "en", "bon", "maizon", "orizon", "boku", "tabl", "ékri" };
+    string[][] meCtx = { new[] { "il", "fait" }, new[] { "une" }, new[] { "le" }, Array.Empty<string>(), new[] { "que", "je" } };
+    var mq = new List<(string Q, string[] C)>();
+    for (int i = 0; i < 2000; i++) mq.Add((meWords[rnd.Next(meWords.Length)], meCtx[rnd.Next(meCtx.Length)]));
+    bool keepMe = engine.ForgottenMuteE;
+    for (int round = 1; round <= 3; round++)
+        foreach (var (name, run) in new (string, Action<string, string[]>)[]
+                 { ("Predict", (q, c) => engine.Predict(q, c, 11)), ("SameSoundOnly", (q, c) => engine.PredictSameSoundOnly(q, c, 11)),
+                   ("Check", (q, _) => engine.Check(q)) })
+            foreach (var on in new[] { false, true })
+            {
+                engine.ForgottenMuteE = on;
+                for (int i = 0; i < 200; i++) run(mq[i].Q, mq[i].C);
+                var times = new double[mq.Count];
+                for (int i = 0; i < mq.Count; i++)
+                {
+                    var t0 = Stopwatch.GetTimestamp();
+                    run(mq[i].Q, mq[i].C);
+                    times[i] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+                }
+                Array.Sort(times);
+                Console.WriteLine(FormattableString.Invariant(
+                    $"round {round} mute-e {(on ? "on " : "off")} {name,-13}: 2000 queries: mean {times.Average() * 1000:0.0} µs, p50 {times[1000] * 1000:0.0}, p95 {times[1899] * 1000:0.0}, p99 {times[1979] * 1000:0.0}, max {times[^1]:0.000} ms"));
+            }
+    engine.ForgottenMuteE = keepMe;
     return;
 }
 

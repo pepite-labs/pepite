@@ -40,6 +40,13 @@ internal static class StartupPolicy
     public const string AutostartFlag = "--autostart";
     /// <summary>Scripted tests: no welcome window (it would cover the test application).</summary>
     public const string NoWelcomeFlag = "--no-welcome";
+    /// <summary>0.13.0 (D41): the restart after a silent upgrade (<c>RestartAfterSilentInstall</c> in <c>pepite.iss</c>)
+    /// passes <c>--autostart --after-update</c> — the user had Pépite running, so <see cref="AutostartPolicy.GateExit"/>
+    /// never stops that start; otherwise it is an <c>--autostart</c> start like the Run key's.</summary>
+    public const string AfterUpdateFlag = "--after-update";
+
+    public static bool AfterUpdate(string[] args) =>
+        args.Any(a => string.Equals(a, AfterUpdateFlag, StringComparison.OrdinalIgnoreCase));
 
     public static StartKind KindOf(string[] args) =>
         args.Any(a => string.Equals(a, AutostartFlag, StringComparison.OrdinalIgnoreCase)) ? StartKind.Autostart : StartKind.Manual;

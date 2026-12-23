@@ -146,6 +146,42 @@ internal sealed class SettingsStore
         st["lastVersion"] = version;
     });
 
+    /// <summary>0.13.0 (D41): this Windows account turned « Démarrer Pépite avec Windows » off under an all-users install
+    /// (<c>state.autostartOff</c>, app-level: the same for every profile); an <c>--autostart</c> start then exits at once.</summary>
+    public bool AutostartOff =>
+        _file.Read(root => (root["state"] as JsonObject)?["autostartOff"] is JsonValue v && v.TryGetValue<bool>(out var b) && b);
+
+    /// <summary>Record the choice and write it now (the next logon must find it, even if the app is ended right after).</summary>
+    public void SetAutostartOff(bool off)
+    {
+        _file.UpdateNow(root =>
+        {
+            if (root["state"] is not JsonObject st) { st = new JsonObject(); root["state"] = st; }
+            if (off) st["autostartOff"] = true; else st.Remove("autostartOff");
+        });
+    }
+
+    /// <summary>
+    /// <c>state.autostartOff</c> read straight from <c>settings.json</c> in <paramref name="dir"/>, before any store is
+    /// opened (the <c>--autostart</c> gate runs before the single-instance check): read-only, nothing moved aside,
+    /// nothing migrated; a missing or unreadable file = false (Pépite starts, as before 0.13.0).
+    /// </summary>
+    public static bool PeekAutostartOff(string dir)
+    {
+        try
+        {
+            var path = Path.Combine(dir, FileName);
+            if (!File.Exists(path)) return false;
+            return (JsonNode.Parse(File.ReadAllText(path)) as JsonObject)?["state"] is JsonObject st
+                   && st["autostartOff"] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+                                       or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Write <c>state</c> values now (migration).</summary>
     public void MergeStateNow(JsonObject? state)
     {

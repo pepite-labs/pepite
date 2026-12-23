@@ -1,0 +1,119 @@
+CE QUI CHANGE POUR TOUS : LES MOTS DE MÊME SON EN PREMIER
+  - Dès ta première lettre, la barre montre d'abord les mots qui se
+    prononcent exactement comme tes lettres, les mots de même son
+    (homophones), puis les autres mots. Tu écris « au » : la barre
+    montre « au », « eau », « haut »… avant « aussi » et « autre »
+    (avec « Proposer des mots après 1 lettre(s) »).
+  - Pépite les range avec les mots d'avant : dans « je bois de
+    l'au », « eau » vient en premier. Le bon mot d'une de tes
+    « Mes fautes » passe avant eux, et tes propres mots restent sur
+    la première page.
+  - C'est le nouveau réglage « Mots de même son en premier
+    (homophones) », coché pour tout le monde, aussi quand tu mets à
+    jour une ancienne version. L'ordre de la barre change donc
+    beaucoup : tu tapes parfois une lettre de plus pour un long mot.
+  - Pour les adultes : Réglages -> Barre et voix -> « Mots de même
+    son en premier (homophones) ». Décoché, la barre est comme avant
+    la 0.13.
+
+CE QUI CHANGE POUR LES NOUVEAUX PROFILS : 3 LETTRES AU DÉPART
+  - « Proposer des mots après N lettres » vaut maintenant 3 au
+    départ pour un nouveau profil : une nouvelle installation, un
+    nouvel élève, une nouvelle « Classe ». Avec « ma », la barre
+    montre seulement les mots qui se disent « ma » ; avec « mai »,
+    tous les mots.
+  - Un profil qui existait déjà garde son réglage (souvent 1), aussi
+    après la mise à jour. Le choix fait pour la « Classe » vaut
+    toujours pour les élèves qui n'ont pas fait le leur.
+
+NOUVEAU : LES SONS « é / è » ET « u / ou »
+  - Pépite entend maintenant la différence entre « u » et « ou », et
+    entre « é » et « è ». « u » ne propose plus « ou », « où », sauf
+    si la case « u / ou » est cochée.
+  - Deux nouvelles cases dans Réglages -> Mots -> « Sons que l'élève
+    confond » : « é / è (é, è, ê, ai) », cochée au départ (« lé »
+    donne aussi « lait »), et « u / ou », décochée au départ (cochée,
+    « tu » donne aussi « tout »).
+
+NOUVEAU POUR LES ADULTES : LA CASE « g / j (lettre) »
+  - Pour un élève qui écrit un g dur pour le son j : « gardin » donne
+    aussi « jardin », « gupe » donne « jupe », « déga » donne
+    « déjà ». Ces mots sont en vert, souvent en tête de
+    la barre.
+  - Réglages -> Mots -> « Sons que l'élève confond » -> « g / j
+    (lettre) », décochée au départ : à cocher seulement pour l'élève
+    qui en a besoin.
+
+NOUVEAU : C'EST, J'AI, QU'IL… AVANT N LETTRES
+  - Avant « Proposer des mots après N lettres », la barre montre
+    aussi les formes avec apostrophe qui se disent comme tes lettres :
+    « cè » donne « c'est » et « s'est », « jé » donne « j'ai », « lo »
+    donne « l'eau », « kil » donne « qu'il ». « ce » ne donne pas
+    « c'est » : ce n'est pas le même son.
+  - Un « e » seul à la fin se prononce : « ge » donne « je », « ke »
+    donne « que », et « ce » se dit comme « se ». Aussi dans la liste
+    du rond ≈ : « ge » écrit seul propose « je ».
+
+NOUVEAU POUR LES ADULTES : DÉMARRER PÉPITE AVEC WINDOWS
+  - La case « Démarrer Pépite avec Windows » est maintenant dans
+    Réglages -> Barre et voix -> Démarrage : plus besoin d'aller dans
+    les paramètres de Windows. Ce choix vaut pour tout le compte
+    Windows, pour tous les profils.
+  - Une mise à jour garde ce choix. Un établissement peut l'imposer
+    à tous les comptes (DEPLOIEMENT.txt).
+
+PETITES AMÉLIORATIONS
+  - Les mots d'une seule lettre « a », « à », « y » et « ô » ont
+    maintenant le rond ✓, comme les autres mots. ✓ dit que le mot
+    existe, pas qu'il est juste dans la phrase.
+  - « oss » propose « os » et « hausse », jamais « au » ou « eau » :
+    les lettres « ss » gardent leur son.
+  - Les voix Siwis et Pierre lisent bien « laid » (d muet), « il
+    s'assied », « elle coud » et « il moud ».
+  - Si tu oublies le « e » muet à la fin d'un mot, Pépite trouve
+    quand même le mot : « fam » donne « femme », « kom » donne
+    « comme », « telefon » donne « téléphone ». Dans la barre, avant
+    N lettres et dans la liste du rond ≈.
+
+POUR LES ADULTES
+  - Toutes les nouveautés de la 0.13.0 expliquées, avec des images :
+    https://pepite-labs.github.io/pepite/nouveautes/
+
+À TESTER (merci de noter ce qui ne va pas)
+  T1. Dans le Bloc-notes, tape « je bois de l'au » : « eau » est-il
+      le premier mot de la barre ? Efface tout et tape « le sin » :
+      « saint », « sein », « sain » viennent-ils avant les autres mots
+      (« singe ») ?
+  T2. Réglages -> Barre et voix : décoche « Mots de même son en
+      premier (homophones) ». Tape « au » : « aussi » et « autre »
+      reviennent-ils en tête, comme avant ?
+  T3. Réglages -> Mots -> « Sons que l'élève confond » : vois-tu les
+      cases « é / è » (cochée) et « u / ou » (décochée) ? Tape « u » :
+      la barre propose-t-elle « eu » mais pas « ou » ? Coche « u /
+      ou » : « tu » donne-t-il aussi « tout » ?
+  T4. Coche « g / j (lettre) ». Tape « mon gardin » : « jardin »
+      est-il dans la barre, en vert ? Tape « gup » : « jupe » ?
+      Décoche la case : « gup » ne donne-t-il plus « jupe » ?
+  T5. Avec « Proposer des mots après » 3 : tape « il sè » : « s'est »
+      et « c'est » sont-ils proposés ? « ge » donne-t-il « je » ?
+      « ce » donne-t-il « ce » et « se », mais pas « c'est » ?
+  T6. Tape « il a » et « il y » : le rond montre-t-il ✓ ? Tape
+      « oss » : « os » et « hausse » sont-ils proposés ? Tape « une
+      fam » : « femme » est-il proposé ?
+  T7. Réglages -> Barre et voix -> Démarrage : décoche « Démarrer
+      Pépite avec Windows », enregistre, ferme ta session et rouvre-
+      la : Pépite reste-t-il fermé ? Recoche la case : Pépite revient-
+      il à la session suivante ?
+  T8. Avec la voix Siwis ou Pierre, sélectionne « Il est laid. Il
+      s'assied. Elle coud. » et fais-le lire : « laid » se dit-il
+      comme « lait », et « s'assied » comme « s'assié » ?
+  T9. Crée un nouvel élève dans l'Espace enseignant : « Proposer des
+      mots après » vaut-il 3 ? Un élève qui existait déjà garde-t-il
+      son nombre ?
+  T10. Installe la 0.13.0 par-dessus la 0.12.0 : l'installation dit-
+      elle « Pépite 0.12.0 est déjà installé : il sera mis à jour en
+      0.13.0 » ? Les réglages, les profils et les mots des élèves
+      sont-ils gardés ? Un profil réglé sur 1 lettre garde-t-il 1 ?
+      Les mots de même son viennent-ils en premier (T1) ? Si tu
+      avais décoché « Démarrer Pépite avec Windows », la case reste-
+      t-elle décochée ?

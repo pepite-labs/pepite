@@ -176,6 +176,11 @@ internal static class Strings
     public const string SameSoundPagesTitle = "Flèches ◀ ▶ des mots de même son";
     public const string SameSoundPagesHint =
         "Quand la barre ne peut pas montrer tous les mots qui se prononcent pareil, ▶ (F9) montre les suivants et ◀ (Maj+F9) revient en arrière.";
+    // 0.13.0 (D43, owner Q8): the same-sound block first (no access key: every letter of the label is taken on this tab)
+    public const string SameSoundFirstLabel = "Mots de même son en premier (homophones)";
+    public const string SameSoundFirstTitle = "Mots de même son en premier (homophones)";
+    public const string SameSoundFirstHint =
+        "Dès la première lettre, les mots qui se prononcent comme tes lettres viennent avant les autres : « au » montre eau, haut… avant aussi.";
     public const string MinLettersZeroNote = "0 : dès l'espace, comme avant la version 0.12 (réglé dans le fichier de réglages).";
     public const string SizeLabel = "Taille du texte";
     public const string SizeS = "_Petit";
@@ -370,10 +375,20 @@ internal static class Strings
     public static string HelpButtonName(string section) => $"Aide : {section}";
     public const string ReadyBalloonTitle = "Pépite est prêt";
     public const string ReadyBalloonText = "Écrivez dans n'importe quelle application : les mots s'affichent au-dessus du texte.";
-    // Réglages: the welcome message at start-up
+    // Réglages: start with Windows (0.13.0, D41) and the welcome message at start-up
     public const string SecStart = "Démarrage";
     /// <summary>The welcome is shown once (owner Q3, embedded-help plan): ticking this shows it at the next start.</summary>
     public const string ShowWelcome = "Afficher le message de bienvenue au prochain démarrage";
+    /// <summary>D41: for the whole Windows account (every profile), behind the Réglages PIN like the rest (Q4).</summary>
+    public const string StartWithWindowsLabel = "Démarrer Pépite avec Windows";
+    public const string StartWithWindowsHint =
+        "Pépite s'ouvre à chaque ouverture de session de ce compte Windows, pour tous les profils.";
+    /// <summary>Why the box is greyed (Q1, Q5; « Réglé par l'administrateur » for the machine lock is <see cref="LockedNote"/>).</summary>
+    public const string StartWithWindowsPortable = "Copie sans installation";
+    public const string StartWithWindowsDisabledForComputer = "Désactivé pour cet ordinateur par l'administrateur";
+    public const string StartWithWindowsNotInstalled = "Non prévu par l'installation (voir l'administrateur)";
+    public const string StartWithWindowsFailed =
+        "Le démarrage avec Windows n'a pas pu être modifié. Les autres réglages sont enregistrés.";
 
     // ------------------------------------------------------------------ profiles and teacher management (plan 09, D29)
     public const string DefaultProfileName = "Mon profil";
@@ -790,9 +805,14 @@ internal static class Strings
     public const string SoundPairKGLabel = "k / g (c, qu, k / g, gu)";
     public const string SoundPairTDLabel = "t / d";
     public const string SoundPairPBLabel = "p / b";
+    // D40 (plan sound-key-vowels, owner Q7): the vowel pairs, after p / b
+    public const string SoundPairEELabel = "é / è (é, è, ê, ai)";
+    public const string SoundPairUOuLabel = "u / ou";
+    // D44 (plan gj-letter, owner Q2): a letter confusion, after u / ou
+    public const string SoundPairGJLabel = "g / j (lettre)";
     public const string SoundPairsHint =
         "À cocher d'après le bilan du ou de la logopède. Pépite propose aussi le mot où ce son est remplacé par son voisin " +
-        "(chardin → jardin), en vert, en général après les mots qui se prononcent pareil.";
+        "(chardin → jardin, lé → lait, gardin → jardin), en vert, en général après les mots qui se prononcent pareil.";
     public const string AboutNamesHeader = "Noms propres";
     public const string AboutNamesMissing = "Noms propres : paquet absent (prénoms, pays et villes non proposés).";
     public const string AboutNamesSource = "Paquet de données ouvertes « Noms propres » (licence CC BY 4.0) ; sources et auteurs : dossier noms (SOURCES.md).";

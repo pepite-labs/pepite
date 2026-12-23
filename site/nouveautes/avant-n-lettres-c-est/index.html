@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.13.0 : avant N lettres, la barre propose aussi c'est, j'ai, qu'il… quand ils se disent comme les lettres tapées, et « ge » donne « je ».">
+<title>Pépite — avant N lettres : c'est, j'ai, qu'il…</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.13.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les barres de img/ sont de vraies barres : les mots que propose le moteur de la version 0.13.0
+     (Predict.Cli --probe, 17 décembre 2026), dessinés par Pepite.exe --render-bar --dpi 144 --no-pictures
+     --probe-kinds (couleur de chaque mot telle que le moteur la donne), sans pictogramme.
+     Licence : CC BY-SA 4.0. Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
+<!-- 0.13.0 : écrit le 17 décembre 2026 ; la date de publication n'est pas encore fixée. Avant la publication,
+     remplacer « [DATE À FIXER] » (et datetime="2026-12") par la date de publication. Ne pas déployer le site
+     avant la publication de la 0.13.0 (l'id « v0-13-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.13.0 n'est pas publiée). -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#rappel">Rappel</a></li>
+      <li><a href="#apostrophe">c'est, j'ai, qu'il</a></li>
+      <li><a href="#e-final">ge → je</a></li>
+      <li><a href="#liste">La liste ≈</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Avant N lettres&#8239;: c'est, j'ai, qu'il…</h1>
+<p class="chapeau" id="v0-13-0">Nouveau dans Pépite 0.13.0&#8239;: avant le nombre de lettres choisi, la barre propose aussi les petits mots avec apostrophe qui se disent comme les lettres tapées&#8239;: <q>cè</q> donne <b>c'est</b>, <q>jé</q> donne <b>j'ai</b>. Et <q>ge</q> donne <b>je</b>.</p>
+<p class="petit">Page publiée le <time datetime="2026-12">[DATE À FIXER]</time>. Pépite 0.13 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="rappel">Rappel</h2>
+<p>Depuis la 0.12, le réglage <a href="../apres-n-lettres/index.html">Proposer des mots après N lettres</a> fait attendre la barre&#8239;: avant ce nombre de lettres, elle montre seulement les mots qui se prononcent exactement comme les lettres tapées. L'élève cherche d'abord lui-même comment s'écrit le son. Depuis la 0.13, un nouveau profil commence à 3 lettres (<a href="../trois-lettres-nouveaux-profils/index.html">voir sa page</a>).</p>
+
+<h2 id="apostrophe">c'est, j'ai, qu'il…</h2>
+<p>Un élève qui écrit «&#8239;c'est&#8239;» comme il l'entend tape <q>cè</q>. Jusqu'à la 0.12, la barre ne lui proposait alors pas <b>c'est</b>. Maintenant, elle propose aussi les formes avec apostrophe qui se disent exactement comme ses lettres, en vert, rangées avec les autres mots selon la phrase&#8239;:</p>
+<ul>
+  <li><q>cè</q> → <b>c'est</b>, <b>s'est</b>&#8239;; <q>tè</q> → <b>t'es</b>&#8239;; <q>jé</q> → <b>j'ai</b>&#8239;; <q>lo</q> → <b>l'eau</b>&#8239;; <q>kil</q> → <b>qu'il</b>&#8239;;</li>
+  <li>trois au plus, pour laisser la place aux autres mots&#8239;;</li>
+  <li>le son doit être exactement le même&#8239;: <q>ce</q> ne donne pas <b>c'est</b> (ce n'est pas le même son)&#8239;; <q>té</q> donne <b>t'es</b> seulement quand la case <a href="../sons-e-u-ou/index.html">é / è</a> est cochée&#8239;;</li>
+  <li>jamais juste après un déterminant&#8239;: après <q>un</q>, <q>ti</q> fait penser à <b>titre</b>, pas à <b>t'y</b>.</li>
+</ul>
+<figure class="capture"><img src="img/se-3.png" width="415" height="67" alt="Avec 3 lettres, après il sè : s'est, sait, c'est, ses, ces et sers, tous en vert."><figcaption>Avec 3 lettres&#8239;: <q>il sè</q> donne <b>s'est</b> en premier, et aussi <b>c'est</b>.</figcaption></figure>
+<figure class="capture"><img src="img/kil-4.png" width="260" height="67" alt="Avec 4 lettres, après je pense kil : le rond ✓, puis qu'il et qu'ils en vert, kil en bleu."><figcaption>Avec 4 lettres&#8239;: <q>je pense kil</q> donne <b>qu'il</b>.</figcaption></figure>
+<p>À partir de N lettres, ces formes viennent aussi en tête avec les <a href="../mots-de-meme-son-en-premier/index.html">mots de même son (homophones)</a>, quand les lettres tapées ne forment pas un mot.</p>
+
+<h2 id="e-final">ge → je</h2>
+<p>Un «&#8239;e&#8239;» seul à la fin se prononce, comme dans <b>je</b>, <b>le</b> ou <b>que</b>. Avant N lettres, <q>ge</q> donne donc <b>je</b>, <q>ke</q> donne <b>que</b>, et <q>ce</q> se dit comme <q>se</q>&#8239;: la barre montre <b>ce</b> et <b>se</b>. Mais <q>geu</q> donne <b>jeu</b>, pas <b>je</b>.</p>
+<figure class="capture"><img src="img/ge-3.png" width="59" height="67" alt="Avec 3 lettres, après ge en début de phrase : seulement Je, en vert."><figcaption>Avec 3 lettres&#8239;: <q>ge</q> donne <b>je</b>.</figcaption></figure>
+
+<h2 id="liste">La liste du rond ≈</h2>
+<p>Le même changement vaut pour un mot fini&#8239;: après <q>ge</q> et une espace, le rond montre ≈, et sa liste propose <b>je</b>.</p>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/reglages.html#apres-n-lettres">Proposer des mots après N lettres</a> et <a href="{LATEST}/aide/orthographe.html#peut-etre">le rond ≈</a>.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

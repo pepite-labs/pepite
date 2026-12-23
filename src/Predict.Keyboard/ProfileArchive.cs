@@ -19,8 +19,11 @@ internal sealed class ArchiveException : Exception
 
 /// <summary>One profile read from a file. <paramref name="Problem"/>: null = it can be imported, else the French reason
 /// (a bad or repeated first name, settings that are not an object, too many words). <paramref name="Words"/>: its word
-/// lists (version 2, « Inclure les listes de mots »), null = the file has none for it.</summary>
-internal sealed record ArchiveProfile(string? Id, string Name, Avatar Avatar, JsonObject Layer, string? Problem = null, WordBook? Words = null);
+/// lists (version 2, « Inclure les listes de mots »), null = the file has none for it. <paramref name="DefaultsRevision"/>
+/// (0.13.0, D36 amended): the profile's built-in defaults as the file gives them (<c>defaultsRevision</c>; absent = a file
+/// of before 0.13.0, <see cref="AppSettings.LegacyDefaults"/>: « Proposer des mots après » stays 1).</summary>
+internal sealed record ArchiveProfile(string? Id, string Name, Avatar Avatar, JsonObject Layer, string? Problem = null, WordBook? Words = null,
+                                      int DefaultsRevision = AppSettings.LegacyDefaults);
 
 /// <summary>A validated <c>*.pepite</c> file: its « Classe » (null = none in the file: an empty layer), its pupils in file
 /// order, and the teacher code's hashes only when the file was exported with « Inclure le code enseignant ».
@@ -62,9 +65,11 @@ internal sealed record PlannedProfile(int Index, ArchiveProfile Source, ImportAc
 
 /// <summary>What <see cref="ProfileArchive.Apply"/> will do; <see cref="Excess"/> &gt; 0 = more than 40 profiles: refused.</summary>
 /// <param name="ClassWords">with « Remplacer la classe de ce poste »: the file's class words (null = « Classe » keeps its own).</param>
+/// <param name="ClassDefaultsRevision">with « Remplacer la classe de ce poste »: the file's « Classe » built-in defaults (0.13.0).</param>
 internal sealed record ImportPlan(IReadOnlyList<PlannedProfile> Items, bool ReplaceClass, JsonObject? ClassLayer, bool ApplyPin,
                                   PinHash? Pin, PinHash? Recovery, int Excess, WordBook? ClassWords = null,
-                                  IReadOnlyDictionary<string, byte[]>? Images = null)
+                                  IReadOnlyDictionary<string, byte[]>? Images = null,
+                                  int ClassDefaultsRevision = AppSettings.LegacyDefaults)
 {
     public int Creates => Items.Count(i => i.Action == ImportAction.Create);
     public int Replaces => Items.Count(i => i.Action == ImportAction.Replace);
@@ -92,7 +97,9 @@ internal readonly record struct ImportResult(int Created, int Replaced, int Kept
 /// onto the target one (<see cref="SettingsLayering.Rebase"/>: the effective settings stay the same), positions not on a
 /// screen of this PC cleared, the 40-profile limit. <see cref="Apply"/> makes a backup first (no backup → nothing
 /// imported), never in an in-memory session, and applies the PIN only through its own line. Logs carry counts and
-/// ids, never a first name, a path (it may hold a name) or a hash.
+/// ids, never a first name, a path (it may hold a name) or a hash. 0.13.0 (D36 amended): « classe » and each profile carry
+/// <c>defaultsRevision</c> when made by 0.13.0 or later (no version bump: an older Pépite ignores the key); a file without it
+/// is read as made before 0.13.0, so an imported profile keeps the behaviour it had (« Proposer des mots après » 1).
 /// </summary>
 internal static class ProfileArchive
 {
@@ -139,6 +146,10 @@ internal static class ProfileArchive
             ["avatar"] = (cls?.Avatar ?? new Avatar(null, ProfileColor.Vert)).ToJson(),
             ["settings"] = CleanLayer(cls?.Layer),
         };
+        // 0.13.0 (D36 amended): a profile's built-in defaults travel with it (absent = made before 0.13.0)
+        // (no « Classe » here: the empty one written in its place is a new one, never read as made before 0.13.0)
+        int classRevision = cls?.DefaultsRevision ?? AppSettings.CurrentDefaults;
+        if (classRevision > AppSettings.LegacyDefaults) ((JsonObject)root["classe"]!)[Profile.DefaultsRevisionKey] = classRevision;
         if (wordsOf != null) ((JsonObject)root["classe"]!)["mots"] = Words(Profile.ClassId);
         var list = new JsonArray();
         foreach (var e in store.Profiles.Where(e => !e.IsClass && !e.Unreadable && wanted.Contains(e.Id)))
@@ -150,6 +161,7 @@ internal static class ProfileArchive
                 ["avatar"] = e.Profile.Avatar.ToJson(),
                 ["settings"] = CleanLayer(e.Profile.Layer),
             };
+            if (e.Profile.DefaultsRevision > AppSettings.LegacyDefaults) po[Profile.DefaultsRevisionKey] = e.Profile.DefaultsRevision;
             if (wordsOf != null) po["mots"] = Words(e.Id);
             list.Add(po);
         }
@@ -323,7 +335,8 @@ internal static class ProfileArchive
         {
             var (layer, bad) = LayerOf(co);
             var (words, wbad) = WordsOf(co, true);
-            cls = new ArchiveProfile(Profile.ClassId, Strings.ClassProfileName, Avatar.FromJson(co["avatar"]), layer, bad, words);
+            cls = new ArchiveProfile(Profile.ClassId, Strings.ClassProfileName, Avatar.FromJson(co["avatar"]), layer, bad, words,
+                                     Profile.ReadDefaultsRevision(co[Profile.DefaultsRevisionKey]));
             if (bad != null) throw new ArchiveException(Strings.ImportBadClass);
             if (wbad != null) throw new ArchiveException(Strings.ImportClassWordsBad);
         }
@@ -341,7 +354,8 @@ internal static class ProfileArchive
             var (words, wbad) = WordsOf(o, false);
             problem ??= wbad;
             var id = Str(o["id"]) is { } sid && Profile.IsValidId(sid) && sid != Profile.ClassId ? sid : null;
-            pupils.Add(new ArchiveProfile(id, name, Avatar.FromJson(o["avatar"]), layer, problem, words));
+            pupils.Add(new ArchiveProfile(id, name, Avatar.FromJson(o["avatar"]), layer, problem, words,
+                                          Profile.ReadDefaultsRevision(o[Profile.DefaultsRevisionKey])));
             if (problem is null) names.Add(name);
         }
         // the teacher code: both hashes with sane parameters (TeacherLock.IsImportable), else the PIN part is refused
@@ -420,7 +434,8 @@ internal static class ProfileArchive
                 items.Add(new PlannedProfile(i, p, ImportAction.Skip, existing?.Id, null, p.Name, new JsonObject()));
                 continue;
             }
-            var layer = FixPositions(SettingsLayering.Rebase(sourceClass, p.Layer, targetClass), options.IsVisible);
+            // 0.13.0: the pupil keeps the built-in defaults of its file (an old file: « Proposer des mots après » 1)
+            var layer = FixPositions(SettingsLayering.Rebase(sourceClass, p.Layer, targetClass, p.DefaultsRevision), options.IsVisible);
             var action = existing is null ? ImportAction.Create : ch.Conflict switch
             {
                 ConflictChoice.Replace when !existing.IsClass && !replaced.Contains(existing.Id) => ImportAction.Replace,
@@ -454,7 +469,8 @@ internal static class ProfileArchive
         return new ImportPlan(items, options.ReplaceClass, options.ReplaceClass ? Json.Clone(content.Class?.Layer) : null, pin,
                               pin ? content.Pin : null, pin ? content.Recovery : null, Math.Max(0, after - Profile.MaxProfiles),
                               options.ReplaceClass && options.WordsOf != null ? fileClassWords : null,
-                              options.WordsOf != null ? content.Images : null);
+                              options.WordsOf != null ? content.Images : null,
+                              content.Class?.DefaultsRevision ?? AppSettings.LegacyDefaults);
     }
 
     /// <summary>« Léa (2) », « Léa (3) »… not among <paramref name="names"/> (ignoring case), at most 30 characters.</summary>
@@ -506,14 +522,15 @@ internal static class ProfileArchive
         if (plan.ReplaceClass)
         {
             var layer = plan.ClassLayer ?? new JsonObject();
-            if (store.Class is { Unreadable: false }) store.SetLayer(Profile.ClassId, layer);
+            if (store.Class is { Unreadable: false }) store.SetLayer(Profile.ClassId, layer, plan.ClassDefaultsRevision);
             // an unreadable « Classe » is overwritten (repaired) with the file's; the backup above holds the bad file
             else if (store.Class is { Unreadable: true })
-                store.Repair(new Profile(Profile.ClassId, Strings.ClassProfileName, new Avatar(null, ProfileColor.Vert), DateTime.UtcNow, Json.Clone(layer)));
+                store.Repair(new Profile(Profile.ClassId, Strings.ClassProfileName, new Avatar(null, ProfileColor.Vert), DateTime.UtcNow, Json.Clone(layer),
+                                         DefaultsRevision: plan.ClassDefaultsRevision));
             else if (store.Class is null)
             {
                 var name = store.CheckName(Strings.ClassProfileName) == NameProblem.Duplicate ? FreeName(Strings.ClassProfileName, store.Profiles.Select(e => e.Profile.Name).ToList()) : Strings.ClassProfileName;
-                store.Add(name, new Avatar(null, ProfileColor.Vert), layer, Profile.ClassId);
+                store.Add(name, new Avatar(null, ProfileColor.Vert), layer, Profile.ClassId, plan.ClassDefaultsRevision);
             }
             active = true;   // « Classe » itself, or the layer every pupil inherits
             if (plan.ClassWords != null) svc.Words?.Store.Set(Profile.ClassId, plan.ClassWords);
@@ -523,12 +540,12 @@ internal static class ProfileArchive
             switch (it.Action)
             {
                 case ImportAction.Replace:
-                    store.Replace(it.TargetId!, it.Name, it.Source.Avatar, it.Layer);
+                    store.Replace(it.TargetId!, it.Name, it.Source.Avatar, it.Layer, it.Source.DefaultsRevision);
                     if (it.TargetId == store.ActiveId) active = true;
                     break;
                 case ImportAction.Create:
                 case ImportAction.KeepBoth:
-                    store.Add(it.Name, it.Source.Avatar, it.Layer, it.TargetId);
+                    store.Add(it.Name, it.Source.Avatar, it.Layer, it.TargetId, it.Source.DefaultsRevision);
                     break;
             }
             // « Remplacer » replaces the words, « Garder les deux » / a new profile copies them (plan 10A)

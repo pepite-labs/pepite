@@ -92,7 +92,10 @@ public class SoundToleranceTests : IDisposable
     {
         Assert.Equal(SoundPairs.None, SoundPairsInfo.Parse("none"));
         Assert.Equal(SoundPairs.ChJ | SoundPairs.FV, SoundPairsInfo.Parse("chj,fv"));
-        Assert.Equal(SoundPairsInfo.All, SoundPairsInfo.Parse("all5"));
+        Assert.Equal(SoundPairsInfo.Voicing, SoundPairsInfo.Parse("all5"));
+        Assert.Equal(SoundPairsInfo.All, SoundPairsInfo.Parse("all7"));
+        Assert.Equal(SoundPairs.EE | SoundPairs.UOu, SoundPairsInfo.Parse("ee,uou"));
+        Assert.Equal("chj, ee, uou", SoundPairsInfo.Describe(SoundPairs.ChJ | SoundPairs.EE | SoundPairs.UOu));
         Assert.Equal("chj, fv", SoundPairsInfo.Describe(SoundPairs.ChJ | SoundPairs.FV));
         Assert.Throws<ArgumentException>(() => SoundPairsInfo.Parse("sz"));
     }
@@ -167,12 +170,13 @@ public class SoundToleranceTests : IDisposable
     [Fact]
     public void A_Capitalised_Exact_Sound_Alike_Keeps_Its_Kind_And_Score()
     {
-        // review 2026-11-26: « avec Jène » — jeune is an exact sound-alike (held back by the capital inside a sentence) and an
+        // review 2026-11-26: « avec Jenne » — jeune is an exact sound-alike (held back by the capital inside a sentence) and an
         // edit; chêne comes in through ch/j. The edit pass must not overwrite jeune's sound score (it would turn orange).
+        // 0.12.x (D40, owner Q3): « Jène » no longer sounds like jeune (è is not /œ/), so a plain e is typed here
         _e.Tolerance = SoundPairs.None;
-        var off = _e.Predict("Jène", new[] { "avec" }, 8).Single(s => s.Word == "jeune");
+        var off = _e.Predict("Jenne", new[] { "avec" }, 8).Single(s => s.Word == "jeune");
         _e.Tolerance = SoundPairs.ChJ;
-        var bar = _e.Predict("Jène", new[] { "avec" }, 8);
+        var bar = _e.Predict("Jenne", new[] { "avec" }, 8);
         Assert.Contains(bar, s => s.Word == "chêne");
         var on = bar.Single(s => s.Word == "jeune");
         Assert.Equal(MatchKind.Phonetic, off.Kind);
@@ -242,8 +246,20 @@ public class SoundToleranceTests : IDisposable
             var cat = c.GetProperty("category").GetString()!;
             if (!cat.EndsWith("-full", StringComparison.Ordinal)) continue;
             var pair = SoundPairsInfo.Parse(cat[..cat.IndexOf('-')]);
+            if ((pair & SoundPairsInfo.Letters) != 0) continue;   // 0.13.0 (D44): letter variants, LetterConfusionTests
             var typed = c.GetProperty("typed").GetString()!;
             var intended = c.GetProperty("intended").GetString()!;
+            if ((pair & SoundPairsInfo.Vowels) != 0)
+            {
+                // 0.12.x (D40): a vowel pair keeps the coarse key and changes one vowel (whether « ai » is é or è is the
+                // word's pronunciation: SoundKeyVowelsTests and the dys set's own measurement)
+                var tk = PhoneticKey.FoldKey(typed);
+                var ik = PhoneticKey.FoldKey(intended);
+                Assert.Equal(ik.Key, tk.Key);
+                Assert.NotEqual(VowelMatch.None, PhoneticKey.Match(tk, 0, ik.Vowels, pair));
+                n++;
+                continue;
+            }
             Assert.True(PhoneticKey.Variants(PhoneticKey.Fold(typed), pair).Contains(PhoneticKey.Fold(intended)),
                         $"{typed} → {intended}: {PhoneticKey.Fold(typed)} / {PhoneticKey.Fold(intended)}");
             n++;

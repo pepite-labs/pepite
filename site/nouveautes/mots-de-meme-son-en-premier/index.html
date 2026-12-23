@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.13.0 : les mots de même son (homophones) en premier. Dès la première lettre, la barre montre d'abord les mots qui se prononcent exactement comme les lettres tapées.">
+<title>Pépite — les mots de même son (homophones) en premier</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.13.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les barres de img/ sont de vraies barres : les mots que propose le moteur de la version 0.13.0
+     (Predict.Cli --probe, 17 décembre 2026), dessinés par Pepite.exe --render-bar --dpi 144 --no-pictures
+     --probe-kinds (couleur de chaque mot telle que le moteur la donne), sans pictogramme.
+     Licence : CC BY-SA 4.0. Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
+<!-- 0.13.0 : écrit le 17 décembre 2026 ; la date de publication n'est pas encore fixée. Avant la publication,
+     remplacer « [DATE À FIXER] » (et datetime="2026-12") par la date de publication. Ne pas déployer le site
+     avant la publication de la 0.13.0 (l'id « v0-13-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.13.0 n'est pas publiée). -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#change">Ce qui change</a></li>
+      <li><a href="#contexte">Le bon mot d'abord</a></li>
+      <li><a href="#eleve">Les mots de l'élève</a></li>
+      <li><a href="#prix">Le prix</a></li>
+      <li><a href="#regler">Le réglage</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Les mots de même son (homophones) en premier</h1>
+<p class="chapeau" id="v0-13-0">Nouveau dans Pépite 0.13.0&#8239;: dès la première lettre, la barre montre d'abord les mots de même son (homophones), ceux qui se prononcent exactement comme les lettres tapées. Le son passe avant le mot le plus long.</p>
+<p class="petit">Page publiée le <time datetime="2026-12">[DATE À FIXER]</time>. Pépite 0.13 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<div class="attention"><p><b>Un changement pour tous, aussi après une mise à jour.</b> Le réglage est coché pour tous les profils, même quand vous installez la 0.13.0 par-dessus une ancienne version. L'ordre des mots de la barre change donc beaucoup. Pour retrouver l'ordre d'avant, voir <a href="#regler">le réglage</a>.</p></div>
+
+<h2 id="change">Ce qui change</h2>
+<p>Jusqu'à la 0.12, la barre proposait d'abord les mots les plus probables qui <em>commencent</em> par les lettres tapées. Un élève qui tapait <q>au</q> pour écrire <b>eau</b> voyait surtout <b>autre</b>, <b>auteur</b>, <b>automne</b>… et devait deviner que son mot s'écrivait autrement.</p>
+<p>Maintenant, les mots qui se disent exactement comme ses lettres viennent d'abord, les mots de même son (homophones)&#8239;: <b>eau</b>, <b>au</b>, <b>aux</b>, <b>haut</b>… Les autres mots viennent ensuite. Ainsi l'élève voit, côte à côte, les façons d'écrire le son qu'il entend, et choisit avec le sens et les images.</p>
+<figure class="capture"><img src="img/homo-avant.png" width="905" height="67" alt="Avant la 0.13 : après je bois de l'au, le rond ✓, puis autre, autorité, auteur, automne, autoroute, audience et automobile en bleu, et au en dernier, sur F8."><figcaption>Avant la 0.13&#8239;: <q>je bois de l'au</q>. Pas de <b>eau</b> dans la barre.</figcaption></figure>
+<figure class="capture"><img src="img/homo-maintenant.png" width="616" height="67" alt="Maintenant : après je bois de l'au, le rond ✓, puis eau en vert sur F1, au et aux en bleu, oh, ho et haut en vert, puis autre et autorité en bleu."><figcaption>Maintenant&#8239;: les mots de même son d'abord, <b>eau</b> en tête.</figcaption></figure>
+<ul>
+  <li>Cela marche dès la première lettre qui donne un son de voyelle (<q>o</q> donne <b>eau</b>, <b>au</b>, <b>haut</b>…), et aussi quand les lettres ne forment pas un mot&#8239;: <q>sin</q> donne <b>saint</b>, <b>sein</b>, <b>sain</b> avant <b>singe</b>.</li>
+  <li>Les mots de même son prennent toute la barre s'il le faut. Les suivants, et les mots très rares, sont derrière la flèche <b>▶</b> (<kbd>F9</kbd>), comme les <a href="../fleches-meme-son/index.html">flèches ◀ ▶</a> de la 0.12.</li>
+  <li>Les couleurs ne changent pas&#8239;: <span class="mot bleu">bleu</span> quand le mot commence par les lettres tapées, <span class="mot vert">vert</span> quand il se prononce comme elles.</li>
+</ul>
+<figure class="capture"><img src="img/sin-maintenant.png" width="865" height="87" alt="Après le sin : saint, sein et sain en vert, singe en bleu, syndicat et symbole en vert, sinistre en bleu, cinquième en vert, puis les flèches ◀ ▶ avec 1/2."><figcaption><q>le sin</q>&#8239;: les mots qui se disent «&#8239;sin&#8239;» avant les autres.</figcaption></figure>
+
+<h2 id="contexte">Le bon mot d'abord</h2>
+<p>Pépite ne range pas les mots de même son au hasard&#8239;: il regarde les mots d'avant. Après <q>je bois de l'</q>, <b>eau</b> passe devant <b>au</b>. Le mot que l'élève a tapé en entier n'est jamais imposé en premier, mais il reste toujours sur la première page.</p>
+
+<h2 id="eleve">Les mots de l'élève</h2>
+<ul>
+  <li>Le bon mot d'une faute notée dans <b>Mes fautes</b> passe <em>avant</em> les mots de même son&#8239;: c'est le choix de l'enseignant.</li>
+  <li>Les mots des listes de l'élève (<b>Mes mots</b>, <b>Mots de la classe</b>) et les prénoms restent sur la première page, après les mots de même son.</li>
+  <li>Avant <a href="../apres-n-lettres/index.html">N lettres</a>, rien ne change&#8239;: la barre montrait déjà seulement les mots de même son.</li>
+  <li>Avec un seul mot proposé, la barre ne change pas&#8239;: il faut au moins 2 mots.</li>
+</ul>
+
+<h2 id="prix">Le prix&#8239;: quelques lettres de plus</h2>
+<p>Pour un mot long, la barre le propose un peu plus tard, puisque les mots de même son passent devant. Sur nos textes d'essai, la part des frappes économisées par Pépite baisse d'environ 8 à 14 points. C'est voulu&#8239;: pour un élève qui apprend à écrire les sons, trouver la bonne orthographe du son compte plus que gagner une lettre.</p>
+<p>En échange, l'homophone juste arrive bien plus souvent en premier&#8239;: sur nos phrases d'essai, le bon mot parmi plusieurs homophones est en tête dans environ 7 cas sur 10, contre 4 sur 10 avant.</p>
+
+<h2 id="regler">Le réglage</h2>
+<p>Dans <b>Réglages</b> › onglet <b>Barre et voix</b> › partie <b>Mots</b>&#8239;: <b>Mots de même son en premier (homophones)</b>, cochée au départ. Décochée, la barre est exactement comme avant la 0.13&#8239;: les mots qui commencent par les lettres d'abord.</p>
+<figure class="capture"><img src="img/reglages-meme-son.png" width="605" height="197" alt="Réglages, Barre et voix, partie Mots : Proposer des mots après 3 lettre(s), puis la case Mots de même son en premier (homophones), cochée, avec sa phrase : dès la première lettre, les mots qui se prononcent comme tes lettres viennent avant les autres, puis la case Flèches ◀ ▶ : autres mots de même son, cochée."><figcaption>Réglages › Barre et voix&#8239;: la case cochée, comme au départ.</figcaption></figure>
+<p>Le réglage se fait pour chaque élève, ou pour «&#8239;Classe&#8239;». Avec la gestion enseignant, il demande le code enseignant, et un établissement peut l'imposer (<samp>words.sameSoundFirst</samp>, voir <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>).</p>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/comment-ca-marche.html#meme-son">les mots de même son</a> et <a href="{LATEST}/aide/reglages.html#meme-son-d-abord">le réglage</a>.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,249 @@
+[
+  {
+    "category": "min-elided",
+    "typed": "cè",
+    "intended": "c'est",
+    "also": "s'est",
+    "minLetters": 3,
+    "never": [
+      "ce",
+      "cette"
+    ]
+  },
+  {
+    "category": "min-elided",
+    "context": "Il pleut.",
+    "typed": "Cè",
+    "intended": "c'est",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "il",
+    "typed": "sè",
+    "intended": "s'est",
+    "also": "c'est",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "elle",
+    "typed": "sè",
+    "intended": "s'est",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "ce",
+    "typed": "nè",
+    "intended": "n'est",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "tu",
+    "typed": "tè",
+    "intended": "t'es",
+    "minLetters": 3,
+    "never": [
+      "te"
+    ]
+  },
+  {
+    "category": "min-elided",
+    "context": "tu",
+    "typed": "tè",
+    "intended": "t'es",
+    "minLetters": 3,
+    "soundPairs": "chj"
+  },
+  {
+    "category": "min-elided",
+    "typed": "jé",
+    "intended": "j'ai",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "je",
+    "typed": "té",
+    "intended": "t'ai",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "je",
+    "typed": "lé",
+    "intended": "l'ai",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "je",
+    "typed": "lo",
+    "intended": "l'eau",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "un verre",
+    "typed": "do",
+    "intended": "d'eau",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "il",
+    "typed": "na",
+    "intended": "n'a",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "on",
+    "typed": "ma",
+    "intended": "m'a",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "il",
+    "typed": "ni",
+    "intended": "n'y",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "je pense",
+    "typed": "kil",
+    "intended": "qu'il",
+    "also": "qu'ils",
+    "minLetters": 4
+  },
+  {
+    "category": "min-elided",
+    "context": "je crois",
+    "typed": "kel",
+    "intended": "qu'elle",
+    "minLetters": 4
+  },
+  {
+    "category": "min-elided",
+    "context": "je",
+    "typed": "man",
+    "intended": "m'en",
+    "minLetters": 4
+  },
+  {
+    "category": "min-elided",
+    "context": "il",
+    "typed": "san",
+    "intended": "s'en",
+    "minLetters": 4
+  },
+  {
+    "category": "min-elided",
+    "context": "il parle",
+    "typed": "dun",
+    "intended": "d'un",
+    "minLetters": 4
+  },
+  {
+    "category": "min-elided",
+    "context": "il",
+    "typed": "kè",
+    "intended": "qu'est",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "il ne",
+    "typed": "lè",
+    "intended": "l'est",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided",
+    "context": "cela",
+    "typed": "mè",
+    "intended": "m'est",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided-guard",
+    "typed": "ce",
+    "intended": "ce",
+    "minLetters": 3,
+    "never": [
+      "c'est",
+      "s'est"
+    ]
+  },
+  {
+    "category": "min-elided-guard",
+    "context": "il",
+    "typed": "se",
+    "intended": "se",
+    "minLetters": 3,
+    "never": [
+      "s'est",
+      "c'est"
+    ]
+  },
+  {
+    "category": "min-elided-guard",
+    "context": "tu",
+    "typed": "té",
+    "intended": "thé",
+    "minLetters": 3,
+    "never": [
+      "t'es"
+    ],
+    "soundPairs": "chj"
+  },
+  {
+    "category": "min-elided-guard",
+    "typed": "cé",
+    "intended": "sers",
+    "minLetters": 3,
+    "never": [
+      "c'est",
+      "s'est"
+    ],
+    "soundPairs": "chj"
+  },
+  {
+    "category": "min-elided-guard",
+    "context": "un verre d",
+    "typed": "o",
+    "intended": "eau",
+    "minLetters": 2,
+    "never": [
+      "d'eau",
+      "l'eau"
+    ]
+  },
+  {
+    "category": "min-elided-guard",
+    "context": "il dit",
+    "typed": "Cè",
+    "intended": "",
+    "minLetters": 3
+  },
+  {
+    "category": "min-elided-guard",
+    "typed": "til",
+    "intended": "",
+    "minLetters": 4
+  },
+  {
+    "category": "min-elided-guard",
+    "context": "ce qu",
+    "typed": "il",
+    "intended": "il",
+    "minLetters": 3,
+    "never": [
+      "qu'il"
+    ]
+  }
+]

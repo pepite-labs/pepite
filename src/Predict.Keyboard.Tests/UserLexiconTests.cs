@@ -122,11 +122,21 @@ public class UserLexiconTests : IDisposable
     public void Spelling_Pairs_Exact_And_Three_Letter_Prefix_Are_Top1()
     {
         _e.User = UserLexicon.Build(Array.Empty<UserWord>(), new[] { new SpellingFix("pace", "parce"), new SpellingFix("bocou", "beaucoup"), new SpellingFix("kan", "quand") });
-        Assert.Equal("parce", _e.Predict("pace", null, 8)[0].Word);
-        Assert.Equal(MatchKind.Phonetic, _e.Predict("pace", null, 8)[0].Kind);
-        Assert.Equal("beaucoup", _e.Predict("boc", null, 8)[0].Word);       // first 3 letters
-        Assert.Equal("quand", _e.Predict("kan", null, 8)[0].Word);          // a 3-letter pair, exact
-        Assert.Equal("beaucoup", _e.Predict("BOCOU", null, 8)[0].Word);     // case and accents ignored
+        var keep = _e.SameSoundMode;
+        try
+        {
+            _e.SameSoundMode = SameSoundPlacement.AfterFirst;   // 0.13.0: « Mots de même son en premier » off
+            Assert.Equal("parce", _e.Predict("pace", null, 8)[0].Word);
+            Assert.Equal(MatchKind.Phonetic, _e.Predict("pace", null, 8)[0].Kind);
+            Assert.Equal("beaucoup", _e.Predict("boc", null, 8)[0].Word);       // first 3 letters
+            Assert.Equal("quand", _e.Predict("kan", null, 8)[0].Word);          // a 3-letter pair, exact
+            Assert.Equal("beaucoup", _e.Predict("BOCOU", null, 8)[0].Word);     // case and accents ignored
+            // 0.13.0 (D43, owner 2026-12-17): on, the « Mes fautes » target still comes first, before the same-sound block
+            _e.SameSoundMode = SameSoundPlacement.First;
+            foreach (var (typed, target) in new[] { ("pace", "parce"), ("boc", "beaucoup"), ("kan", "quand"), ("BOCOU", "beaucoup") })
+                Assert.Equal(target, _e.Predict(typed, null, 8)[0].Word);
+        }
+        finally { _e.SameSoundMode = keep; }
     }
 
     [Fact]

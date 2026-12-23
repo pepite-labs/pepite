@@ -1,7 +1,7 @@
 ﻿; Pépite — installer script (plan 12, D6, D11, D13, D27 amended, D28). Inno Setup 7.1.1 (innosetup.lock.json).
 ; GPL-3.0-or-later like the rest of Pépite: an installation script is part of the Corresponding Source (GPL-3 § 1).
 ; Built by build_installer.ps1, which passes the defines below; do not compile it by hand without them:
-;   /DVersion=0.12.0 /DStageDir=<stage> /DOutDir=<release> /DTouchDate=YYYY-MM-DD /DTouchTime=HH:MM:SS
+;   /DVersion=0.13.0 /DStageDir=<stage> /DOutDir=<release> /DTouchDate=YYYY-MM-DD /DTouchTime=HH:MM:SS
 ;   [/DPrivate]  (private test build: « -test » suffix, keeps any "public": false voice pack, D28)
 ;   [/DSIGN]     (code signing, plan certum-signing: only build_installer.ps1 -Sign, which also defines the « pepite »
 ;                Sign Tool = installer\sign_local.ps1 -One $f)
@@ -236,9 +236,14 @@ Type: files; Name: "{app}\ucrtbase.dll"
 
 [Registry]
 ; start with Windows (D13, Q2): HKA = HKCU for a per-user install, HKLM for all users. The contract of the app
-; (StartupPolicy): value « Pepite-Prediction » = "<app>\Pepite.exe" --autostart. Explorer\StartupApproved is never touched.
-Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Pepite-Prediction"; ValueData: """{app}\Pepite.exe"" --autostart"; Flags: uninsdeletevalue; Tasks: demarrage
-Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Pepite-Prediction"; Flags: deletevalue; Tasks: not demarrage
+; (StartupPolicy, AutostartPolicy.RunCommand): value « Pepite-Prediction » = "<app>\Pepite.exe" --autostart.
+; Explorer\StartupApproved (D41): Setup never writes it; the uninstaller deletes our own entry (DeleteOwnStartupValues); the
+; app deletes the HKCU entry when « Démarrer Pépite avec Windows » is turned on in Réglages.
+; At an upgrade that keeps the previous choices, a Run value removed on purpose (the Réglages box, an administrator) is
+; not written back (AutostartTurnedOff), and one added on purpose to an install made without the task (the Réglages
+; box of a per-user install) is not deleted (AutostartTurnedOn); the tasks page or an explicit /TASKS decides otherwise.
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Pepite-Prediction"; ValueData: """{app}\Pepite.exe"" --autostart"; Flags: uninsdeletevalue; Tasks: demarrage; Check: not AutostartTurnedOff
+Root: HKA; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Pepite-Prediction"; Flags: deletevalue; Tasks: not demarrage; Check: not AutostartTurnedOn
 ; .pepite -> « Profils Pépite » (Q3): Pepite.exe --import "<file>" (the path is never taken as the prediction database)
 Root: HKA; Subkey: "Software\Classes\.pepite"; ValueType: string; ValueName: ""; ValueData: "Pepite-Prediction.Profils"; Flags: uninsdeletevalue; Tasks: pepite
 Root: HKA; Subkey: "Software\Classes\.pepite\OpenWithProgids"; ValueType: string; ValueName: "Pepite-Prediction.Profils"; ValueData: ""; Flags: uninsdeletevalue; Tasks: pepite
@@ -261,6 +266,9 @@ Filename: "{app}\Pepite.exe"; Description: "Lancer Pépite"; Flags: postinstall 
 [Code]
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{{#AppIdGuid}}_is1';
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  ApprovedKey = 'Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run';
+  RunValueName = 'Pepite-Prediction';
   InstanceMutex = 'Local\Pepite-Prediction.Instance';
   QuitEvent = 'Local\Pepite-Prediction.Quit';
   EVENT_MODIFY_STATE = $0002;
@@ -324,6 +332,8 @@ var
   ChangeChoices: TNewCheckBox;
   { a Pépite of this session was running when the install began (R6) }
   PepiteWasRunning: Boolean;
+  { D41: the Run value « Pepite-Prediction » of this install mode existed before Setup changed anything }
+  RunValueBefore: Boolean;
 
 { ---------------------------------------------------------------- file-system trust }
 
@@ -503,6 +513,12 @@ begin
     Result := False;
     Exit;
   end;
+  { D41: read before the [Registry] section runs (AutostartTurnedOff) }
+  if IsAdminInstallMode then
+    RunValueBefore := RegValueExists(HKLM64, RunKey, RunValueName)
+  else
+    RunValueBefore := RegValueExists(HKCU, RunKey, RunValueName);
+  Log(Format('autostart: Run value before setup %d', [Ord(RunValueBefore)]));
   Result := CheckInstalledVersion();
 end;
 
@@ -633,6 +649,23 @@ begin
     Result := WizardIsTaskSelected(Name);
 end;
 
+{ D41: an upgrade that keeps the previous choices (no tasks page, no /TASKS) of an install made with « demarrage », whose
+  Run value is gone (unticked in Réglages for a per-user install, or deleted by an administrator): the value is not
+  written back. The tasks page or /TASKS is an explicit choice and wins. }
+function AutostartTurnedOff(): Boolean;
+begin
+  Result := IsUpgrade and PrevTasksKnown and not TasksPageSeen and (CmdValue('TASKS') = '') and
+    (Pos(',demarrage,', ',' + Lowercase(PrevTasks) + ',') > 0) and not RunValueBefore;
+end;
+
+{ D41, the mirror case: an upgrade that keeps the previous choices of an install made WITHOUT « demarrage », whose Run
+  value exists (ticked in Réglages for a per-user install, or added by an administrator): the value is not deleted. }
+function AutostartTurnedOn(): Boolean;
+begin
+  Result := IsUpgrade and PrevTasksKnown and not TasksPageSeen and (CmdValue('TASKS') = '') and
+    (Pos(',demarrage,', ',' + Lowercase(PrevTasks) + ',') = 0) and RunValueBefore;
+end;
+
 function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoTypeInfo, MemoComponentsInfo,
   MemoGroupInfo, MemoTasksInfo: String): String;
 var
@@ -669,7 +702,7 @@ begin
   if WizardIsComponentSelected('voix\pierre') then Comps := Comps + ', voix Pierre';
 #endif
   Tasks := '';
-  if PrevTaskOn('demarrage') then Tasks := Tasks + ', démarrer avec Windows';
+  if (PrevTaskOn('demarrage') and not AutostartTurnedOff) or AutostartTurnedOn then Tasks := Tasks + ', démarrer avec Windows';
   if PrevTaskOn('pepite') then Tasks := Tasks + ', ouvrir les fichiers .pepite';
   if PrevTaskOn('bureau') then Tasks := Tasks + ', icône sur le Bureau';
   if Tasks = '' then Tasks := 'aucune' else Tasks := Copy(Tasks, 3, MaxInt);
@@ -690,7 +723,18 @@ var
   H: Integer;
 begin
   if CurPageID = wpSelectTasks then
+  begin
+    { D41: at an upgrade (« Modifier les choix »), the « demarrage » tick shows the account's current choice — the Run
+      value before Setup (the Réglages box may have changed it since the last install); an explicit /TASKS wins }
+    if IsUpgrade and not TasksPageSeen and (CmdValue('TASKS') = '') then
+    begin
+      if RunValueBefore then
+        WizardSelectTasks('demarrage')
+      else
+        WizardSelectTasks('!demarrage');
+    end;
     TasksPageSeen := True;
+  end;
   if IsUpgrade and (CurPageID = UpgradePage.ID) then
   begin
     UpgradeText.Caption := UpgradeSummary();
@@ -872,7 +916,8 @@ begin
 end;
 
 { R6 (plan installer-upgrade): a silent upgrade closed the Pépite of this session (CloseRunningPepite); start it again,
-  not elevated (ExecAsOriginalUser: the account that ran the setup; already elevated -> as it is, hence /NOLANCER).
+  with the after-update flag (D41: the app's start-with-Windows gate never stops this start, even for an account that
+  turned the Réglages box off), not elevated (ExecAsOriginalUser: the account that ran the setup; already elevated -> as it is, hence /NOLANCER).
   As SYSTEM the user's copy lives in another session's Local\ namespace: never seen as running, nothing restarted (the
   Run key starts the new version at the next logon). The exit code never depends on it. }
 procedure RestartAfterSilentInstall();
@@ -892,7 +937,7 @@ begin
     Exit;
   end;
   try
-    if ExecAsOriginalUser(ExpandConstant('{app}\Pepite.exe'), '--autostart', '', SW_SHOWNORMAL, ewNoWait, Rc) then
+    if ExecAsOriginalUser(ExpandConstant('{app}\Pepite.exe'), '--autostart --after-update', '', SW_SHOWNORMAL, ewNoWait, Rc) then
       Log('restart: started')
     else
       Log(Format('restart: failed %d', [Rc]));
@@ -945,12 +990,39 @@ begin
   end;
 end;
 
+{ D41: our own Run value and Explorer\StartupApproved\Run entry (Windows' switch for it): HKCU for a per-user install,
+  HKLM for all users. Setup never writes StartupApproved. The Run value is deleted here too: uninsdeletevalue covers it
+  only when Setup wrote it, and a per-user install made without « demarrage » may have one written by the Réglages box
+  (an administrator's own HKLM value of an all-users install is ours by name as well). The uninstaller leaves no
+  Pepite-Prediction value behind (other accounts' HKCU entries of an all-users install are out of reach, and start
+  nothing without the Run value). }
+procedure DeleteOwnStartupValues();
+var
+  Root: Integer;
+  Hive: String;
+begin
+  if IsAdminInstallMode then
+  begin
+    Root := HKLM64;
+    Hive := 'HKLM';
+  end else begin
+    Root := HKCU;
+    Hive := 'HKCU';
+  end;
+  if RegValueExists(Root, RunKey, RunValueName) and RegDeleteValue(Root, RunKey, RunValueName) then
+    Log('uninstall: Run value deleted (' + Hive + ')');
+  if RegValueExists(Root, ApprovedKey, RunValueName) and RegDeleteValue(Root, ApprovedKey, RunValueName) then
+    Log('uninstall: StartupApproved entry deleted (' + Hive + ')');
+end;
+
 { The pupils' data is never deleted without an explicit choice: interactive questions (default « Non »), or the silent
   switches /SUPPRIMERDONNEES (this account's settings, profiles, words, backups) and /SUPPRIMERCONFIG (the machine file). }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Data, Config: Boolean;
 begin
+  if CurUninstallStep = usUninstall then
+    DeleteOwnStartupValues();
   if CurUninstallStep <> usPostUninstall then
     Exit;
   if UninstallSilent then

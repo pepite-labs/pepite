@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Les petites améliorations de Pépite 0.13 : le ✓ sur a, à, y et ô, « oss » qui donne os, et des mots mieux lus par les voix Siwis et Pierre.">
+<title>Pépite — petites améliorations de la 0.13</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.13.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Les barres de img/ sont de vraies barres : les mots que propose le moteur de la version 0.13.0
+     (Predict.Cli --probe, 17 décembre 2026), dessinés par Pepite.exe --render-bar --dpi 144 --no-pictures
+     --probe-kinds (couleur de chaque mot telle que le moteur la donne), sans pictogramme.
+     Le ✓ de « il a » : dessin avec --mark known.
+     Licence : CC BY-SA 4.0. Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
+<!-- 0.13.0 : écrit le 17 décembre 2026 ; la date de publication n'est pas encore fixée. Avant la publication,
+     remplacer « [DATE À FIXER] » (et datetime="2026-12") par la date de publication. Ne pas déployer le site
+     avant la publication de la 0.13.0 (l'id « v0-13-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.13.0 n'est pas publiée). -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#une-lettre">Le ✓ sur a, à, y, ô</a></li>
+      <li><a href="#oss">«&#8239;oss&#8239;» donne os</a></li>
+      <li><a href="#e-muet">Le e muet oublié</a></li>
+      <li><a href="#voix">Des mots mieux lus</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Les petites améliorations de la 0.13</h1>
+<p class="chapeau" id="v0-13-0">À côté des grandes nouveautés, Pépite 0.13.0 apporte quelques améliorations plus discrètes. Chacune en quelques lignes.</p>
+<p class="petit">Page publiée le <time datetime="2026-12">[DATE À FIXER]</time>. Pépite 0.13 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="liste">Version 0.13.0 (<time datetime="2026-12">[DATE À FIXER]</time>)</h2>
+<p>Les grandes nouveautés de cette version ont chacune leur page&#8239;: <a href="../mots-de-meme-son-en-premier/index.html">les mots de même son (homophones) en premier</a>, <a href="../sons-e-u-ou/index.html">les sons é / è et u / ou</a>, <a href="../g-j-lettre/index.html">la case g / j (lettre)</a>, <a href="../avant-n-lettres-c-est/index.html">c'est, j'ai, qu'il… avant N lettres</a>, <a href="../trois-lettres-nouveaux-profils/index.html">3 lettres pour les nouveaux profils</a> et <a href="../demarrer-avec-windows/index.html">démarrer Pépite avec Windows</a>.</p>
+<p>Avant N lettres, un «&#8239;e&#8239;» seul à la fin se prononce maintenant&#8239;: <q>ge</q> donne <b>je</b>, <q>ke</q> donne <b>que</b> (<a href="../avant-n-lettres-c-est/index.html#e-final">ge → je</a>).</p>
+
+<h3 id="une-lettre">Le ✓ sur a, à, y et ô</h3>
+<p>Les mots d'une seule lettre <q>a</q>, <q>à</q>, <q>y</q> et <q>ô</q> ont maintenant le rond ✓, comme les autres mots&#8239;; <q>j'y</q> et <q>jusqu'à</q> aussi. Le ✓ dit que le mot existe, pas qu'il est le bon dans la phrase&#8239;: <q>a</q> ou <q>à</q>, l'élève relit sa phrase. Les autres lettres seules (<q>b</q>, <q>x</q>) n'ont toujours pas de rond.</p>
+<figure class="capture"><img src="img/a-coche.png" width="547" height="67" alt="Après il a : le rond ✓, puis a en bleu, à en vert, ah et as en bleu, ha en vert, puis avait, aurait et arrive en bleu."><figcaption><q>il a</q>&#8239;: le rond ✓.</figcaption></figure>
+
+<h3 id="oss">«&#8239;oss&#8239;» donne os</h3>
+<p>Des lettres qui finissent par «&#8239;ss&#8239;» ou «&#8239;sse&#8239;» gardent leur son «&#8239;s&#8239;»&#8239;: <q>oss</q> donne <b>os</b> et <b>hausse</b>, jamais <b>au</b> ou <b>eau</b>.</p>
+<figure class="capture"><img src="img/oss.png" width="869" height="67" alt="Après oss en début de phrase : Os et Hausse en vert, puis Osseux, Ossements, Osselets, Osseuse, Ossature et Osseuses en bleu."><figcaption><q>oss</q>&#8239;: <b>os</b> et <b>hausse</b> d'abord.</figcaption></figure>
+
+<h3 id="e-muet">Le «&#8239;e&#8239;» muet oublié</h3>
+<p>Quand l'élève oublie le «&#8239;e&#8239;» muet d'un mot, Pépite trouve quand même le mot qui se dit comme ses lettres avec ce «&#8239;e&#8239;»&#8239;: <q>fam</q> donne <b>femme</b>, <q>kom</q> donne <b>comme</b>, <q>telefon</q> donne <b>téléphone</b>. Ces mots viennent avec les mots de même son, le plus souvent en vert&#8239;: dans la barre, avant N lettres et dans la liste du rond ≈. Des lettres qui sont déjà un mot (<q>bon</q>, <q>son</q>) ne changent pas.</p>
+
+<h3 id="voix">Des mots mieux lus</h3>
+<p>Les voix Siwis et Pierre lisaient mal quelques mots. Elles disent maintenant bien <b>laid</b> (le «&#8239;d&#8239;» est muet), <b>il s'assied</b>, <b>assieds-toi</b>, <b>elle coud</b> et <b>il moud</b>. Les voix de Windows ne changent pas.</p>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/orthographe.html#quand">quand le rond apparaît</a> et <a href="{LATEST}/aide/reglages.html#voix">les voix</a>.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

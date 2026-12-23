@@ -207,12 +207,15 @@ internal sealed class ProfileStore
 
     /// <summary>The profiles folder cannot be used this session (<see cref="ProfileMigration.OpenStores"/>): one
     /// « Mon profil » with <paramref name="layer"/>, kept in memory only — every file store is read-only, no backup.</summary>
-    public void LoadInMemory(JsonObject layer, string why)
+    /// <param name="defaultsRevision">0.13.0 (D36 amended): <see cref="AppSettings.LegacyDefaults"/> for the settings of an
+    /// older version.</param>
+    public void LoadInMemory(JsonObject layer, string why, int defaultsRevision = AppSettings.CurrentDefaults)
     {
         _list.Clear();
         _index.MakeReadOnly();
         InMemory = true;
-        var p = new Profile(Profile.NewId(), Strings.DefaultProfileName, Avatar.Default, _utcNow(), Json.Clone(layer));
+        var p = new Profile(Profile.NewId(), Strings.DefaultProfileName, Avatar.Default, _utcNow(), Json.Clone(layer),
+                            DefaultsRevision: defaultsRevision);
         var file = new JsonFileStore(Path.Combine(_dir, p.Id, ProfileFile), _log, "profiles", moveBadAside: false, schema: Profile.Schema);
         file.MakeReadOnly();
         _list.Add(new ProfileEntry(p, file, false));
@@ -278,15 +281,18 @@ internal sealed class ProfileStore
 
     /// <summary>Add a profile at the end. <paramref name="id"/> = <see cref="Profile.ClassId"/> for « Classe » (first), or
     /// a free pupil id (an import keeps the file's id when it can). A new pupil is offered on this PC when this PC has a
-    /// list (« Profils proposés sur ce poste »): a profile the teacher just made must not be missing from « Qui es-tu ? ».</summary>
-    public ProfileEntry Add(string name, Avatar avatar, JsonObject? layer = null, string? id = null)
+    /// list (« Profils proposés sur ce poste »): a profile the teacher just made must not be missing from « Qui es-tu ? ».
+    /// <paramref name="defaultsRevision"/> (0.13.0, D36 amended): null = a new profile (<see cref="AppSettings.CurrentDefaults"/>);
+    /// an import passes the file's.</summary>
+    public ProfileEntry Add(string name, Avatar avatar, JsonObject? layer = null, string? id = null, int? defaultsRevision = null)
     {
         if (!CanAdd) throw new InvalidOperationException($"at most {Profile.MaxProfiles} profiles");
         if (CheckName(name) is { } why) throw new ArgumentException($"name refused: {why}");
         if (id == Profile.ClassId && Class != null) throw new InvalidOperationException("« Classe » exists");
         if (id != null && (!Profile.IsValidId(id) || Get(id) != null || Directory.Exists(Path.Combine(_dir, id)) && !InMemory))
             throw new ArgumentException("id not usable: " + id);
-        var p = new Profile(id ?? Profile.NewId(TakenIds()), Profile.CleanName(name), avatar, _utcNow(), Json.Clone(layer));
+        var p = new Profile(id ?? Profile.NewId(TakenIds()), Profile.CleanName(name), avatar, _utcNow(), Json.Clone(layer),
+                            DefaultsRevision: defaultsRevision ?? AppSettings.CurrentDefaults);
         var e = NewEntry(p);
         if (p.IsClass) _list.Insert(0, e); else _list.Add(e);
         if (!p.IsClass && Policy.OfferedOn(MachineName) is { } offered) Policy = Policy.WithOffered(MachineName, offered.Append(p.Id));
@@ -321,12 +327,14 @@ internal sealed class ProfileStore
     }
 
     /// <summary>Import « Remplacer » (plan 09B): the profile keeps its id (and its place, and stays active if it is), the
-    /// file's name, picture and settings replace its own.</summary>
-    public void Replace(string id, string name, Avatar avatar, JsonObject layer)
+    /// file's name, picture and settings replace its own — and the file's <see cref="Profile.DefaultsRevision"/> when given
+    /// (0.13.0: an old file's profile keeps « Proposer des mots après » 1).</summary>
+    public void Replace(string id, string name, Avatar avatar, JsonObject layer, int? defaultsRevision = null)
     {
         var e = Writable(id);
         if (CheckName(name, id) is { } why) throw new ArgumentException($"name refused: {why}");
-        e.Profile = e.Profile with { Name = Profile.CleanName(name), Avatar = avatar, Layer = Json.Clone(layer) };
+        e.Profile = e.Profile with { Name = Profile.CleanName(name), Avatar = avatar, Layer = Json.Clone(layer),
+                                     DefaultsRevision = defaultsRevision ?? e.Profile.DefaultsRevision };
         SaveProfile(e);
         _log?.Invoke($"profiles: replaced {id}");
     }
@@ -347,22 +355,24 @@ internal sealed class ProfileStore
         SaveProfile(e);
     }
 
-    /// <summary>Replace a profile's settings layer (its differences from what it inherits).</summary>
-    public void SetLayer(string id, JsonObject layer)
+    /// <summary>Replace a profile's settings layer (its differences from what it inherits); with
+    /// <paramref name="defaultsRevision"/> (« Remplacer la classe de ce poste »), its built-in defaults too.</summary>
+    public void SetLayer(string id, JsonObject layer, int? defaultsRevision = null)
     {
         var e = Writable(id);
-        e.Profile = e.Profile with { Layer = Json.Clone(layer) };
+        e.Profile = e.Profile with { Layer = Json.Clone(layer), DefaultsRevision = defaultsRevision ?? e.Profile.DefaultsRevision };
         SaveProfile(e);
     }
 
-    /// <summary>« Dupliquer »: an independent copy (same picture, same settings layer), after the original.</summary>
+    /// <summary>« Dupliquer »: an independent copy (same picture, same settings layer, same built-in defaults: a copy behaves
+    /// as the original), after the original.</summary>
     public ProfileEntry Duplicate(string id, string name)
     {
         var src = Writable(id);
         if (!CanAdd) throw new InvalidOperationException($"at most {Profile.MaxProfiles} profiles");
         if (CheckName(name) is { } why) throw new ArgumentException($"name refused: {why}");
         var p = new Profile(Profile.NewId(TakenIds()), Profile.CleanName(name), src.Profile.Avatar, _utcNow(),
-                            Json.Clone(src.Profile.Layer));
+                            Json.Clone(src.Profile.Layer), DefaultsRevision: src.Profile.DefaultsRevision);
         var e = NewEntry(p);
         _list.Insert(_list.IndexOf(src) + 1, e);
         if (Policy.OfferedOn(MachineName) is { } offered) Policy = Policy.WithOffered(MachineName, offered.Append(p.Id));

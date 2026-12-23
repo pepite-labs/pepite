@@ -309,6 +309,10 @@ internal sealed class KeyboardController : IDisposable
         _spellingOn = s.SpellingIndicator;
         _minLetters = s.MinLetters;
         _sameSoundPages = s.SameSoundPages;   // 0.12.0 (D39)
+        // 0.13.0 (D43): « Mots de même son en premier (homophones) » — the block first, or the 0.11.2 placement when off
+        var ssMode = s.SameSoundFirst ? SameSoundPlacement.First : SameSoundPlacement.AfterFirst;
+        if (ssMode != _engine.SameSoundMode) Log?.Invoke($"same-sound first: {(s.SameSoundFirst ? "on" : "off")}");
+        _engine.SameSoundMode = ssMode;
         if (!_sameSoundPages && _pages != null)
         {
             // turned off while a page shows: the bar goes (the next key rebuilds it without arrows)

@@ -3,3 +3,4 @@
 # Add the version here in the release-preparation commit of a signed release (its CI build runs with -SignedRelease).
 0.11.4
 0.12.0
+0.13.0

@@ -60,6 +60,62 @@ public class EspeakGoldenTests
         Assert.Equal(Ids("J'ai oublié."), Ids("J’ai oublié."));
     }
 
+    [Theory]
+    [InlineData("laid", "lˈɛ")]
+    [InlineData("laids", "lˈɛ")]
+    [InlineData("il est laid", "il ɛ lˈɛ")]
+    [InlineData("un laid individu", "œ̃ lˈɛt ɛ̃dividˈy")]
+    [InlineData("les laids enfants", "le- lˈɛz ɑ̃fˈɑ̃")]
+    [InlineData("il s'assied à côté", "il sasjˈe a kotˈe")]
+    [InlineData("cela lui sied à merveille", "səlˌa lyˌi sjˈe a mɛʁvˈɛj")]
+    [InlineData("il se rassied aussitôt", "il sə- ʁasjˈe ositˈoː")]
+    [InlineData("cela messied à", "səlˌa mɛsjˈe ˈa")]
+    [InlineData("Tu t'assieds ici.", "ty tasjˈez isˈi")]
+    [InlineData("Rassieds-toi.", "ʁasjˈetwˈa")]
+    [InlineData("coud-il", "kˈutˈil")]
+    [InlineData("demi-muid", "dəmˈimyˈi")]
+    [InlineData("Il s'assied.", "il sasjˈe")]
+    [InlineData("Il s’assied.", "il sasjˈe")]
+    [InlineData("Assieds-toi.", "asjˈetwˈa")]
+    [InlineData("cela lui sied", "səlˌa lyˌi sjˈe")]
+    [InlineData("il se rassied.", "il sə- ʁasjˈe")]
+    [InlineData("il messied", "il mɛsjˈe")]
+    [InlineData("elle coud une robe.", "ɛl kˈu yn ʁˈɔb")]
+    [InlineData("il moud le café.", "il mˈu lə- kafˈe")]
+    [InlineData("un muid", "œ̃ myˈi")]
+    [InlineData("plaid", "plˈɛd")]
+    [InlineData("laide", "lˈɛd")]
+    [InlineData("laideur", "lɛdˈœʁ")]
+    [InlineData("assiette", "asjˈɛt")]
+    public void Respelt_Words_Are_Read_As_French(string text, string phonemes)
+    {
+        EspeakNative.Initialize(Data);
+        var got = string.Join(" | ", EspeakNative.Clauses(TextCleanup.ForEspeak(text), "fr").Select(c => c.Phonemes));
+        Assert.Equal(phonemes, got);
+        Assert.DoesNotContain("(en)", got);
+    }
+
+    /// <summary>Text ending right after a digit: espeak 1.52.0.1 returns « 5 – 2 » as « 5 » with the pointer left on the
+    /// empty rest, and holds « 2 » back. A caller that stops there leaks it into the next call (« 7 » read « 27 »);
+    /// Clauses loops until espeak sets the pointer to null (as espeakbridge.c does), which flushes it.</summary>
+    [Theory]
+    [InlineData("5 – 2", "dˈø")]
+    [InlineData("5, 2", "dˈø")]
+    [InlineData("5 ; 2", "dˈø")]
+    [InlineData("5 : 2", "dˈø")]
+    [InlineData("J'ai 8 ans", "ˈɑ̃")]
+    [InlineData("7", "sˈɛt")]
+    public void A_Trailing_Number_Is_Spoken_And_Does_Not_Leak(string text, string lastPhonemes)
+    {
+        EspeakNative.Initialize(Data);
+        string Read(string t) => string.Join(" | ", EspeakNative.Clauses(TextCleanup.ForEspeak(t), "fr").Select(c => c.Phonemes));
+        var bonjour = Read("bonjour");
+        Assert.EndsWith(lastPhonemes, Read(text));
+        Assert.Equal("sˈɛt", Read("7"));
+        Read(text);
+        Assert.Equal(bonjour, Read("bonjour"));
+    }
+
     [Fact]
     public void Missing_Data_Is_An_Error_Not_An_Exit()
     {

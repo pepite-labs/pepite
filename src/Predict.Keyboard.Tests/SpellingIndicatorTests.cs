@@ -283,7 +283,7 @@ public class SpellingIndicatorTests : IDisposable
     [Fact]
     public void Never_Marked_Where_The_Letters_Cannot_Be_Judged()
     {
-        Assert.Equal(SpellingMark.None, Fin("a"));                                // one letter
+        Assert.Equal(SpellingMark.None, Fin("m"));                                // a letter: never ≈ nor ? (« ma » sounds near)
         Assert.Equal(SpellingMark.None, Fin("SNCB"));                             // acronym
         Assert.Equal(SpellingMark.None, Fin("XQ"));
         Assert.Equal(SpellingMark.None, Fin("xqzt", digit: true));                // « 3xqzt »
@@ -295,6 +295,70 @@ public class SpellingIndicatorTests : IDisposable
         Assert.Equal(SpellingMark.None, Fin("xqzt", before: '@'));                // an address, a path
         Assert.Equal(SpellingMark.None, Fin("xqzt", after: '/'));
         Assert.Equal(SpellingMark.None, Fin("be", before: '.'));                  // « ecole.be »
+    }
+
+    /// <summary>Owner 2026-12-11 (D12 amendment): the one-letter words « a », « à », « y », « ô » get ✓ like any other word
+    /// (while typing and finished) when the reference knows them; the other letters — even those the reference holds as a
+    /// letter's name (« b », « x ») or a bare elision form (« l ») — get no mark at all; a lone capital is judged at a
+    /// sentence start only (plan 10C), never inside a sentence (an initial).</summary>
+    [Fact]
+    public void One_Letter_Words_Get_A_Tick_Other_Letters_Nothing()
+    {
+        string db = Path.Combine(Path.GetTempPath(), "spell1-" + Guid.NewGuid().ToString("N") + ".sqlite");
+        using (var con = new SqliteConnection($"Data Source={db}"))
+        {
+            con.Open();
+            using var cmd = con.CreateCommand();
+            cmd.CommandText = "CREATE TABLE words (ortho TEXT, phon TEXT, freq REAL);" +
+                "INSERT INTO words VALUES ('a','a',6350),('à','a',19209),('y','i',4346),('ô','o',33),('b','be',32),('x','iks',7)," +
+                "('l','l',78),('j','Z',64),('il','il',13000),('le','l°',20000),('ma','ma',2000)";
+            cmd.ExecuteNonQuery();
+        }
+        SqliteConnection.ClearAllPools();
+        try
+        {
+            using var e = PredictionEngine.Load(db);
+            SpellingMark F(string w, bool start = false, char before = ' ', char after = ' ', string? prev = "il") =>
+                SpellingIndicator.Finished(new FinishedWord(w, before, after, start ? null : prev, start), x => e.Check(x));
+            SpellingMark T(string w, bool start = false) =>
+                SpellingIndicator.Typing(new FinishedWord(w, ' ', '\0', start ? null : "il", start), x => e.KnowsForMark(x, start));
+            foreach (var w in new[] { "a", "à", "y", "ô" })
+            {
+                Assert.Equal(SpellingMark.Known, F(w));                           // finished
+                Assert.Equal(SpellingMark.Known, T(w));                           // while typing
+            }
+            Assert.Equal(SpellingMark.Known, F("a", after: '.'));                 // « il a. »: ✓ even before the space
+            Assert.Equal(SpellingMark.Known, F("y", before: '\'', prev: "j"));    // « j'y »: after an elision, checked
+            Assert.Equal(SpellingMark.Known, F("à", before: '\'', prev: "jusqu")); // « jusqu'à »
+            foreach (var w in new[] { "b", "x", "c", "l", "j", "m" })            // known letters or not: never a mark
+            {
+                Assert.Equal(SpellingMark.None, F(w));
+                Assert.Equal(SpellingMark.None, T(w));
+            }
+            Assert.Equal(SpellingMark.None, F("c", after: ')'));                  // a list label « c) »
+            // capitals: at a sentence start judged as lowercase (plan 10C), inside a sentence an initial
+            Assert.Equal(SpellingMark.Known, F("A", start: true));
+            Assert.Equal(SpellingMark.Known, T("A", start: true));
+            Assert.Equal(SpellingMark.Known, F("À", start: true));
+            Assert.Equal(SpellingMark.None, F("A"));
+            Assert.Equal(SpellingMark.None, T("A"));
+            Assert.Equal(SpellingMark.None, F("J", after: '.'));                  // « J. Dupont »
+            Assert.Equal(SpellingMark.None, F("B", start: true));                 // a letter at a sentence start: nothing
+            // every other exclusion unchanged
+            Assert.Equal(SpellingMark.None, F("l", after: '\''));                 // « l' »
+            Assert.Equal(SpellingMark.None, F("j", after: '’'));                  // « j' »
+            Assert.Equal(SpellingMark.None, F("a", after: '-'));                  // « a-t-il »
+            Assert.Equal(SpellingMark.None, F("y", before: '-'));                 // « vas-y »
+            Assert.Equal(SpellingMark.None, SpellingIndicator.Finished(new FinishedWord("a", '\0', ' ', null, false, AfterDigit: true), x => e.Check(x)));   // « 3a »
+            Assert.Equal(SpellingMark.None, SpellingIndicator.Finished(new FinishedWord("a", ' ', ' ', null, false, Split: true), x => e.Check(x)));
+            Assert.Equal(SpellingMark.None, F("a", before: '@'));                 // an address
+            Assert.Equal(SpellingMark.None, F("y", before: '.'));                 // « ecole.y »
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            try { File.Delete(db); } catch (IOException) { }
+        }
     }
 
     [Fact]

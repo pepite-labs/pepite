@@ -365,5 +365,255 @@
       "bébé",
       "beau"
     ]
+  },
+  {
+    "category": "min-vowel",
+    "context": "il a",
+    "typed": "u",
+    "intended": "eu",
+    "minLetters": 3,
+    "soundPairs": "chj,ee",
+    "never": [
+      "ou",
+      "où",
+      "hou",
+      "houx"
+    ]
+  },
+  {
+    "category": "min-vowel",
+    "context": "tu viens",
+    "typed": "u",
+    "intended": "ou",
+    "minLetters": 3,
+    "soundPairs": "chj,ee,uou",
+    "also": "eu"
+  },
+  {
+    "category": "min-vowel",
+    "context": "c'est",
+    "typed": "tu",
+    "intended": "tu",
+    "minLetters": 3,
+    "soundPairs": "chj,ee",
+    "never": [
+      "tout",
+      "toux"
+    ]
+  },
+  {
+    "category": "min-vowel",
+    "context": "c'est",
+    "typed": "tu",
+    "intended": "tout",
+    "minLetters": 3,
+    "soundPairs": "chj,ee,uou"
+  },
+  {
+    "category": "min-vowel",
+    "context": "je vois",
+    "typed": "tè",
+    "intended": "tes",
+    "minLetters": 3,
+    "soundPairs": "chj",
+    "never": [
+      "thé"
+    ]
+  },
+  {
+    "category": "min-vowel",
+    "context": "je bois du",
+    "typed": "té",
+    "intended": "thé",
+    "minLetters": 3,
+    "soundPairs": "chj",
+    "never": [
+      "tes",
+      "tait"
+    ]
+  },
+  {
+    "category": "min-vowel",
+    "context": "je bois du",
+    "typed": "té",
+    "intended": "thé",
+    "minLetters": 3,
+    "soundPairs": "chj,ee",
+    "also": "tes"
+  },
+  {
+    "category": "min-vowel",
+    "context": "un",
+    "typed": "lé",
+    "intended": "lé",
+    "minLetters": 3,
+    "soundPairs": "chj",
+    "never": [
+      "les",
+      "lait"
+    ]
+  },
+  {
+    "category": "min-vowel",
+    "context": "je bois du",
+    "typed": "lé",
+    "intended": "lait",
+    "minLetters": 3,
+    "soundPairs": "chj,ee"
+  },
+  {
+    "category": "min-vowel",
+    "context": "je bois du",
+    "typed": "lè",
+    "intended": "lait",
+    "minLetters": 3,
+    "soundPairs": "chj",
+    "also": "les"
+  },
+  {
+    "category": "min-lone-e",
+    "typed": "ge",
+    "intended": "je",
+    "minLetters": 3,
+    "never": [
+      "ja",
+      "jou",
+      "geai",
+      "jeu"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "et moi,",
+    "typed": "ge",
+    "intended": "je",
+    "minLetters": 3,
+    "never": [
+      "jeu",
+      "geai"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "je pense",
+    "typed": "ke",
+    "intended": "que",
+    "minLetters": 3,
+    "never": [
+      "queue"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "je veux",
+    "typed": "ce",
+    "intended": "ce",
+    "also": "se",
+    "minLetters": 3,
+    "never": [
+      "ceux",
+      "c'est"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "il",
+    "typed": "se",
+    "intended": "se",
+    "also": "ce",
+    "minLetters": 3,
+    "never": [
+      "ses",
+      "s'est"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "je prends",
+    "typed": "le",
+    "intended": "le",
+    "minLetters": 3,
+    "never": [
+      "les",
+      "lait"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "il",
+    "typed": "me",
+    "intended": "me",
+    "minLetters": 3,
+    "never": [
+      "mes"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "un verre",
+    "typed": "de",
+    "intended": "de",
+    "minLetters": 3,
+    "never": [
+      "des",
+      "deux",
+      "dé"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "typed": "je",
+    "intended": "je",
+    "minLetters": 3,
+    "never": [
+      "jeu"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "un",
+    "typed": "geu",
+    "intended": "jeu",
+    "minLetters": 4,
+    "never": [
+      "je"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "les",
+    "typed": "deu",
+    "intended": "deux",
+    "minLetters": 4,
+    "never": [
+      "de"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "je vois",
+    "typed": "les",
+    "intended": "les",
+    "minLetters": 4,
+    "never": [
+      "le"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "je pense",
+    "typed": "que",
+    "intended": "que",
+    "minLetters": 4,
+    "never": [
+      "queue"
+    ]
+  },
+  {
+    "category": "min-lone-e",
+    "context": "les",
+    "typed": "gen",
+    "intended": "gens",
+    "minLetters": 4
   }
 ]

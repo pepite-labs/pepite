@@ -177,7 +177,9 @@ internal static class GrammarEval
     /// <summary>The sound-alike siblings of a lexicon word: another lexicon form of one of its lemmas with the same
     /// <see cref="PhoneticKey.Fold"/> whose analysis differs in number, gender, person, Q / Y / 2p or participle
     /// agreement — or another member of its homophone family. Null when there is none. The class is the one of the most
-    /// frequent sibling, which is also the one typed in swap mode.</summary>
+    /// frequent sibling, which is also the one typed in swap mode. 0.12.x (plan sound-key-vowels, D40): on purpose the coarse
+    /// fold, without the vowel nibbles — mangé / manger / mangez stay siblings (the P-auto set measures those spelling-level
+    /// classes, not the pupil's vowel pairs).</summary>
     internal static SibInfo? SiblingsOf(PredictionEngine eng, GrammarLexicon g, string w)
     {
         var fam = HomophoneFamilies.Of(w);   // 10D-1: the table moved to Predict.Core

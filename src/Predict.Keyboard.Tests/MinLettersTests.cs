@@ -10,7 +10,8 @@ using Xunit;
 namespace Predict.Keyboard.Tests;
 
 /// <summary>0.12.0 (teacher feedback, plan teacher-feedback-0.12 I3, D36): « Proposer des mots après N lettres » —
-/// <c>words.minLetters</c> in the settings model (default 1, 0–4 in a file, clamped, absent = 1), inherited from « Classe »
+/// <c>words.minLetters</c> in the settings model (default 3 since 0.13.0, 1 for the profiles made before — see
+/// <see cref="MinLettersDefaultTests"/>; 0–4 in a file, clamped, absent = the default), inherited from « Classe »
 /// and lockable like any <c>words.*</c> leaf; <see cref="KeyboardPolicy.Below"/> and <see cref="KeyboardPolicy.QueryFor"/>
 /// (the decision table of <c>KeyboardController.Update</c>), and the tracker + engine path on a small fixture database.</summary>
 public class MinLettersTests : IDisposable
@@ -49,12 +50,14 @@ public class MinLettersTests : IDisposable
     // ---- settings
 
     [Fact]
-    public void Default_Is_One_And_Absent_Means_One()
+    public void Default_Is_Three_And_Absent_Means_The_Default()
     {
-        Assert.Equal(1, new AppSettings().MinLetters);
-        Assert.Equal(1, AppSettings.FromJson(null).MinLetters);
-        Assert.Equal(1, AppSettings.FromJson(J(@"{""words"":{""count"":5}}")).MinLetters);   // a file from before 0.12.0
-        Assert.Equal(1, (int)new AppSettings().ToJson()["words"]!["minLetters"]!);
+        // 0.13.0 (D36 amended): 3 for the current built-in defaults; a legacy profile's built-in layer gives 1
+        Assert.Equal(3, new AppSettings().MinLetters);
+        Assert.Equal(3, AppSettings.FromJson(null).MinLetters);
+        Assert.Equal(3, AppSettings.FromJson(J(@"{""words"":{""count"":5}}")).MinLetters);
+        Assert.Equal(1, AppSettings.FromJson(J(@"{""words"":{""count"":5}}"), AppSettings.Builtin(AppSettings.LegacyDefaults)).MinLetters);
+        Assert.Equal(3, (int)new AppSettings().ToJson()["words"]!["minLetters"]!);
     }
 
     [Theory]
@@ -66,10 +69,10 @@ public class MinLettersTests : IDisposable
     [InlineData("99", 4)]
     [InlineData("-2", 0)]
     [InlineData("2.4", 2)]        // a number written as a double
-    [InlineData("\"3\"", 1)]      // a string: the default
-    [InlineData("null", 1)]
-    [InlineData("true", 1)]
-    [InlineData("[2]", 1)]
+    [InlineData("\"2\"", 3)]      // a string: the default
+    [InlineData("null", 3)]
+    [InlineData("true", 3)]
+    [InlineData("[2]", 3)]
     public void Json_Value_Is_Clamped_Or_Falls_Back(string json, int expected) =>
         Assert.Equal(expected, AppSettings.FromJson(J(@"{""words"":{""minLetters"":" + json + "}}")).MinLetters);
 

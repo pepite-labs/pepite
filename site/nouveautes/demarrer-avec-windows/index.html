@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nouveau dans Pépite 0.13.0 : la case « Démarrer Pépite avec Windows » est dans les Réglages. Plus besoin d'aller dans les paramètres de Windows.">
+<title>Pépite — démarrer Pépite avec Windows</title>
+<link rel="stylesheet" href="{LATEST}/aide/style.css">
+<link rel="stylesheet" href="../nouveautes.css">
+<script src="{LATEST}/aide/prefs.js" defer></script>
+</head>
+<body>
+<!-- Page « Nouveautés » du site GitHub Pages (installer/build_help_site.py --pages), écrite pour la version 0.13.0.
+     LATEST entre accolades = le dossier de la dernière version de l'aide. Pas de barre sur cette page.
+     Licence : CC BY-SA 4.0. Ne jamais écrire de mot blessant ou grossier sur cette page, même en exemple. -->
+<!-- 0.13.0 : écrit le 17 décembre 2026 ; la date de publication n'est pas encore fixée. Avant la publication,
+     remplacer « [DATE À FIXER] » (et datetime="2026-12") par la date de publication. Ne pas déployer le site
+     avant la publication de la 0.13.0 (l'id « v0-13-0 » ci-dessous fait refuser le déploiement par la garde de
+     build_help_site.py tant que la 0.13.0 n'est pas publiée). -->
+<!-- Date : la ligne « Page publiée le … » sous le chapeau garde la date de la première publication. Si la page
+     change ensuite, ajouter dans le même paragraphe « , mise à jour le <time datetime="AAAA-MM-JJ">…</time> ». -->
+<a class="saut" href="#contenu">Aller au texte</a>
+<header class="haut">
+  <a class="marque" href="../index.html"><img src="{LATEST}/aide/img/pepite.svg" alt="" width="100" height="100"><span><b>Pépite</b><span>prédiction de mots</span></span></a>
+  <fieldset class="choix">
+    <legend>Affichage</legend>
+    <label><input type="checkbox" id="choix-od"> Lettres OpenDyslexic</label>
+    <label><input type="checkbox" id="choix-grand"> Texte plus grand</label>
+  </fieldset>
+</header>
+<nav class="menu" aria-label="Parties de la page">
+  <ul>
+      <li><a href="#change">Ce qui change</a></li>
+      <li><a href="#compte">Pour tout le compte</a></li>
+      <li><a href="#grisee">Une case grisée</a></li>
+      <li><a href="#mise-a-jour">Les mises à jour</a></li>
+      <li><a href="#ecoles">Les établissements</a></li>
+      <li><a href="../index.html">Toutes les nouveautés</a></li>
+      <li><a href="{LATEST}/aide/index.html">L'aide</a></li>
+  </ul>
+</nav>
+<main id="contenu">
+<h1>Démarrer Pépite avec Windows</h1>
+<p class="chapeau" id="v0-13-0">Nouveau dans Pépite 0.13.0&#8239;: la case «&#8239;Démarrer Pépite avec Windows&#8239;» se règle maintenant dans les Réglages de Pépite. Plus besoin d'aller dans les paramètres de Windows.</p>
+<p class="petit">Page publiée le <time datetime="2026-12">[DATE À FIXER]</time>. Pépite 0.13 est une version de test (bêta)&#8239;: <a href="../../beta/index.html#contact">dites-nous</a> ce qui ne va pas.</p>
+
+<h2 id="change">Ce qui change</h2>
+<p>Jusqu'à la 0.12, on choisissait de démarrer Pépite avec Windows à l'installation. Pour changer d'avis ensuite, il fallait passer par les paramètres de Windows (Applications › Démarrage). Maintenant, la case est aussi dans <b>Réglages</b> › onglet <b>Barre et voix</b> › partie <b>Démarrage</b>.</p>
+<figure class="capture"><img src="img/reglages-demarrage.png" width="762" height="78" alt="Réglages, Barre et voix, partie Démarrage : la case Démarrer Pépite avec Windows, cochée, avec sa phrase : Pépite s'ouvre à chaque ouverture de session de ce compte Windows, pour tous les profils. Dessous, la case Afficher le message de bienvenue au prochain démarrage, décochée."><figcaption>Réglages › Barre et voix › Démarrage&#8239;: la case cochée.</figcaption></figure>
+<p>Cochée, Pépite s'ouvre à chaque ouverture de session, sans fenêtre&#8239;: seulement une petite notification <q>Pépite est prêt</q>. Décochée, Pépite ne s'ouvre plus tout seul&#8239;; on le lance depuis le menu Démarrer. La case montre toujours l'état réel, même si le choix a été fait dans les paramètres de Windows.</p>
+
+<h2 id="compte">Pour tout le compte Windows</h2>
+<p>Ce choix vaut pour le compte Windows, pour tous les profils d'élèves de ce compte, et pas pour un seul élève. C'est donc un réglage pour les adultes&#8239;: avec la gestion enseignant, il demande le code enseignant, comme les autres réglages.</p>
+<p>Quand Pépite est installé pour tous les utilisateurs de l'ordinateur, chaque compte Windows fait son propre choix. Dans la liste Démarrage des paramètres de Windows, Pépite reste alors marqué «&#8239;Activé&#8239;»&#8239;: c'est normal, Pépite se ferme aussitôt pour un compte qui a décoché la case.</p>
+
+<h2 id="grisee">Une case grisée</h2>
+<p>La case est grisée, avec une courte explication, quand le choix ne vous appartient pas&#8239;:</p>
+<ul>
+  <li><q>Réglé par l'administrateur</q> ou <q>Désactivé pour cet ordinateur par l'administrateur</q>&#8239;: l'administrateur de l'ordinateur en a décidé&#8239;;</li>
+  <li><q>Non prévu par l'installation</q>&#8239;: Pépite a été installé pour tous les utilisateurs sans le démarrage avec Windows&#8239;;</li>
+  <li><q>Copie sans installation</q>&#8239;: une copie de Pépite qui n'a pas été installée.</li>
+</ul>
+
+<h2 id="mise-a-jour">Les mises à jour</h2>
+<p>Une mise à jour garde votre choix&#8239;: si vous avez décoché la case, Pépite ne se remet pas à démarrer tout seul après l'installation d'une nouvelle version, et si vous l'avez cochée, elle le reste. La désinstallation retire aussi Pépite de la liste Démarrage de Windows.</p>
+
+<h2 id="ecoles">Les établissements</h2>
+<p>Un établissement peut imposer le démarrage avec Windows, ou l'interdire, à tous les comptes de l'ordinateur, dans son fichier de configuration (<samp>locked.start.withWindows</samp>, voir <a href="{LATEST}/DEPLOIEMENT.txt">DEPLOIEMENT.txt</a>). Pépite n'a jamais besoin des droits d'administrateur pour cette case.</p>
+<p class="petit">Dans l'aide&#8239;: <a href="{LATEST}/aide/reglages.html#demarrage">Démarrage</a>, <a href="{LATEST}/aide/questions.html#demarre-tout-seul">Pépite démarre tout seul</a> et <a href="{LATEST}/aide/installation.html#choix">les choix de l'installation</a>.</p>
+</main>
+<footer class="bas">
+  <p>© 2026 Les auteurs de Pépite · logiciel libre, licence GPL-3.0-or-later · <a href="https://github.com/pepite-labs/pepite">github.com/pepite-labs/pepite</a> · Développé avec l'aide de Claude (Anthropic). Cette page est hébergée par GitHub Pages, qui enregistre les visites dans ses journaux&#8239;; nous n'y ajoutons ni mesure d'audience ni cookie.</p>
+</footer>
+</body>
+</html>

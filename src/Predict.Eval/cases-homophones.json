@@ -356,5 +356,179 @@
     "context": "un",
     "typed": "pin",
     "intended": "pinceau"
+  },
+  {
+    "category": "homo-first",
+    "context": "je bois de l'",
+    "typed": "au",
+    "intended": "eau"
+  },
+  {
+    "category": "homo-first",
+    "context": "je bois de l'",
+    "typed": "o",
+    "intended": "eau"
+  },
+  {
+    "category": "homo-first",
+    "context": "il saute très",
+    "typed": "o",
+    "intended": "haut"
+  },
+  {
+    "category": "homo-first",
+    "context": "je vais",
+    "typed": "au",
+    "intended": "au"
+  },
+  {
+    "category": "homo-first",
+    "context": "je vais",
+    "typed": "o",
+    "intended": "au"
+  },
+  {
+    "category": "homo-first",
+    "context": "je vais",
+    "typed": "a",
+    "intended": "à"
+  },
+  {
+    "category": "homo-first",
+    "context": "tu",
+    "typed": "a",
+    "intended": "as"
+  },
+  {
+    "category": "homo-first",
+    "context": "il",
+    "typed": "a",
+    "intended": "a"
+  },
+  {
+    "category": "homo-first",
+    "context": "ça vaut le",
+    "typed": "cou",
+    "intended": "coup"
+  },
+  {
+    "category": "homo-first",
+    "context": "il a reçu un",
+    "typed": "cou",
+    "intended": "coup"
+  },
+  {
+    "category": "homo-first",
+    "context": "ils",
+    "typed": "mange",
+    "intended": "mangent"
+  },
+  {
+    "category": "homo-first",
+    "context": "il",
+    "typed": "et",
+    "intended": "est"
+  },
+  {
+    "category": "homo-first",
+    "context": "on",
+    "typed": "et",
+    "intended": "est"
+  },
+  {
+    "category": "homo-first",
+    "context": "il",
+    "typed": "ce",
+    "intended": "se"
+  },
+  {
+    "category": "homo-first",
+    "context": "ma",
+    "typed": "mer",
+    "intended": "mère"
+  },
+  {
+    "category": "homo-first",
+    "context": "je nage dans la",
+    "typed": "mer",
+    "intended": "mer"
+  },
+  {
+    "category": "homo-first",
+    "context": "je bois un",
+    "typed": "ver",
+    "intended": "verre"
+  },
+  {
+    "category": "homo-first",
+    "context": "le pull est",
+    "typed": "ver",
+    "intended": "vert"
+  },
+  {
+    "category": "homo-first",
+    "context": "ils",
+    "typed": "son",
+    "intended": "sont"
+  },
+  {
+    "category": "homo-first",
+    "context": "je",
+    "typed": "peu",
+    "intended": "peux"
+  },
+  {
+    "category": "homo-first",
+    "context": "il",
+    "typed": "peu",
+    "intended": "peut"
+  },
+  {
+    "category": "homo-first",
+    "context": "je mange du",
+    "typed": "pin",
+    "intended": "pain"
+  },
+  {
+    "category": "homo-first",
+    "context": "j'ai",
+    "typed": "fin",
+    "intended": "faim"
+  },
+  {
+    "category": "homo-first",
+    "context": "la",
+    "typed": "vile",
+    "intended": "ville"
+  },
+  {
+    "category": "homo-first",
+    "context": "je",
+    "typed": "conte",
+    "intended": "compte"
+  },
+  {
+    "category": "homo-first",
+    "context": "il",
+    "typed": "mai",
+    "intended": "met"
+  },
+  {
+    "category": "homo-first-guard",
+    "context": "je vais à la",
+    "typed": "mai",
+    "intended": "maison"
+  },
+  {
+    "category": "homo-first-guard",
+    "context": "je dois",
+    "typed": "par",
+    "intended": "partir"
+  },
+  {
+    "category": "homo-first-guard",
+    "context": "je fais un câlin à",
+    "typed": "ma",
+    "intended": "maman"
   }
 ]

@@ -192,5 +192,72 @@ internal static class PiperPhonemizer
 /// </summary>
 internal static class TextCleanup
 {
-    public static string ForEspeak(string text) => ReadingDocument.SpeakText(text, 0, text.Length);
+    /// <summary>The cleaned text, then <see cref="EspeakRespell.Apply"/>: both one-for-one, so the length is unchanged.</summary>
+    public static string ForEspeak(string text) => EspeakRespell.Apply(ReadingDocument.SpeakText(text, 0, text.Length));
+}
+
+/// <summary>
+/// Whole-word respellings that work around espeak-ng 1.52.0.1 French rules on a few real words (<c>fr_rules</c> of the
+/// pinned commit): the final <c>d</c> of « laid(s) » is read, as the <c>.group d</c> silent rules (lines 242-263) have
+/// no <c>ai) d (_</c>; « assied, sied, rassied, messied » switch to English through <c>ed (_ _^_en</c> (line 603; only
+/// <c>pi) ed (_</c>, line 312, is French); « coud, moud » through <c>oud (X _^_en</c> (lines 1052-1053; « découd »,
+/// « recoud » are read right); « muid(s) » ends in /d/. Each word gets a same-length spelling that espeak reads right
+/// (« laid » → « lait »: /lɛ/, liaison /t/ in « un laid individu »; « assied » → « assiét »: /asje/, liaison /t/).
+/// Same length, so engine offsets and the word highlight need no remapping; only the Piper path (espeak) uses it,
+/// never SAPI. Matching is whole-word (the characters around are not letters: ', ’, ʼ and a hyphen are boundaries,
+/// « s'assied », « assieds-toi »), case insensitive, and a replaced letter takes the case of the letter it replaces
+/// (« Laid » → « Lait », « LAID » → « LAIT »).
+/// </summary>
+internal static class EspeakRespell
+{
+    /// <summary>Word → same-length spelling (lower case). Each pair was checked against the bundled espeak-ng. The
+    /// third person ends in « ét » (/e/, liaison /t/ as in « s'assied-il »: never a /z/ before a vowel); the second
+    /// person in « ezs » (/e/, liaison /z/). « é » is written \u00E9 (no French literal outside Strings.cs).</summary>
+    public static readonly IReadOnlyDictionary<string, string> Table = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["laid"] = "lait",        // lˈɛd → lˈɛ (« un laid individu » lˈɛt)
+        ["laids"] = "laits",      // lˈɛd → lˈɛ (« les laids enfants » lˈɛz)
+        ["assied"] = "assi\u00E9t",    // (en)ɐsˈɪd(fr) → asjˈe (« il s'assied à côté » sasjˈe a)
+        ["assieds"] = "assiezs",  // (en)ɐsˈɪdz(fr) → asjˈe (« assieds-toi » asjˈetwˈa)
+        ["sied"] = "si\u00E9t",        // (en)sˈɪd(fr) → sjˈe
+        ["rassied"] = "rassi\u00E9t",  // (en)ɹˈasɪd(fr) → ʁasjˈe
+        ["rassieds"] = "rassiezs",
+        ["messied"] = "messi\u00E9t",  // (en)mˈɛsɪd(fr) → mɛsjˈe
+        ["coud"] = "cout",        // (en)kˈaʊd(fr) → kˈu (« coud-il » kˈutˈil)
+        ["moud"] = "mout",        // (en)mˈaʊd(fr) → mˈu
+        ["muid"] = "muit",        // myˈid → myˈi (espeak's « nuit » is nyˈi too)
+        ["muids"] = "muits",
+    };
+
+    private static readonly Dictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> Lookup =
+        ((Dictionary<string, string>)Table).GetAlternateLookup<ReadOnlySpan<char>>();
+
+    private static readonly int MinLength = Table.Keys.Min(k => k.Length);
+    private static readonly int MaxLength = Table.Keys.Max(k => k.Length);
+
+    /// <summary>A letter of a word; the modifier apostrophe ʼ (U+02BC) is a letter for .NET but a boundary here, like ' and ’.</summary>
+    private static bool InWord(char c) => c != '\u02BC' && char.IsLetter(c);
+
+    public static string Apply(string text)
+    {
+        char[]? buf = null;
+        int i = 0;
+        while (i < text.Length)
+        {
+            if (!InWord(text[i])) { i++; continue; }
+            int start = i;
+            while (i < text.Length && InWord(text[i])) i++;
+            int len = i - start;
+            if (len < MinLength || len > MaxLength) continue;
+            if (!Lookup.TryGetValue(text.AsSpan(start, len), out var to)) continue;
+            buf ??= text.ToCharArray();
+            for (int k = 0; k < len; k++)
+            {
+                char from = text[start + k];
+                if (char.ToLowerInvariant(from) == to[k]) continue;
+                buf[start + k] = char.IsUpper(from) ? char.ToUpperInvariant(to[k]) : to[k];
+            }
+        }
+        return buf is null ? text : new string(buf);
+    }
 }
